@@ -205,7 +205,7 @@ class PlayerFragment : Fragment() {
                 alpha = min(1f, collapsedOffset * 2)
             }
             val alphaInv = 1 - min(1f, offset * 3)
-            binding.expandedToolbar.run {
+            binding.expandedToolbar.root.run {
                 translationY = collapseHeight * offset * 2
                 alpha = alphaInv
                 isVisible = offset < 1
@@ -234,7 +234,9 @@ class PlayerFragment : Fragment() {
         observe(uiViewModel.combined) {
             val system = uiViewModel.systemInsets.value
             binding.constraintLayout.applyInsets(system, 64, 0)
-            binding.expandedToolbar.applyInsets(system)
+            binding.expandedToolbar.root.setPaddingRelative(
+                system.start, system.top + 5.dpToPx(requireContext()), system.end, 0
+            )
             val insets = uiViewModel.run {
                 if (playerSheetState.value == STATE_EXPANDED) system
                 else getCombined()
@@ -305,7 +307,9 @@ class PlayerFragment : Fragment() {
         binding.playerControls.seekBar.addOnChangeListener { slider, value, _ ->
             binding.playerControls.wave.fraction = value / slider.valueTo
         }
-        binding.expandedToolbar.setNavigationOnClickListener {
+        binding.expandedToolbar.collapsePlayer.pressMotion()
+        binding.expandedToolbar.playerOptions.pressMotion()
+        binding.expandedToolbar.collapsePlayer.setOnClickListener {
             uiViewModel.collapsePlayer()
         }
     }
@@ -473,6 +477,7 @@ class PlayerFragment : Fragment() {
 
         fun changeRepeatDrawable(repeatMode: Int) = binding.playerControls.trackRepeat.run {
             val index = repeatModes.indexOf(repeatMode)
+            isSelected = repeatMode != REPEAT_MODE_OFF
             icon = animatedVectorDrawables[index]
             (icon as Animatable).start()
         }
@@ -515,7 +520,6 @@ class PlayerFragment : Fragment() {
                     REPEAT_MODE_ALL -> REPEAT_MODE_ONE
                     else -> REPEAT_MODE_OFF
                 }
-                changeRepeatDrawable(mode)
                 viewModel.setRepeat(mode)
             }
             observe(viewModel.repeatMode) { changeRepeatDrawable(it) }
@@ -597,8 +601,10 @@ class PlayerFragment : Fragment() {
                     }
                 } else tint(1f)
                 expandedToolbar.run {
-                    setTitleTextColor(colors.onBackground)
-                    setSubtitleTextColor(colors.onBackground)
+                    heading.setTextColor(colors.onBackground)
+                    originLabel.setTextColor(colors.onBackground)
+                    collapsePlayer.imageTintList = ColorStateList.valueOf(colors.onBackground)
+                    playerOptions.imageTintList = ColorStateList.valueOf(colors.onBackground)
                 }
             }
 
@@ -614,6 +620,21 @@ class PlayerFragment : Fragment() {
             binding.playerControls.run {
                 wave.accent = colors.accent
                 bloom.accent = colors.accent
+                val neutral = androidx.core.graphics.ColorUtils.setAlphaComponent(colors.onBackground, 33)
+                fun states(state: Int, active: Int, idle: Int) = ColorStateList(
+                    arrayOf(intArrayOf(state), intArrayOf()), intArrayOf(active, idle)
+                )
+                val checked = android.R.attr.state_checked
+                val selected = android.R.attr.state_selected
+                trackShuffle.backgroundTintList = states(checked, colors.accent, neutral)
+                trackShuffle.buttonTintList = states(checked, colors.background, colors.onBackground)
+                trackRepeat.backgroundTintList = states(selected, colors.accent, neutral)
+                trackRepeat.iconTint = states(selected, colors.background, colors.onBackground)
+                listOf(trackPrevious, trackNext).forEach {
+                    it.backgroundTintList = ColorStateList.valueOf(neutral)
+                    it.iconTint = states(android.R.attr.state_enabled, colors.onBackground,
+                        androidx.core.graphics.ColorUtils.setAlphaComponent(colors.onBackground, 105))
+                }
                 trackPlayPause.buttonTintList = ColorStateList.valueOf(colors.background)
                 playingIndicator.setIndicatorColor(colors.accent)
                 seekBar.thumbTintList = ColorStateList.valueOf(colors.accent)
@@ -642,38 +663,15 @@ class PlayerFragment : Fragment() {
             // Queue context takes precedence over album metadata and the like flag.
             val origin = item.context
             val label = when (origin) {
-                null, is dev.brahmkshatriya.echo.common.models.Track -> context.getString(R.string.single)
+                null, is dev.brahmkshatriya.echo.common.models.Track -> root.context.getString(R.string.single)
                 else -> origin.title
             }
-            title = context.getString(if (label.isBlank()) R.string.neptune_now else R.string.neptune_from)
-            subtitle = label.takeIf { it.isNotBlank() }
-            for (index in 0 until childCount) {
-                when (val child = getChildAt(index)) {
-                    is android.widget.TextView -> if (child.text == title) {
-                        child.setBackgroundResource(R.drawable.neptune_source)
-                        val x = 12.dpToPx(context)
-                        val y = 4.dpToPx(context)
-                        child.setPadding(x, y, x, y)
-                    } else {
-                        child.ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
-                        child.isSelected = true
-                    }
-                    is android.widget.ImageButton -> child.setBackgroundResource(R.drawable.neptune_transport)
-                }
-            }
-            doOnLayout {
-                it.findViewById<View>(R.id.neptuneVolume)?.setBackgroundResource(R.drawable.neptune_transport)
-                it.findViewById<View>(R.id.menu_more)?.setBackgroundResource(R.drawable.neptune_transport)
-            }
-            setOnMenuItemClickListener {
-                if (it.itemId == R.id.neptuneVolume) {
-                    (activity as? dev.brahmkshatriya.echo.MainActivity)?.volumePanel?.show()
-                    return@setOnMenuItemClickListener true
-                }
-                if (it.itemId != R.id.menu_more) return@setOnMenuItemClickListener false
-                onMoreClicked(item)
-                true
-            }
+            heading.setText(if (label.isBlank()) R.string.neptune_now else R.string.neptune_from)
+            heading.isSelected = true
+            originLabel.text = label
+            originLabel.isVisible = label.isNotBlank()
+            originLabel.isSelected = true
+            playerOptions.setOnClickListener { onMoreClicked(item) }
         }
         playerControls.run {
             trackTitle.text = track.title

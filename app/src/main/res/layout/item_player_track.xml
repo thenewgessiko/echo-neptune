@@ -15,12 +15,28 @@
         android:id="@+id/constraint_layout"
         style="@style/PlayerExpandedConstraintLayout">
 
+        <androidx.constraintlayout.widget.Guideline
+            android:id="@+id/artLeft"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            app:layout_constraintGuide_percent="0.125"
+            app:guidelineUseRtl="false" />
+
+        <androidx.constraintlayout.widget.Guideline
+            android:id="@+id/artRight"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            app:layout_constraintGuide_percent="0.875"
+            app:guidelineUseRtl="false" />
+
         <FrameLayout
             android:id="@+id/player_track_cover_container"
             style="@style/PlayerTrackCoverContainer"
             app:layout_constraintBottom_toTopOf="@id/player_controls_placeholder"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintRight_toLeftOf="@id/artRight"
+            app:layout_constraintLeft_toRightOf="@id/artLeft"
             app:layout_constraintTop_toTopOf="parent">
 
             <ImageView

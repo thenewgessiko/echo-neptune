@@ -179,7 +179,13 @@
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
         <item name="android:minHeight">48dp</item>
-        <item name="android:paddingHorizontal">8dp</item>
+        <item name="android:paddingStart">4dp</item>
+        <item name="android:paddingEnd">4dp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:textSize">14sp</item>
+        <item name="iconSize">18dp</item>
+        <item name="iconPadding">5dp</item>
         <item name="strokeWidth">0dp</item>
         <item name="backgroundTint">@color/button_player_more</item>
     </style>
@@ -195,7 +201,7 @@
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:clickable">false</item>
-        <item name="android:spacing">10dp</item>
+        <item name="android:spacing">12dp</item>
         <item name="innerCornerSize">26dp</item>
         <item name="shapeAppearance">@style/PlayerMoreTopShape</item>
     </style>
@@ -206,33 +212,13 @@
         <item name="colorControlHighlight">@color/amoled_fg</item>
     </style>
 
-    <style name="PlayerToolbarStyle">
-        <item name="android:theme">@style/PlayerTheme</item>
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginStart">4dp</item>
-        <item name="android:layout_marginEnd">12dp</item>
-        <item name="menu">@menu/more_menu</item>
-        <item name="navigationIcon">@drawable/ic_expand_more</item>
-        <item name="navigationIconTint">@color/amoled_fg</item>
-        <item name="navigationContentDescription">@string/close</item>
-        <item name="subtitle">@string/extensions</item>
-        <item name="subtitleCentered">true</item>
-        <item name="subtitleTextAppearance">@style/TextAppearance.Material3.TitleMedium</item>
-        <item name="subtitleTextColor">@color/button_player</item>
-        <item name="title">@string/playing_from</item>
-        <item name="titleCentered">true</item>
-        <item name="titleTextAppearance">@style/TextAppearance.AppCompat.Small</item>
-        <item name="titleTextColor">?colorOnSurface</item>
-    </style>
-
     <style name="BasePlayerTrackCoverContainer">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">0dp</item>
         <item name="android:orientation">vertical</item>
         <item name="android:transformPivotX">0dp</item>
         <item name="android:transformPivotY">0dp</item>
-        <item name="layout_constraintDimensionRatio">1,1</item>
+        <item name="layout_constraintDimensionRatio">1:1</item>
         <item name="layout_constraintHeight_min">@dimen/collapsed_cover_size</item>
         <item name="layout_constraintWidth_min">@dimen/collapsed_cover_size</item>
         <item name="layout_constraintHeight_max">@dimen/max_cover_size</item>
@@ -240,10 +226,10 @@
     </style>
 
     <style name="PlayerTrackCoverContainer" parent="BasePlayerTrackCoverContainer">
-        <item name="android:layout_marginStart">24dp</item>
-        <item name="android:layout_marginEnd">24dp</item>
-        <item name="android:layout_marginTop">8dp</item>
-        <item name="android:layout_marginBottom">8dp</item>
+        <item name="layout_constraintVertical_chainStyle">packed</item>
+        <item name="layout_constraintVertical_bias">0.04</item>
+        <item name="android:layout_marginTop">6dp</item>
+        <item name="android:layout_marginBottom">@dimen/neptune_art_gap</item>
     </style>
 
     <style name="PlayerExpandedConstraintLayout">

@@ -20,6 +20,19 @@ internal fun View.motionEnabled() = context.getSettings().getBoolean(ANIMATIONS_
 internal fun Context.motionMs(base: Long) =
     base * getSettings().getInt("neptune_duration", 10).coerceIn(5, 15) / 10
 
+// Damped unit step. Scaling the time axis also scales the effective stiffness.
+private object NeptuneSpring : android.view.animation.Interpolator {
+    private const val damping = .82
+    private val omega = sqrt(140.0) / 1.65
+    private val frequency = omega * sqrt(1.0 - damping * damping)
+    override fun getInterpolation(input: Float): Float {
+        if (input >= 1f) return 1f
+        val angle = frequency * input
+        return (1.0 - exp(-damping * omega * input) *
+            (cos(angle) + damping * omega / frequency * sin(angle))).toFloat()
+    }
+}
+
 internal fun View.pressMotion() {
     val state = android.animation.StateListAnimator()
     fun scale(to: Float, time: Long, spring: Boolean) =
@@ -28,13 +41,15 @@ internal fun View.pressMotion() {
             android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, to)).apply {
             addListener(object : android.animation.AnimatorListenerAdapter() {
                 override fun onAnimationStart(animation: android.animation.Animator) {
-                    animation.duration = if (motionEnabled()) context.motionMs(time) else 0L
+                    val power = context.getSystemService(android.os.PowerManager::class.java)
+                    animation.duration = if (motionEnabled() && power?.isPowerSaveMode != true)
+                        context.motionMs(time) else 0L
                 }
             })
-            if (spring) interpolator = OvershootInterpolator(1.7f)
+            if (spring) interpolator = NeptuneSpring
         }
-    state.addState(intArrayOf(android.R.attr.state_pressed), scale(.89f, 90, false))
-    state.addState(intArrayOf(), scale(1f, 300, true))
+    state.addState(intArrayOf(android.R.attr.state_pressed), scale(.92f, 90, false))
+    state.addState(intArrayOf(), scale(1f, 1000, true))
     stateListAnimator = state
 }
 

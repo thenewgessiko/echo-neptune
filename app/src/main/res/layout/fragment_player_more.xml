@@ -48,7 +48,8 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/info"
                 style="@style/PlayerMoreSelected"
-                android:visibility="gone"
+                app:icon="@drawable/ic_info"
+                app:iconGravity="textStart"
                 android:text="@string/info" />
         </com.google.android.material.button.MaterialButtonToggleGroup>
     </FrameLayout>

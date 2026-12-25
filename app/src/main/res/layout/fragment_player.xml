@@ -69,20 +69,34 @@
 
         <!--        <include layout="@layout/item_player_track"/>-->
 
-        <com.google.android.material.appbar.MaterialToolbar
-            android:id="@+id/expanded_toolbar"
-            style="@style/PlayerToolbarStyle" app:menu="@menu/neptune_player" />
+        <include android:id="@+id/expanded_toolbar" layout="@layout/neptune_player_header" />
 
         <androidx.constraintlayout.widget.ConstraintLayout
             android:id="@+id/constraint_layout"
             style="@style/PlayerExpandedConstraintLayout">
 
+            <androidx.constraintlayout.widget.Guideline
+                android:id="@+id/artLeft"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                app:layout_constraintGuide_percent="0.125"
+                app:guidelineUseRtl="false" />
+
+            <androidx.constraintlayout.widget.Guideline
+                android:id="@+id/artRight"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                app:layout_constraintGuide_percent="0.875"
+                app:guidelineUseRtl="false" />
+
             <View
                 android:id="@+id/player_track_cover_placeholder"
                 style="@style/PlayerTrackCoverContainer"
                 app:layout_constraintBottom_toTopOf="@id/player_controls"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintRight_toLeftOf="@id/artRight"
+                app:layout_constraintLeft_toRightOf="@id/artLeft"
                 app:layout_constraintTop_toTopOf="parent" />
 
             <include
@@ -90,7 +104,6 @@
                 layout="@layout/item_player_controls"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="-16dp"
                 app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"

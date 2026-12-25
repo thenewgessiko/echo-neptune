@@ -14,6 +14,7 @@ import androidx.fragment.app.add
 import androidx.fragment.app.commitNow
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.button.MaterialButton
+import dev.brahmkshatriya.echo.ui.player.pressMotion
 import dev.brahmkshatriya.echo.R
 import dev.brahmkshatriya.echo.databinding.FragmentPlayerMoreBinding
 import dev.brahmkshatriya.echo.ui.common.UiViewModel
@@ -68,9 +69,6 @@ class PlayerMoreFragment : Fragment() {
         observe(uiViewModel.moreSheetOffset) {
             updateTranslateY()
             binding.buttonToggleGroupBg.alpha = it
-            val showInfo = it > .15f
-            binding.info.visibility = if (showInfo) View.VISIBLE else View.GONE
-            binding.buttonToggleGroupBg.getChildAt(2).visibility = binding.info.visibility
         }
 
         observe(uiViewModel.moreSheetState) {
@@ -130,7 +128,10 @@ class PlayerMoreFragment : Fragment() {
             uiViewModel.lastMoreTab = v.id
             false
         }
-        binding.buttonToggleGroup.children.forEach { it.setOnTouchListener(touchListener) }
+        binding.buttonToggleGroup.children.forEach {
+            it.pressMotion()
+            it.setOnTouchListener(touchListener)
+        }
     }
 
     private fun showFragment() {

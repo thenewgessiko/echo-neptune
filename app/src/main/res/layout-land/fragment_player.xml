@@ -89,9 +89,7 @@
                 android:layout_height="match_parent"
                 android:layout_weight="1">
 
-                <com.google.android.material.appbar.MaterialToolbar
-                    android:id="@+id/expanded_toolbar"
-                    style="@style/PlayerToolbarStyle" app:menu="@menu/neptune_player" />
+                <include android:id="@+id/expanded_toolbar" layout="@layout/neptune_player_header" />
 
                 <include
                     android:id="@+id/player_controls"
