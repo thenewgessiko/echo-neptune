@@ -7,18 +7,61 @@
     android:orientation="vertical"
     android:paddingTop="8dp">
 
+    <LinearLayout
+        android:id="@+id/primaryActions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:layout_marginBottom="8dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/playButton"
+            style="@style/Widget.Material3Expressive.Button"
+            android:layout_width="0dp"
+            android:layout_height="56dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="8dp"
+            android:text="@string/play"
+            android:contentDescription="@string/play"
+            android:visibility="gone"
+            app:cornerRadius="28dp"
+            app:icon="@drawable/ic_play"
+            app:iconGravity="textStart"
+            app:iconSize="24dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/shuffleButton"
+            style="@style/IconButtonTertiary"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:gravity="center"
+            android:padding="0dp"
+            android:insetLeft="0dp"
+            android:insetRight="0dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:visibility="gone"
+            android:contentDescription="@string/shuffle"
+            app:cornerRadius="28dp"
+            app:iconGravity="textStart"
+            app:iconPadding="0dp"
+            app:icon="@drawable/ic_shuffle"
+            app:iconSize="24dp" />
+    </LinearLayout>
+
     <HorizontalScrollView
         android:id="@+id/buttonGroup"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="end"
-        android:layout_marginBottom="-56dp"
+        android:fillViewport="true"
+        android:layout_marginBottom="4dp"
         android:scrollbars="none">
 
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp">
+            android:layout_marginBottom="8dp"
+            android:gravity="center">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/followButton"
@@ -40,15 +83,6 @@
                 android:contentDescription="@string/save"
                 android:visibility="gone"
                 app:icon="@drawable/anim_bookmark" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/playButton"
-                style="@style/IconButton"
-                android:contentDescription="@string/play"
-                android:textAppearance="@style/TextAppearance.Material3.BodyMedium.Emphasized"
-                android:visibility="gone"
-                app:icon="@drawable/ic_play"
-                app:iconSize="24dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/likeButton"
@@ -73,6 +107,13 @@
                 style="@style/IconButtonTonal"
                 android:contentDescription="@string/radio"
                 app:icon="@drawable/ic_sensors" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/editButton"
+                style="@style/IconButtonOutlined"
+                android:contentDescription="@string/edit_playlist"
+                android:visibility="gone"
+                app:icon="@drawable/ic_edit_note" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/shareButton"
@@ -116,7 +157,6 @@
         android:id="@+id/description"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginEnd="48dp"
         android:minHeight="48dp"
         android:background="@drawable/neptune_card"
         android:layout_marginVertical="8dp"

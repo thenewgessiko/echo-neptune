@@ -1,0 +1,5 @@
+<resources>
+    <color name="neptune_popup_surface">#FFFFFF</color>
+    <color name="neptune_popup_text">#202124</color>
+    <color name="neptune_popup_action">#49316E</color>
+</resources>

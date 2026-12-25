@@ -15,23 +15,11 @@ import dev.brahmkshatriya.echo.utils.ui.AnimationUtils.ANIMATIONS_KEY
 import kotlin.math.*
 
 internal fun View.motionEnabled() = context.getSettings().getBoolean(ANIMATIONS_KEY, true) &&
-    (Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled())
+    (Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled()) &&
+    context.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode != true
 
 internal fun Context.motionMs(base: Long) =
     base * getSettings().getInt("neptune_duration", 10).coerceIn(5, 15) / 10
-
-// Damped unit step. Scaling the time axis also scales the effective stiffness.
-private object NeptuneSpring : android.view.animation.Interpolator {
-    private const val damping = .82
-    private val omega = sqrt(140.0) / 1.65
-    private val frequency = omega * sqrt(1.0 - damping * damping)
-    override fun getInterpolation(input: Float): Float {
-        if (input >= 1f) return 1f
-        val angle = frequency * input
-        return (1.0 - exp(-damping * omega * input) *
-            (cos(angle) + damping * omega / frequency * sin(angle))).toFloat()
-    }
-}
 
 internal fun View.pressMotion() {
     val state = android.animation.StateListAnimator()
@@ -46,10 +34,10 @@ internal fun View.pressMotion() {
                         context.motionMs(time) else 0L
                 }
             })
-            if (spring) interpolator = NeptuneSpring
+            if (spring) interpolator = OvershootInterpolator(1.15f)
         }
     state.addState(intArrayOf(android.R.attr.state_pressed), scale(.92f, 90, false))
-    state.addState(intArrayOf(), scale(1f, 1000, true))
+    state.addState(intArrayOf(), scale(1f, 480, true))
     stateListAnimator = state
 }
 
@@ -146,9 +134,9 @@ internal fun View.swapLoading(indicator: View, loading: Boolean) {
     val reveal = motionEnabled() && isAttachedToWindow && parent is View && (parent as View).isShown
     scaleX = if (reveal) .56f else 1f
     scaleY = scaleX
-    alpha = if (reveal) 0f else 1f
+    alpha = 1f
     visibility = View.VISIBLE
-    if (reveal) animate().scaleX(1f).scaleY(1f).alpha(1f)
+    if (reveal) animate().scaleX(1f).scaleY(1f)
         .setDuration(context.motionMs(340))
         .setInterpolator(OvershootInterpolator(1.45f)).start()
 }

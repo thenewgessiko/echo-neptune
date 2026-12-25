@@ -92,9 +92,7 @@ class MediaDetailsFragment : Fragment(R.layout.fragment_media_details) {
         val binding = FragmentMediaDetailsBinding.bind(view)
         FastScrollerHelper.applyTo(binding.recyclerView)
         applyInsets(viewModel.uiResultFlow) {
-            val item = viewModel.uiResultFlow.value?.getOrNull()?.item as? Playlist
-            val bottom = if (item?.isEditable == true) 72 else 16
-            binding.recyclerView.applyContentInsets(it, 20, 8, bottom)
+            binding.recyclerView.applyContentInsets(it, 20, 8, 16)
         }
         val lineAdapter = LineAdapter()
         observe(trackFeedData.shouldShowEmpty) {
@@ -108,7 +106,8 @@ class MediaDetailsFragment : Fragment(R.layout.fragment_media_details) {
             binding.recyclerView,
             GridAdapter.Concat(
                 mediaHeaderAdapter,
-                trackAdapter.withLoading(this),
+                trackAdapter.withLoading(this, hideTransport = !parent.fromPlayer &&
+                    ((parent as? MediaFragment)?.item is dev.brahmkshatriya.echo.common.models.EchoMediaItem.Lists)),
                 lineAdapter,
                 feedAdapter.withLoading(this)
             )

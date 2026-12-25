@@ -61,6 +61,7 @@
             android:layout_height="48dp"
             android:layout_marginStart="8dp"
             android:background="@drawable/neptune_favorite"
+            android:foreground="@drawable/neptune_press_circle"
             android:button="@drawable/anim_heart_40dp"
             android:contentDescription="@string/like"
             app:buttonTint="@color/button_player" />
@@ -162,15 +163,15 @@
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:background="@drawable/neptune_avatar"
-            android:foreground="?attr/selectableItemBackgroundBorderless"
+            android:foreground="@drawable/neptune_press_circle"
             android:button="@drawable/ic_shuffle_40dp"
             android:contentDescription="@string/shuffle"
             android:elevation="2dp"
             android:outlineProvider="none"
             app:buttonTint="@color/button_player"
             app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintHorizontal_bias="0.0"
+            app:layout_constraintEnd_toStartOf="@id/trackPrevious"
+            app:layout_constraintHorizontal_chainStyle="spread"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
 
@@ -184,6 +185,9 @@
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:padding="0dp"
+            android:gravity="center"
+            android:foreground="@drawable/neptune_press_circle"
+            app:rippleColor="@android:color/transparent"
             app:cornerRadius="24dp"
             app:strokeWidth="0dp"
             app:iconGravity="textStart"
@@ -207,8 +211,8 @@
             android:layout_width="72dp"
             android:layout_height="72dp"
             app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toStartOf="@id/trackNext"
+            app:layout_constraintStart_toEndOf="@id/trackPrevious"
             app:layout_constraintTop_toTopOf="parent">
 
             <com.google.android.material.loadingindicator.LoadingIndicator
@@ -232,6 +236,7 @@
                     android:layout_width="72dp"
                     android:layout_height="72dp"
                     android:background="@null"
+                    android:foreground="@null"
                     android:button="@drawable/anim_play_pause_48dp"
                     android:checked="true"
                     android:contentDescription="@string/play"
@@ -250,6 +255,9 @@
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:padding="0dp"
+            android:gravity="center"
+            android:foreground="@drawable/neptune_press_circle"
+            app:rippleColor="@android:color/transparent"
             app:cornerRadius="24dp"
             app:strokeWidth="0dp"
             app:iconGravity="textStart"
@@ -277,6 +285,9 @@
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:padding="0dp"
+            android:gravity="center"
+            android:foreground="@drawable/neptune_press_circle"
+            app:rippleColor="@android:color/transparent"
             app:cornerRadius="24dp"
             app:strokeWidth="0dp"
             app:iconGravity="textStart"
@@ -290,8 +301,7 @@
             app:iconTint="@color/amoled_fg"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintHorizontal_bias="1.0"
-            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintStart_toEndOf="@id/trackNext"
             app:layout_constraintTop_toTopOf="parent" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>

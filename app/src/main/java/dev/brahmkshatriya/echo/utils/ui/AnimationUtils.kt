@@ -8,7 +8,6 @@ import android.content.Context.MODE_PRIVATE
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewPropertyAnimator
-import android.view.animation.AlphaAnimation
 import android.view.animation.Animation
 import android.view.animation.AnimationSet
 import android.view.animation.Interpolator
@@ -116,19 +115,40 @@ object AnimationUtils {
     }
 
     fun View.animateVisibility(visible: Boolean, animate: Boolean = true) {
-        if (animations && animate && isVisible != visible) {
-            isVisible = true
-            startAnimation(
-                this,
-                animate().alpha(if (visible) 1f else 0f).withEndAction {
-                    alpha = if (visible) 1f else 0f
-                    isVisible = visible
-                }
-            )
-        } else {
-            alpha = if (visible) 1f else 0f
+        val previous = getTag(R.id.neptune_visibility_target) as? Boolean
+        if (previous == visible && motionEnabled() && animate) return
+        val changing = isVisible != visible || previous != null
+        setTag(R.id.neptune_visibility_target, if (changing && motionEnabled() && animate) visible else null)
+        clearAnimation()
+        alpha = 1f
+        if (!changing || !motionEnabled() || !animate) {
             isVisible = visible
+            return
         }
+        isVisible = true
+        val start = if (visible) .94f else 1f
+        val end = if (visible) 1f else .94f
+        val distance = if (visible) 0.10f else -0.10f
+        val motion = AnimationSet(true).apply {
+            addAnimation(ScaleAnimation(start, end, start, end,
+                Animation.RELATIVE_TO_SELF, .5f, Animation.RELATIVE_TO_SELF, .5f))
+            addAnimation(TranslateAnimation(Animation.RELATIVE_TO_SELF, 0f, Animation.RELATIVE_TO_SELF, 0f,
+                Animation.RELATIVE_TO_SELF, if (visible) distance else 0f,
+                Animation.RELATIVE_TO_SELF, if (visible) 0f else -distance))
+            duration = context.motionMs(if (visible) 260 else 200)
+            interpolator = getInterpolator(context) as Interpolator
+            setAnimationListener(object : Animation.AnimationListener {
+                override fun onAnimationStart(animation: Animation) = Unit
+                override fun onAnimationRepeat(animation: Animation) = Unit
+                override fun onAnimationEnd(animation: Animation) {
+                    if (getTag(R.id.neptune_visibility_target) == visible) {
+                        setTag(R.id.neptune_visibility_target, null)
+                        isVisible = visible
+                    }
+                }
+            })
+        }
+        startAnimation(motion)
     }
 
     fun animateTranslation(view: View, old: Int, newHeight: Int) = view.run {
@@ -156,10 +176,7 @@ object AnimationUtils {
     const val ANIMATIONS_KEY = "animations"
     const val SCROLL_ANIMATIONS_KEY = "shared_element"
 
-    private val View.animations
-        get() = context.applicationContext.run {
-            getSharedPreferences(SETTINGS_NAME, MODE_PRIVATE).getBoolean(ANIMATIONS_KEY, true)
-        }
+    private val View.animations get() = motionEnabled()
 
     private val View.scrollAnimations
         get() = context.applicationContext.run {
@@ -182,11 +199,13 @@ object AnimationUtils {
                 interpolator = MotionUtils.resolveThemeInterpolator(view.context,
                     com.google.android.material.R.attr.motionEasingEmphasizedInterpolator,
                     FastOutSlowInInterpolator())
+                // Geometry is the transition; the default fade-through provider is not needed.
+                setSecondaryAnimatorProvider(null)
                 if (axis == MaterialSharedAxis.Z) {
                     val edge = if (forward) android.view.Gravity.BOTTOM else android.view.Gravity.TOP
                     addAdditionalAnimatorProvider(
                         com.google.android.material.transition.SlideDistanceProvider(edge).apply {
-                            slideDistance = (18 * view.resources.displayMetrics.density).toInt()
+                            slideDistance = (42 * view.resources.displayMetrics.density).toInt()
                         })
                 }
             }
@@ -204,11 +223,13 @@ object AnimationUtils {
         if (!animations) return
         val set = AnimationSet(true)
         set.interpolator = getInterpolator(context) as Interpolator
-        val alpha = AlphaAnimation(0.0f, 1.0f)
-        alpha.duration = animationDurationSmall
-        alpha.startOffset = delay
-        set.addAnimation(alpha)
-        anim.forEach { set.addAnimation(it) }
+        if (anim.isEmpty()) {
+            val scale = ScaleAnimation(.96f, 1f, .96f, 1f,
+                Animation.RELATIVE_TO_SELF, .5f, Animation.RELATIVE_TO_SELF, .5f)
+            scale.duration = animationDuration
+            scale.startOffset = delay
+            set.addAnimation(scale)
+        } else anim.forEach { set.addAnimation(it) }
         startAnimation(set)
     }
 

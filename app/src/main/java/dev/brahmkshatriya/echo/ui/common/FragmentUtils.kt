@@ -4,6 +4,15 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
+import android.widget.ImageView
+import android.view.animation.PathInterpolator
+import androidx.fragment.app.FragmentTransaction
+import androidx.transition.ChangeBounds
+import androidx.transition.ChangeImageTransform
+import androidx.transition.ChangeTransform
+import androidx.transition.TransitionSet
+import dev.brahmkshatriya.echo.ui.player.motionEnabled
+import dev.brahmkshatriya.echo.ui.player.motionMs
 import androidx.core.net.toFile
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
@@ -47,11 +56,36 @@ object FragmentUtils {
             setReorderingAllowed(true)
             addToBackStack(null)
             val fragment = createFragment<T>(bundle)
+            if (fragment is MediaFragment) configureArtworkTransition(this, fragment, view)
             val old = manager.findFragmentById(cont)
             if (old != null) hide(old)
             add(cont, fragment)
             setPrimaryNavigationFragment(fragment)
         }
+    }
+
+    @PublishedApi
+    internal fun configureArtworkTransition(
+        transaction: FragmentTransaction, fragment: MediaFragment, source: View?
+    ) {
+        if (source == null || !source.motionEnabled()) return
+        val artwork = if (source is ImageView) source else source.findViewById<ImageView>(R.id.cover)
+        if (artwork == null || !artwork.isShown || artwork.width == 0 || artwork.drawable == null) return
+        val name = "neptune_artwork_" + System.identityHashCode(artwork)
+        artwork.transitionName = name
+        fragment.arguments = Bundle(fragment.arguments ?: Bundle()).apply {
+            putString(MediaFragment.ARTWORK_TRANSITION, name)
+        }
+        fun transition(open: Boolean) = TransitionSet().apply {
+            addTransition(ChangeBounds())
+            addTransition(ChangeTransform())
+            addTransition(ChangeImageTransform())
+            duration = source.context.motionMs(if (open) 430 else 330)
+            interpolator = PathInterpolator(.2f, .8f, .25f, 1f)
+        }
+        fragment.sharedElementEnterTransition = transition(true)
+        fragment.sharedElementReturnTransition = transition(false)
+        transaction.addSharedElement(artwork, name)
     }
 
     inline fun <reified T : Fragment> createFragment(

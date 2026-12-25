@@ -15,6 +15,9 @@ import androidx.fragment.app.commitNow
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.button.MaterialButton
 import dev.brahmkshatriya.echo.ui.player.pressMotion
+import dev.brahmkshatriya.echo.ui.player.motionEnabled
+import dev.brahmkshatriya.echo.ui.player.motionMs
+import android.view.animation.OvershootInterpolator
 import dev.brahmkshatriya.echo.R
 import dev.brahmkshatriya.echo.databinding.FragmentPlayerMoreBinding
 import dev.brahmkshatriya.echo.ui.common.UiViewModel
@@ -134,6 +137,7 @@ class PlayerMoreFragment : Fragment() {
         }
     }
 
+    private var displayedTab = -1
     private fun showFragment() {
         val checkedId = binding.buttonToggleGroup.checkedButtonId
         val toShow = when (checkedId) {
@@ -142,12 +146,25 @@ class PlayerMoreFragment : Fragment() {
             R.id.info -> addIfNull<TrackInfoFragment>()
             else -> null
         }
+        val oldTab = displayedTab
+        displayedTab = checkedId
         childFragmentManager.commitNow {
             childFragmentManager.fragments.forEach { fragment ->
                 if (fragment.tag != toShow) hide(fragment)
                 else show(fragment)
             }
             setReorderingAllowed(true)
+        }
+        if (toShow != null && oldTab != -1 && oldTab != checkedId) {
+            val panel = childFragmentManager.findFragmentByTag(toShow)?.view ?: return
+            panel.animate().cancel()
+            if (panel.motionEnabled()) {
+                val order = listOf(R.id.queue, R.id.lyrics, R.id.info)
+                val direction = if (order.indexOf(checkedId) > order.indexOf(oldTab)) 1 else -1
+                panel.translationX = direction * 34.dpToPx(panel.context).toFloat()
+                panel.animate().translationX(0f).setDuration(panel.context.motionMs(280))
+                    .setInterpolator(OvershootInterpolator(.7f)).start()
+            } else panel.translationX = 0f
         }
     }
 }

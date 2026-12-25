@@ -40,6 +40,8 @@ import dev.brahmkshatriya.echo.ui.common.FragmentUtils.openFragment
 import dev.brahmkshatriya.echo.ui.common.GridAdapter
 import dev.brahmkshatriya.echo.ui.media.MediaFragment.Companion.getBundle
 import dev.brahmkshatriya.echo.ui.player.PlayerViewModel
+import dev.brahmkshatriya.echo.ui.player.pressMotion
+import dev.brahmkshatriya.echo.ui.playlist.edit.EditPlaylistFragment
 import dev.brahmkshatriya.echo.utils.ui.SimpleItemSpan
 import dev.brahmkshatriya.echo.utils.ui.UiUtils.dpToPx
 import dev.brahmkshatriya.echo.utils.ui.UiUtils.toTimeString
@@ -60,6 +62,8 @@ class MediaHeaderAdapter(
         fun onSavedClicked(view: View, saved: Boolean)
         fun onLikeClicked(view: View, liked: Boolean)
         fun onPlayClicked(view: View)
+        fun onShuffleClicked(view: View) {}
+        fun onEditClicked(view: View) {}
         fun onRadioClicked(view: View)
         fun onShareClicked(view: View)
         fun onHideClicked(view: View, hidden: Boolean)
@@ -115,12 +119,15 @@ class MediaHeaderAdapter(
     ) : ViewHolder(binding.root) {
         val buttons = binding.run {
             listOf(
-                followButton, playButton, savedButton, likeButton, hideButton,
-                radioButton, shareButton
+                followButton, savedButton, likeButton, hideButton,
+                radioButton, editButton, shareButton
             )
         }
 
         init {
+            (buttons + listOf(binding.playButton, binding.shuffleButton)).forEach { it.pressMotion() }
+            binding.shuffleButton.setOnClickListener { listener.onShuffleClicked(it) }
+            binding.editButton.setOnClickListener { listener.onEditClicked(it) }
             binding.followButton.setOnClickListener {
                 listener.onFollowClicked(it, binding.followButton.isChecked)
                 it.isEnabled = false
@@ -153,30 +160,15 @@ class MediaHeaderAdapter(
         fun configureButtons() {
             val visible = buttons.filter { it.isVisible }
             binding.buttonGroup.isVisible = visible.isNotEmpty()
-            val isNotOne = visible.size > 1
-            visible.forEachIndexed { index, button ->
+            visible.forEach { button ->
                 button.isEnabled = true
-                if (index == 0 && isNotOne) button.run {
-                    updatePaddingRelative(
-                        start = if (icon != null) 16.dpToPx(context) else 24.dpToPx(context),
-                        end = 24.dpToPx(context)
-                    )
-                    iconPadding = 8.dpToPx(context)
-                    text = contentDescription
-                } else button.run {
-                    updatePaddingRelative(start = 12.dpToPx(context), end = 12.dpToPx(context))
-                    iconPadding = 0
-                    text = null
-                }
+                button.iconPadding = 0
+                button.text = null
+                button.updatePaddingRelative(start = 12.dpToPx(button.context), end = 12.dpToPx(button.context))
             }
-            binding.buttonGroup.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                width = if (isNotOne) ViewGroup.LayoutParams.MATCH_PARENT
-                else ViewGroup.LayoutParams.WRAP_CONTENT
-                bottomMargin = if (isNotOne) 0 else (-56).dpToPx(binding.root.context)
-            }
-            binding.description.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                marginEnd = if (isNotOne) 0 else 48.dpToPx(binding.root.context)
-            }
+            binding.playButton.isEnabled = true
+            binding.shuffleButton.isEnabled = true
+            binding.primaryActions.isVisible = binding.playButton.isVisible || binding.shuffleButton.isVisible
         }
 
         var clickEnabled = true
@@ -208,7 +200,11 @@ class MediaHeaderAdapter(
                 if (state.isHidden == true) R.string.unhide else R.string.hide
             )
 
-            playButton.isVisible = state.item is Track && !fromPlayer && state.item.isPlayable == Track.Playable.Yes
+            val lists = state.item is EchoMediaItem.Lists
+            playButton.isVisible = !fromPlayer && (lists ||
+                (state.item is Track && state.item.isPlayable == Track.Playable.Yes))
+            shuffleButton.isVisible = !fromPlayer && lists
+            editButton.isVisible = !fromPlayer && (state.item as? Playlist)?.isEditable == true
             radioButton.isVisible = state.showRadio
             shareButton.isVisible = state.showShare
             configureButtons()
@@ -443,6 +439,20 @@ class MediaHeaderAdapter(
                 val (extensionId, item, loaded) = viewModel.getItem() ?: return
                 val vm by activityViewModels<PlayerViewModel>()
                 vm.play(extensionId, item, loaded)
+            }
+
+            override fun onShuffleClicked(view: View) {
+                val (extensionId, item, loaded) = viewModel.getItem() ?: return
+                val vm by activityViewModels<PlayerViewModel>()
+                vm.shuffle(extensionId, item, loaded)
+            }
+
+            override fun onEditClicked(view: View) {
+                val (extensionId, item, loaded) = viewModel.getItem() ?: return
+                val playlist = item as? Playlist ?: return
+                if (playlist.isEditable) openFragment<EditPlaylistFragment>(
+                    view, EditPlaylistFragment.getBundle(extensionId, playlist, loaded)
+                )
             }
 
             override fun onRadioClicked(view: View) {

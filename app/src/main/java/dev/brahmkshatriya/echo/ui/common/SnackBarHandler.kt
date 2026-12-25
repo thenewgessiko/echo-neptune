@@ -53,6 +53,9 @@ class SnackBarHandler(
             fun createSnackBar(message: Message) {
                 val snackBar = Snackbar.make(root, message.message, Snackbar.LENGTH_LONG)
                 snackBar.animationMode = Snackbar.ANIMATION_MODE_SLIDE
+                snackBar.setBackgroundTint(getColor(dev.brahmkshatriya.echo.R.color.neptune_popup_surface))
+                snackBar.setTextColor(getColor(dev.brahmkshatriya.echo.R.color.neptune_popup_text))
+                snackBar.setActionTextColor(getColor(dev.brahmkshatriya.echo.R.color.neptune_popup_action))
                 updateInsets(snackBar)
                 message.action?.run { snackBar.setAction(name) { handler() } }
                 snackBars[message.hashCode()] = snackBar

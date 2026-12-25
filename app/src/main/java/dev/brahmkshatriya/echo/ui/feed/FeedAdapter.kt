@@ -153,13 +153,13 @@ class FeedAdapter(
         }
     }.flatten()
 
-    fun withLoading(fragment: Fragment, vararg before: GridAdapter): GridAdapter.Concat {
+    fun withLoading(fragment: Fragment, vararg before: GridAdapter, hideTransport: Boolean = false): GridAdapter.Concat {
         val tabs = TabsAdapter<FeedTab>({ tab.title }) { view, index, tab ->
             listener.onTabSelected(view, tab.feedId, tab.extensionId, index)
         }
         fragment.observe(viewModel.tabsFlow) { tabs.data = it }
         fragment.observe(viewModel.selectedTabIndexFlow) { tabs.selected = it }
-        val buttons = ButtonsAdapter(viewModel, listener, ::getAllTracks, takeFullScreen)
+        val buttons = ButtonsAdapter(viewModel, listener, ::getAllTracks, takeFullScreen, hideTransport)
         if (fragment is dev.brahmkshatriya.echo.ui.main.HomeFragment) {
             fragment.observe(onPagesUpdatedFlow) { buttons.refreshSpotlight() }
         }

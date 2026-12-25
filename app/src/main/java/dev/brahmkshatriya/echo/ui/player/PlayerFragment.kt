@@ -179,7 +179,7 @@ class PlayerFragment : Fragment() {
         }
         view.clipToOutline = true
 
-        val extraEndPadding = 148.dpToPx(requireContext())
+        val extraEndPadding = 100.dpToPx(requireContext())
         var leftPadding = 0
         var rightPadding = 0
         val isLandscape = requireContext().isLandscape()
@@ -194,6 +194,7 @@ class PlayerFragment : Fragment() {
                 }
             }
             val collapsedInv = 1 - collapsedOffset
+            binding.viewPager.isUserInputEnabled = offset < .01f
             binding.playerCollapsedContainer.root.run {
                 translationY = collapsedY - collapseHeight * collapsedInv * 2
                 alpha = collapsedOffset * 2
@@ -290,20 +291,21 @@ class PlayerFragment : Fragment() {
         }
         binding.bgPanel.configureClicking(adapterListener, uiViewModel)
         binding.playerCollapsedContainer.run {
-            miniPrevious.setOnClickListener { viewModel.previous() }
-            miniNext.setOnClickListener { viewModel.next() }
-            collapsedTrackPlayPause.setOnLongClickListener {
-                com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
-                    .setTitle(R.string.stop_player)
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .setPositiveButton(android.R.string.ok) { _, _ ->
-                        uiViewModel.changePlayerState(STATE_HIDDEN)
-                    }.show()
-                true
+            root.onExpand = { adapterListener.onClick() }
+            miniInfo.setOnClickListener { adapterListener.onClick() }
+            root.canSwipe = { forward ->
+                if (forward) viewModel.nextEnabled.value else viewModel.previousEnabled.value
             }
+            root.onSwipe = { forward ->
+                val available = if (forward) viewModel.nextEnabled.value else viewModel.previousEnabled.value
+                if (available) {
+                    if (forward) viewModel.next() else viewModel.previous()
+                }
+                available
+            }
+            collapsedTrackPlayPause.setOnClickListener { viewModel.setPlaying(!viewModel.isPlaying.value) }
+            miniClose.setOnClickListener { uiViewModel.changePlayerState(STATE_HIDDEN) }
         }
-        observe(viewModel.previousEnabled) { binding.playerCollapsedContainer.miniPrevious.isEnabled = it }
-        observe(viewModel.nextEnabled) { binding.playerCollapsedContainer.miniNext.isEnabled = it }
         binding.playerControls.seekBar.addOnChangeListener { slider, value, _ ->
             binding.playerControls.wave.fraction = value / slider.valueTo
         }
@@ -376,11 +378,21 @@ class PlayerFragment : Fragment() {
 
         val binding = binding!!
         binding.playerControls.run {
-            listOf(trackHeart, trackShuffle, trackPrevious, trackNext, trackPlayPause, trackRepeat)
+            listOf(trackHeart, trackShuffle, trackPrevious, trackNext, trackRepeat, trackSubtitle)
                 .forEach { it.pressMotion() }
+            // Bloom is drawn independently: scale it together with its icon and never draw a square ripple.
+            trackPlayPause.foreground = null
+            trackPlayPause.background = null
+            trackPlayPause.stateListAnimator = null
+            playReveal.setAddStatesFromChildren(true)
+            playPauseContainer.setAddStatesFromChildren(true)
+            playPauseContainer.pressMotion()
         }
         binding.playerCollapsedContainer.run {
-            listOf(miniPrevious, miniNext, collapsedTrackPlayPause).forEach { it.pressMotion() }
+            listOf(miniHeart, miniClose, collapsedTrackPlayPause).forEach { it.pressMotion() }
+            root.isFocusable = true
+            miniHeart.isVisible = false
+            miniHeart.addOnCheckedStateChangedListener(miniLikeListener)
         }
         binding.playerControls.trackHeart.addOnCheckedStateChangedListener(likeListener)
         observe(viewModel.playerState.current) {
@@ -403,7 +415,7 @@ class PlayerFragment : Fragment() {
         binding.playerControls.trackPlayPause
             .addOnCheckedStateChangedListener(playPauseListener)
         binding.playerCollapsedContainer.collapsedTrackPlayPause
-            .addOnCheckedStateChangedListener(playPauseListener)
+            .setImageResource(if (viewModel.isPlaying.value) R.drawable.ic_pause else R.drawable.ic_play)
         val bloom = binding.playerControls.bloom
         var firstState = true
         observe(viewModel.isPlaying) {
@@ -414,7 +426,10 @@ class PlayerFragment : Fragment() {
                 playerControls.trackPlayPause.isChecked = it
                 playerCollapsedContainer.orbit.playing = it
                 playerControls.wave.playing = it
-                playerCollapsedContainer.collapsedTrackPlayPause.isChecked = it
+                playerCollapsedContainer.collapsedTrackPlayPause.run {
+                    setImageResource(if (it) R.drawable.ic_pause else R.drawable.ic_play)
+                    contentDescription = getString(if (it) R.string.neptune_pause else R.string.play)
+                }
                 playPauseListener.enabled = true
             }
         }
@@ -525,7 +540,11 @@ class PlayerFragment : Fragment() {
             observe(viewModel.repeatMode) { changeRepeatDrawable(it) }
 
             trackSubtitle.setOnClickListener {
-                QualitySelectionBottomSheet().show(parentFragmentManager, null)
+                if (!parentFragmentManager.isStateSaved &&
+                    parentFragmentManager.findFragmentByTag("neptune_quality") == null) {
+                    QualitySelectionBottomSheet.fromAnchor(trackSubtitle)
+                        .showNow(parentFragmentManager, "neptune_quality")
+                }
             }
             observe(viewModel.serverAndTracks) { (tracks, server, index) ->
                 val details = tracks?.getDetails(requireContext(), server, index).orEmpty()
@@ -542,6 +561,7 @@ class PlayerFragment : Fragment() {
     }
 
     private val likeListener = CheckBoxListener { viewModel.likeCurrent(it) }
+    private val miniLikeListener = CheckBoxListener { viewModel.likeCurrent(it) }
 
     private var paletteMotion: android.animation.ValueAnimator? = null
 
@@ -559,6 +579,9 @@ class PlayerFragment : Fragment() {
                 last = drawable
                 val context = requireContext()
                 uiViewModel.playerDrawable.value = drawable
+                binding?.playerCollapsedContainer?.miniArtwork?.setImageDrawable(
+                    drawable?.constantState?.newDrawable()?.mutate() ?: drawable ?: AppCompatResources.getDrawable(context, R.drawable.art_music)
+                )
                 val colors =
                     if (context.isDynamic()) context.getColorsFrom(drawable?.toBitmap()) else null
                 uiViewModel.playerColors.value = colors
@@ -612,9 +635,18 @@ class PlayerFragment : Fragment() {
                 collapsedPlayingIndicator.setIndicatorColor(colors.accent)
                 orbit.accent = colors.accent
                 val foreground = ColorStateList.valueOf(colors.onBackground)
-                miniPrevious.iconTint = foreground
-                miniNext.iconTint = foreground
-                collapsedTrackPlayPause.buttonTintList = foreground
+                root.backgroundTintList = ColorStateList.valueOf(colors.background)
+                miniTitle.setTextColor(colors.onBackground)
+                miniArtist.setTextColor(colors.onBackground)
+                miniClose.iconTint = foreground
+                miniClose.backgroundTintList = ColorStateList.valueOf(
+                    androidx.core.graphics.ColorUtils.setAlphaComponent(colors.onBackground, 28))
+                miniHeart.buttonTintList = ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                    intArrayOf(colors.background, colors.onBackground))
+                miniHeart.backgroundTintList = ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                    intArrayOf(colors.accent, androidx.core.graphics.ColorUtils.setAlphaComponent(colors.onBackground, 28)))
             }
 
             binding.playerControls.run {
@@ -659,6 +691,19 @@ class PlayerFragment : Fragment() {
     private fun FragmentPlayerBinding.applyCurrent(item: MediaItem) {
         val track = item.track
         val extId = item.extensionId
+        playerCollapsedContainer.run {
+            if (miniTitle.tag != item.mediaId) {
+                orbit.positionMs = 0L
+                miniTitle.tag = item.mediaId
+            }
+            miniTitle.text = track.title
+            miniTitle.isSelected = true
+            miniArtist.text = track.artists.joinToString(", ") { it.name }
+            miniLikeListener.enabled = false
+            miniHeart.isChecked = item.isLiked
+            miniLikeListener.enabled = true
+            if (miniArtwork.drawable == null) miniArtwork.setImageResource(R.drawable.art_music)
+        }
         expandedToolbar.run {
             // Queue context takes precedence over album metadata and the like flag.
             val origin = item.context
@@ -698,9 +743,11 @@ class PlayerFragment : Fragment() {
             likeListener.enabled = false
             trackHeart.isChecked = item.isLiked
             likeListener.enabled = true
-            lifecycleScope.launch {
+            viewLifecycleOwner.lifecycleScope.launch {
                 val isTrackClient = viewModel.isLikeClient(item.extensionId)
+                if (viewModel.playerState.current.value?.mediaItem?.mediaId != item.mediaId) return@launch
                 trackHeart.isVisible = isTrackClient
+                this@applyCurrent.playerCollapsedContainer.miniHeart.isVisible = isTrackClient
             }
         }
     }

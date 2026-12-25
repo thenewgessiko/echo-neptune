@@ -23,7 +23,8 @@ class ButtonsAdapter(
     private val viewModel: FeedData,
     private val listener: FeedClickListener,
     private val getAllLoaded: () -> List<Track>,
-    private val fluid: Boolean = false
+    private val fluid: Boolean = false,
+    private val hideTransport: Boolean = false
 ) : ScrollAnimRecyclerAdapter<ButtonsAdapter.ViewHolder>(), GridAdapter {
     fun refreshSpotlight() {
         if (buttons?.feedId == "home") notifyItemChanged(0, "spotlight")
@@ -36,7 +37,7 @@ class ButtonsAdapter(
 
     override fun getItemCount() = 1
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
-        ViewHolder(parent, viewModel, listener, getAllLoaded, fluid)
+        ViewHolder(parent, viewModel, listener, getAllLoaded, fluid, hideTransport)
 
     var buttons: FeedData.Buttons? = null
         set(value) {
@@ -62,6 +63,7 @@ class ButtonsAdapter(
         private val listener: FeedClickListener,
         private val getAllLoaded: () -> List<Track>,
         private val fluid: Boolean,
+        private val hideTransport: Boolean,
         private val binding: ItemFeedButtonsBinding = ItemFeedButtonsBinding.inflate(
             LayoutInflater.from(parent.context), parent, false
         )
@@ -71,6 +73,10 @@ class ButtonsAdapter(
 
         private val tools = if (fluid) with(binding) {
             val ctx = root.context
+            buttonGroup.removeView(buttonPadding)
+            buttonGroup.removeView(playButton)
+            buttonGroup.addView(playButton, 0, LinearLayout.LayoutParams(0, 56.dpToPx(ctx), 1f))
+            shuffleButton.layoutParams = LinearLayout.LayoutParams(56.dpToPx(ctx), 56.dpToPx(ctx))
             val row = LinearLayout(ctx)
             root.addView(row, root.indexOfChild(buttonGroup) + 1,
                 LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12.dpToPx(ctx) })
@@ -116,6 +122,9 @@ class ButtonsAdapter(
                 listener.onSortClicked(it, feed?.feedId)
             }
             binding.playButton.pressMotion()
+            binding.shuffleButton.pressMotion()
+            binding.searchToggleButton.pressMotion()
+            binding.sortToggleButton.pressMotion()
             binding.playButton.setOnClickListener {
                 val list = if (feed?.item == null) {
                     feed?.buttons?.customTrackList ?: getAllLoaded()
@@ -165,15 +174,16 @@ class ButtonsAdapter(
             val buttons = feed?.buttons ?: Feed.Buttons.EMPTY
             this.feed = feed
             bindSpotlight()
-            val showButtons = buttons.run { showPlayAndShuffle || showSort || showSearch }
+            val showTransport = buttons.showPlayAndShuffle && !hideTransport
+            val showButtons = buttons.run { showTransport || showSort || showSearch }
             binding.searchToggleButton.isChecked = viewModel.searchToggled
             binding.searchBarText.setText(viewModel.searchQuery)
             binding.chipGroup.configure(feed?.sortState)
             tools?.isVisible = buttons.showSearch || buttons.showSort
-            if (fluid) binding.buttonGroup.isVisible = buttons.showPlayAndShuffle
-            if (!showButtons) return
-            binding.playButton.isVisible = buttons.showPlayAndShuffle
-            binding.shuffleButton.isVisible = buttons.showPlayAndShuffle
+            if (fluid) binding.buttonGroup.isVisible = showTransport
+            else binding.buttonGroup.isVisible = showButtons && (!hideTransport || buttons.showSort || buttons.showSearch)
+            binding.playButton.isVisible = showTransport
+            binding.shuffleButton.isVisible = showTransport
             binding.searchToggleButton.isVisible = buttons.showSearch
             binding.sortToggleButton.isVisible = buttons.showSort
         }
