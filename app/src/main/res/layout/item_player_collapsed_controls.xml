@@ -5,7 +5,7 @@
     android:id="@+id/player_collapsed_container"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="8dp"
+    android:layout_margin="@dimen/mini_controls_margin"
     android:background="@drawable/shape_rounded_item_corner">
 
     <dev.brahmkshatriya.echo.ui.player.NeptuneProgress

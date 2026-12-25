@@ -1,6 +1,7 @@
 package dev.brahmkshatriya.echo.utils.ui
 
 import android.animation.ValueAnimator
+import dev.brahmkshatriya.echo.ui.player.motionMs
 import android.content.Context
 import android.content.Context.MODE_PRIVATE
 import android.view.View
@@ -139,16 +140,16 @@ object AnimationUtils {
 
     private val View.animationDuration: Long
         get() = context.applicationContext.run {
-            MotionUtils.resolveThemeDuration(
+            motionMs(MotionUtils.resolveThemeDuration(
                 this, com.google.android.material.R.attr.motionDurationMedium1, 350
-            ).toLong()
+            ).toLong())
         }
 
     private val View.animationDurationSmall: Long
         get() = context.applicationContext.run {
-            MotionUtils.resolveThemeDuration(
+            motionMs(MotionUtils.resolveThemeDuration(
                 this, com.google.android.material.R.attr.motionDurationShort1, 100
-            ).toLong()
+            ).toLong())
         }
 
     const val ANIMATIONS_KEY = "animations"

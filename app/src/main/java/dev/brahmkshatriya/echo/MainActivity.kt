@@ -34,6 +34,33 @@ import org.koin.androidx.viewmodel.ext.android.viewModel
 
 open class MainActivity : AppCompatActivity() {
 
+    val volumePanel by lazy { dev.brahmkshatriya.echo.ui.NeptuneVolume(this) }
+    private var capturedKey = 0
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        val key = event.keyCode
+        if (key == android.view.KeyEvent.KEYCODE_VOLUME_UP || key == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) {
+            if (event.action == android.view.KeyEvent.ACTION_UP && capturedKey == key) {
+                capturedKey = 0
+                return true
+            }
+            if (event.action == android.view.KeyEvent.ACTION_DOWN && hasWindowFocus() &&
+                getSettings().getBoolean("neptune_panel", true) &&
+                volumePanel.adjust(key == android.view.KeyEvent.KEYCODE_VOLUME_UP)
+            ) {
+                capturedKey = key
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun onPause() {
+        capturedKey = 0
+        volumePanel.dismiss()
+        super.onPause()
+    }
+
     private var splash: NeptuneSplash? = null
 
     fun onHomeReady() {

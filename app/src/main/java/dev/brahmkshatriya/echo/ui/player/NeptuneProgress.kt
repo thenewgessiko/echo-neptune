@@ -1,12 +1,11 @@
 package dev.brahmkshatriya.echo.ui.player
 
-import android.animation.ValueAnimator
+import dev.brahmkshatriya.echo.R
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PathMeasure
-import android.os.Build
 import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.View
@@ -23,6 +22,8 @@ class NeptuneProgress(context: Context, attrs: AttributeSet) : View(context, att
         strokeJoin = Paint.Join.ROUND
         strokeWidth = 2.8f * dp
     }
+    private val coverClip = Path()
+    private val waveHeight = 1.75f * dp
     private val track = Path()
     private val active = Path()
     private val measure = PathMeasure()
@@ -53,18 +54,20 @@ class NeptuneProgress(context: Context, attrs: AttributeSet) : View(context, att
         ring = w == h
         track.rewind()
         if (ring) {
-            val a = 4.5f * dp
+            // Match the fully collapsed cover, including pixel rounding at fractional densities.
+            val inset = resources.getDimensionPixelSize(R.dimen.mini_cover_inset).toFloat()
+            val radius = resources.getDimension(R.dimen.mini_cover_radius)
+            coverClip.rewind()
+            coverClip.addRoundRect(inset, inset, w - inset, h - inset, radius, radius, Path.Direction.CW)
+            val clearance = brush.strokeWidth / 2f + waveHeight
+            val a = inset + clearance
             val b = w - a
-            val r = 10f * dp
+            val r = radius - clearance
             track.moveTo(w / 2f, a)
-            track.lineTo(b-r, a)
-            track.quadTo(b, a, b, a+r)
-            track.lineTo(b, b-r)
-            track.quadTo(b, b, b-r, b)
-            track.lineTo(a+r, b)
-            track.quadTo(a, b, a, b-r)
-            track.lineTo(a, a+r)
-            track.quadTo(a, a, a+r, a)
+            track.arcTo(b - 2*r, a, b, a + 2*r, -90f, 90f, false)
+            track.arcTo(b - 2*r, b - 2*r, b, b, 0f, 90f, false)
+            track.arcTo(a, b - 2*r, a + 2*r, b, 90f, 90f, false)
+            track.arcTo(a, a, a + 2*r, a + 2*r, 180f, 90f, false)
             track.close()
         } else {
             track.moveTo(0f, h / 2f)
@@ -79,6 +82,7 @@ class NeptuneProgress(context: Context, attrs: AttributeSet) : View(context, att
         }
         brush.color = accent
         if (ring) {
+            canvas.clipPath(coverClip)
             brush.alpha = 85
             canvas.drawPath(track, brush)
             brush.alpha = 255
@@ -99,11 +103,11 @@ class NeptuneProgress(context: Context, attrs: AttributeSet) : View(context, att
         val now = SystemClock.uptimeMillis()
         val dt = (now - lastTime).coerceIn(0L, 40L)
         lastTime = now
-        val animate = Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled()
+        val animate = motionEnabled()
         val target = if (animate && playing) 1f else 0f
         energy += (target - energy).coerceIn(-dt / 220f, dt / 220f)
         val fade = ((.95f - fraction) / .05f).coerceIn(0f, 1f)
-        val amplitude = dp * (if (ring) 1.75f else 3.6f) * energy * fade * fade * (3 - 2 * fade)
+        val amplitude = (if (ring) waveHeight else 3.6f * dp) * energy * fade * fade * (3 - 2 * fade)
         phase = (phase + dt * .005f * energy) % 6.283185f
         active.rewind()
         if (amplitude < .01f) {

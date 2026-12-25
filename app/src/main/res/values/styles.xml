@@ -403,4 +403,14 @@
         <item name="layout_constraintTop_toTopOf">parent</item>
         <item name="layout_constraintWidth_max">@dimen/max_cover_size</item>
     </style>
+    <style name="NeptuneSettingsButton" parent="SideBarButton">
+        <item name="android:backgroundTint">?attr/colorSurfaceContainer</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="iconTint">?attr/colorPrimary</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:minHeight">68dp</item>
+        <item name="android:layout_marginBottom">5dp</item>
+        <item name="cornerRadius">24dp</item>
+    </style>
 </resources>

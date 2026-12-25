@@ -200,6 +200,9 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent">
 
+            <dev.brahmkshatriya.echo.ui.player.NeptuneBloom android:id="@+id/bloom"
+                android:layout_width="match_parent" android:layout_height="match_parent"
+                android:importantForAccessibility="no" />
             <com.google.android.material.progressindicator.CircularProgressIndicator
                 android:id="@+id/playingIndicator"
                 android:layout_width="match_parent"
@@ -212,7 +215,7 @@
                 android:id="@+id/trackPlayPause"
                 android:layout_width="72dp"
                 android:layout_height="72dp"
-                android:background="@drawable/neptune_bloom"
+                android:background="@null"
                 android:button="@drawable/anim_play_pause_48dp"
                 android:checked="true"
                 android:contentDescription="@string/play"

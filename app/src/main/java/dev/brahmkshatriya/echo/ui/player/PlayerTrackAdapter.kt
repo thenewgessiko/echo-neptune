@@ -65,7 +65,10 @@ class PlayerTrackAdapter(
 
         private val collapsedPadding = 8.dpToPx(context)
         private val targetZ = collapsedPadding.toFloat()
-        private val size = binding.root.resources.getDimension(R.dimen.collapsed_cover_size).toInt()
+        private val size = context.resources.getDimensionPixelSize(R.dimen.collapsed_cover_size)
+        private val inset = context.resources.getDimensionPixelSize(R.dimen.mini_cover_inset)
+        private val miniRadius = context.resources.getDimension(R.dimen.mini_cover_radius)
+        private val margin = context.resources.getDimensionPixelSize(R.dimen.mini_controls_margin)
         private var targetScale = 0f
         private var targetX = 0
         private var targetY = 0
@@ -76,10 +79,9 @@ class PlayerTrackAdapter(
         private val isLandscape = context.isLandscape()
         fun updateCollapsed() = uiViewModel.run {
             val insets = if (!isLandscape) systemInsets.value else getCombined()
-            val inset = 8.dpToPx(context)
-            val targetPosX = inset + collapsedPadding + if (context.isRTL()) insets.end else insets.start
-            val targetPosY = if (playerSheetState.value != STATE_EXPANDED) 0
-            else collapsedPadding + systemInsets.value.top
+            val targetPosX = inset + margin + if (context.isRTL()) insets.end else insets.start
+            val targetPosY = margin + if (playerSheetState.value != STATE_EXPANDED) -collapsedPadding
+            else systemInsets.value.top
             targetX = targetPosX - cover.left
             targetY = targetPosY + inset - cover.top
             currentCoverHeight = cover.height.takeIf { it > 0 } ?: currentCoverHeight
@@ -109,7 +111,7 @@ class PlayerTrackAdapter(
                 translationX = targetX * offset + extraX
                 translationY = targetY * offset + extraY
                 translationZ = targetZ * (1 - offset)
-                currCoverRound = collapsedPadding * (6f - 4.5f * offset) / scaleX
+                currCoverRound = (collapsedPadding * 6f * inv + miniRadius * offset) / scaleX
                 invalidateOutline()
             }
         }

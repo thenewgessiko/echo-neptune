@@ -10,4 +10,13 @@
     <string name="neptune_name_hint">Vuoto per usare il nome account</string>
     <string name="neptune_replay">Riascolta</string>
     <string name="neptune_picks">Per te</string>
+    <string name="neptune_volume">Volume multimediale</string>
+    <string name="neptune_panel">Pannello volume Neptune</string>
+    <string name="neptune_panel_hint">Mostra il cursore multimediale con i tasti del volume</string>
+    <string name="neptune_left">Mostra a sinistra</string>
+    <string name="neptune_mute">Disattiva o ripristina il volume multimediale</string>
+    <string name="neptune_duration">Durata animazioni</string>
+    <string name="neptune_timing">Più rapide a sinistra, più lente a destra. 1× è la durata predefinita.</string>
+    <string name="neptune_reset">Ripristina</string>
+    <string name="neptune_motion">Movimento e feedback</string>
 </resources>

@@ -12,7 +12,7 @@
                 android:src="@drawable/neptune_echo" app:tint="?attr/colorPrimary"
                 android:importantForAccessibility="no" />
             <TextView android:id="@+id/brand" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="echo" android:textSize="31sp"
+                android:layout_height="wrap_content" android:text="Neptune" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="15sp" android:autoSizeMaxTextSize="31sp" android:textSize="31sp"
                 android:textStyle="bold" android:letterSpacing="-0.045" android:fontFamily="sans-serif-black"
                 android:textColor="?attr/colorOnSurface" android:maxLines="1"/>
         </LinearLayout>

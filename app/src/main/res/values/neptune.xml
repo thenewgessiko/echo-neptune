@@ -10,4 +10,13 @@
     <string name="neptune_name_hint">Leave blank to use account name</string>
     <string name="neptune_replay">Play again</string>
     <string name="neptune_picks">For you</string>
+    <string name="neptune_volume">Media volume</string>
+    <string name="neptune_panel">Neptune volume panel</string>
+    <string name="neptune_panel_hint">Show the media slider when pressing the volume keys</string>
+    <string name="neptune_left">Show on the left</string>
+    <string name="neptune_mute">Mute or restore media volume</string>
+    <string name="neptune_duration">Animation duration</string>
+    <string name="neptune_timing">Shorter to the left, longer to the right. 1× uses the default duration.</string>
+    <string name="neptune_reset">Reset</string>
+    <string name="neptune_motion">Motion and feedback</string>
 </resources>

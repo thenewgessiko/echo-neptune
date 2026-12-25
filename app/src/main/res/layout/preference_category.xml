@@ -5,4 +5,4 @@
     android:layout_height="wrap_content"
     android:textStyle="bold"
     android:textColor="?attr/colorPrimary"
-    android:padding="24dp"/>
+    android:textSize="16sp" android:paddingHorizontal="28dp" android:paddingTop="22dp" android:paddingBottom="12dp"/>

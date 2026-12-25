@@ -42,6 +42,7 @@ class FeedAdapter(
     private val viewModel: FeedData,
     private val listener: FeedClickListener,
     private val takeFullScreen: Boolean = false,
+    private val podcastFooter: Boolean = false,
 ) : ScrollAnimPagingAdapter<FeedType, FeedViewHolder<*>>(DiffCallback), GridAdapter {
 
     object DiffCallback : DiffUtil.ItemCallback<FeedType>() {
@@ -105,9 +106,9 @@ class FeedAdapter(
             is VideoHorizontalViewHolder -> holder.bind(feed as FeedType.Video)
             is HorizontalListViewHolder -> {
                 holder.bind(feed as FeedType.HorizontalList)
-                viewModel.visibleScrollableViews[position] = WeakReference(holder)
+                if (!podcastFooter) viewModel.visibleScrollableViews[position] = WeakReference(holder)
                 holder.layoutManager.apply {
-                    val state = viewModel.layoutManagerStates[position]
+                    val state = if (podcastFooter) null else viewModel.layoutManagerStates[position]
                     if (state != null) onRestoreInstanceState(state)
                     else scrollToPosition(0)
                 }
@@ -117,7 +118,7 @@ class FeedAdapter(
     }
 
     override fun onViewRecycled(holder: FeedViewHolder<*>) {
-        if (holder is HorizontalListViewHolder) saveScrollState(holder) {
+        if (!podcastFooter && holder is HorizontalListViewHolder) saveScrollState(holder) {
             viewModel.visibleScrollableViews.remove(holder.bindingAdapterPosition)
         }
     }
@@ -171,7 +172,9 @@ class FeedAdapter(
         val footer = FeedLoadingAdapter(loadStateListener) { LoadingViewHolder(it) }
         val empty = EmptyAdapter()
         fragment.observe(
-            loadStateFlow.combine(viewModel.shouldShowEmpty) { a, b -> a to b }
+            combine(loadStateFlow, viewModel.shouldShowEmpty, viewModel.podcastRows) { state, show, podcasts ->
+                state to (show && podcasts.isEmpty())
+            }
         ) { (loadStates, shouldShowEmpty) ->
             val isEmpty =
                 shouldShowEmpty && itemCount == 0 && loadStates.append is LoadState.NotLoading
@@ -183,7 +186,13 @@ class FeedAdapter(
         }
         if (fragment is dev.brahmkshatriya.echo.ui.main.HomeFragment) {
             val picks = HomePicks(fragment, listener, this, viewModel)
-            return GridAdapter.Concat(*before, tabs, buttons, picks, header, empty, this, footer)
+            val podcasts = FeedAdapter(viewModel, listener, podcastFooter = true)
+            val player by fragment.activityViewModel<PlayerViewModel>()
+            fragment.viewLifecycleOwner.observe(viewModel.podcastRows) {
+                podcasts.submitData(androidx.paging.PagingData.from(it))
+            }
+            fragment.viewLifecycleOwner.observe(player.playerState.current) { podcasts.onCurrentChanged(it) }
+            return GridAdapter.Concat(*before, tabs, buttons, header, empty, this, footer, picks, podcasts)
         }
         return GridAdapter.Concat(*before, tabs, buttons, header, empty, this, footer)
     }
@@ -219,7 +228,7 @@ class FeedAdapter(
 
     init {
         addLoadStateListener {
-            if (it.refresh == LoadState.Loading) clearState()
+            if (!podcastFooter && it.refresh == LoadState.Loading) clearState()
         }
     }
 

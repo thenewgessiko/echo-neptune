@@ -174,7 +174,34 @@ class SettingsLookFragment : BaseSettingsFragment() {
             }
 
             PreferenceCategory(context).apply {
-                title = getString(R.string.animation)
+                title = getString(R.string.neptune_volume)
+                key = "volume_panel"
+                isIconSpaceReserved = false
+                layoutResource = R.layout.preference_category
+                screen.addPreference(this)
+
+                SwitchPreferenceCompat(context).apply {
+                    key = "neptune_panel"
+                    title = getString(R.string.neptune_panel)
+                    summary = getString(R.string.neptune_panel_hint)
+                    layoutResource = R.layout.preference_switch
+                    isIconSpaceReserved = false
+                    setDefaultValue(true)
+                    addPreference(this)
+                }
+                SwitchPreferenceCompat(context).apply {
+                    key = "neptune_left"
+                    title = getString(R.string.neptune_left)
+                    layoutResource = R.layout.preference_switch
+                    isIconSpaceReserved = false
+                    setDefaultValue(false)
+                    addPreference(this)
+                }
+
+            }
+
+            PreferenceCategory(context).apply {
+                title = getString(R.string.neptune_motion)
                 key = "animation"
                 isIconSpaceReserved = false
                 layoutResource = R.layout.preference_category
@@ -198,6 +225,15 @@ class SettingsLookFragment : BaseSettingsFragment() {
                     isIconSpaceReserved = false
                     setDefaultValue(true)
                     addPreference(this)
+                }
+
+                MotionPreference(context).apply {
+                    key = "neptune_duration"
+                    title = getString(R.string.neptune_duration)
+                    summary = getString(R.string.neptune_timing)
+                    setDefaultValue(10)
+                    addPreference(this)
+                    dependency = ANIMATIONS_KEY
                 }
 
                 SwitchPreferenceCompat(context).apply {

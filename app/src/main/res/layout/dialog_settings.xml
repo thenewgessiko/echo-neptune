@@ -103,19 +103,19 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/player"
-                    style="@style/SideBarButton"
+                    style="@style/NeptuneSettingsButton"
                     android:text="@string/player"
                     app:icon="@drawable/ic_play_circle" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/lookAndFeel"
-                    style="@style/SideBarButton"
+                    style="@style/NeptuneSettingsButton"
                     android:text="@string/look_and_feel"
                     app:icon="@drawable/ic_palette" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/other"
-                    style="@style/SideBarButton"
+                    style="@style/NeptuneSettingsButton"
                     android:text="@string/other"
                     app:icon="@drawable/ic_more_horiz" />
             </com.google.android.material.button.MaterialButtonGroup>
@@ -129,7 +129,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/downloads"
-                    style="@style/SideBarButton"
+                    style="@style/NeptuneSettingsButton"
                     android:layout_width="0dp"
                     android:layout_weight="1"
                     android:text="@string/downloads"
@@ -159,7 +159,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/manageExtension"
-                    style="@style/SideBarButton"
+                    style="@style/NeptuneSettingsButton"
                     android:layout_width="0dp"
                     android:layout_weight="1"
                     android:text="@string/extensions"
@@ -196,25 +196,25 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/language"
-                    style="@style/SideBarButton"
+                    style="@style/NeptuneSettingsButton"
                     android:text="@string/language_x"
                     app:icon="@drawable/ic_translate" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/wiki"
-                    style="@style/SideBarButton"
+                    style="@style/NeptuneSettingsButton"
                     android:text="@string/guide"
                     app:icon="@drawable/ic_info" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/contributors"
-                    style="@style/SideBarButton"
+                    style="@style/NeptuneSettingsButton"
                     android:text="@string/contributors"
                     app:icon="@drawable/ic_person" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/donate"
-                    style="@style/SideBarButton"
+                    style="@style/NeptuneSettingsButton"
                     android:backgroundTint="?colorSecondary"
                     android:text="@string/donate"
                     android:textColor="?colorOnSecondary"

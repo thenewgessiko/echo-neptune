@@ -71,7 +71,7 @@
 
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/expanded_toolbar"
-            style="@style/PlayerToolbarStyle" />
+            style="@style/PlayerToolbarStyle" app:menu="@menu/neptune_player" />
 
         <androidx.constraintlayout.widget.ConstraintLayout
             android:id="@+id/constraint_layout"

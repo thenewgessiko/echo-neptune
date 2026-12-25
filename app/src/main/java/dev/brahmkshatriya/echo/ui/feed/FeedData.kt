@@ -1,6 +1,8 @@
 package dev.brahmkshatriya.echo.ui.feed
 
 import android.os.Parcelable
+import dev.brahmkshatriya.echo.common.models.Track
+import dev.brahmkshatriya.echo.common.models.Album
 import androidx.paging.cachedIn
 import dev.brahmkshatriya.echo.common.helpers.PagedData
 import dev.brahmkshatriya.echo.common.models.EchoMediaItem
@@ -64,6 +66,64 @@ data class FeedData(
     private val cachedState = MutableStateFlow<Result<State<Feed<Shelf>>?>?>(null)
     private val loadedState = MutableStateFlow<Result<State<Feed<Shelf>>?>?>(null)
     private val selectedTabFlow = MutableStateFlow<Tab?>(null)
+
+    private fun combineHome(id: String) = feedId == "home" && (id == "echo_combine" || id == "spotify")
+
+    private fun Tab.isMusic() = title.trim().lowercase() in setOf("musica", "music", "musik", "música", "musique") ||
+        id.substringAfterLast(':').equals("music", true)
+
+    private fun Tab.isAll() = title.trim().lowercase() in setOf("tutto", "all", "alle", "todo", "tout") ||
+        id.substringAfterLast(':').equals("all", true)
+
+    private fun musicFirst(id: String, tab: Tab?) =
+        combineHome(id) && (tab == null || tab.isAll() || tab.isMusic())
+
+    private fun EchoMediaItem.isPodcast() = when (this) {
+        is Track -> type == Track.Type.Podcast || album?.type == Album.Type.Show ||
+            id.contains("spotify:episode:", ignoreCase = true)
+        is Album -> type == Album.Type.Show
+        else -> false
+    }
+
+    fun homeTracks(id: String, tracks: List<Track>) =
+        if (musicFirst(id, selectedTabFlow.value)) tracks.filterNot { it.isPodcast() } else tracks
+
+    // Keep normal paging and preserve provider order within both groups.
+    // Podcast shelves have their own adapter after replay and recommendations.
+    private fun List<Shelf>.splitPodcasts(): Pair<List<Shelf>, List<Shelf>> {
+        val main = mutableListOf<Shelf>()
+        val tail = mutableListOf<Shelf>()
+        for (shelf in this) when (shelf) {
+            is Shelf.Item -> if (shelf.media.isPodcast()) tail.add(shelf) else main.add(shelf)
+            is Shelf.Lists.Tracks -> {
+                val (spoken, rest) = shelf.list.partition { it.isPodcast() }
+                when {
+                    spoken.isEmpty() -> main.add(shelf)
+                    rest.isEmpty() -> tail.add(shelf)
+                    else -> {
+                        main.add(shelf.copy(list = rest))
+                        tail.add(shelf.copy(id = "podcasts-" + shelf.id, list = spoken,
+                            title = "Podcast", subtitle = null, more = null))
+                    }
+                }
+            }
+            is Shelf.Lists.Items -> {
+                val (spoken, rest) = shelf.list.partition { it.isPodcast() }
+                when {
+                    spoken.isEmpty() -> main.add(shelf)
+                    rest.isEmpty() -> tail.add(shelf)
+                    else -> {
+                        main.add(shelf.copy(list = rest))
+                        tail.add(shelf.copy(id = "podcasts-" + shelf.id, list = spoken,
+                            title = "Podcast", subtitle = null, more = null))
+                    }
+                }
+            }
+            else -> if (shelf.title.trim().lowercase() in setOf("podcast", "podcasts"))
+                tail.add(shelf) else main.add(shelf)
+        }
+        return main to tail
+    }
 
     val loadedShelves = MutableStateFlow<List<Shelf>?>(null)
     var searchToggled: Boolean = false
@@ -155,18 +215,28 @@ data class FeedData(
         image?.loadDrawable(app.context)
     }.flowOn(Dispatchers.IO).stateIn(scope, Lazily, null)
 
+    private val cachedPodcasts = MutableStateFlow<List<FeedType>?>(null)
+    private val loadedPodcasts = MutableStateFlow<List<FeedType>?>(null)
+    val podcastRows = cachedPodcasts.combine(loadedPodcasts) { cached, loaded ->
+        (loaded ?: cached).orEmpty().filter {
+            it.extId == current.value?.id && it.tabId == selectedTabFlow.value?.id
+        }
+    }
+
     val cachedFeedTypeFlow =
         combineTransformLatest(cachedDataFlow, feedSortState, searchClickedFlow) { _ ->
             emit(null)
+            cachedPodcasts.value = null
             val cached = cachedDataFlow.value ?: return@combineTransformLatest
-            emit(getFeedSourceData(cached))
+            emit(getFeedSourceData(cached, cachedPodcasts))
         }.stateIn(scope, Lazily, null)
 
     val loadedFeedTypeFlow =
         combineTransformLatest(loadedDataFlow, feedSortState, searchClickedFlow) { _ ->
             emit(null)
+            loadedPodcasts.value = null
             val loaded = loadedDataFlow.value ?: return@combineTransformLatest
-            emit(getFeedSourceData(loaded))
+            emit(getFeedSourceData(loaded, loadedPodcasts))
         }.stateIn(scope, Lazily, null)
 
     val pagingFlow =
@@ -175,9 +245,11 @@ data class FeedData(
         }.cachedIn(scope)
 
     private suspend fun getFeedSourceData(
-        result: Result<State<Feed.Data<Shelf>>?>
+        result: Result<State<Feed.Data<Shelf>>?>,
+        podcastSink: MutableStateFlow<List<FeedType>?>
     ): Result<PagedData<FeedType>> = withContext(Dispatchers.IO) {
-        val tabId = selectedTabFlow.value?.id
+        val tab = selectedTabFlow.value
+        val tabId = tab?.id
         val data = if (feedSortState.value != null || searchQuery != null) {
             result.mapCatching { state ->
                 state ?: return@mapCatching PagedData.empty()
@@ -226,6 +298,22 @@ data class FeedData(
             val data = state.feed.pagedData
             data.loadPage(null)
             var start = 0L
+            if (musicFirst(extId, tab)) {
+                val deferred = linkedMapOf<String?, List<Shelf>>()
+                return@mapCatching PagedData.Continuous<FeedType> { key ->
+                    val page = data.loadPage(key)
+                    val (main, podcasts) = page.data.splitPodcasts()
+                    deferred[key] = podcasts
+                    if (current.value?.id == extId && selectedTabFlow.value == tab) {
+                        podcastSink.value = deferred.values.flatten().toFeedType(
+                            feedId, extId, state.item, tabId, noVideos
+                        )
+                    }
+                    val rows = main.toFeedType(feedId, extId, state.item, tabId, noVideos, start)
+                    start += rows.size
+                    dev.brahmkshatriya.echo.common.helpers.Page(rows, page.continuation)
+                }
+            }
             data.map { result ->
                 result.map {
                     val list = it.toFeedType(feedId, extId, state.item, tabId, noVideos, start)

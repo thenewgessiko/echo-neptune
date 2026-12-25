@@ -1,5 +1,6 @@
 package dev.brahmkshatriya.echo.ui.feed
 
+import dev.brahmkshatriya.echo.ui.player.pressMotion
 import android.view.LayoutInflater
 import dev.brahmkshatriya.echo.utils.image.ImageUtils.loadWithThumb
 import android.view.ViewGroup
@@ -90,6 +91,7 @@ class ButtonsAdapter(
             binding.sortToggleButton.setOnClickListener {
                 listener.onSortClicked(it, feed?.feedId)
             }
+            binding.playButton.pressMotion()
             binding.playButton.setOnClickListener {
                 val list = if (feed?.item == null) {
                     feed?.buttons?.customTrackList ?: getAllLoaded()
@@ -108,7 +110,7 @@ class ButtonsAdapter(
         fun bindSpotlight() = with(binding) {
             val data = feed
             val tracks = if (data?.feedId == "home" && data.item == null)
-                data.buttons.customTrackList ?: getAllLoaded() else emptyList()
+                viewModel.homeTracks(data.extensionId, data.buttons.customTrackList ?: getAllLoaded()) else emptyList()
             val index = tracks.indexOfFirst { it.isPlayable == Track.Playable.Yes && it.cover != null }
             spotlight.isVisible = index >= 0
             val controls = data?.buttons?.run { showPlayAndShuffle || showSort || showSearch } == true
@@ -129,6 +131,7 @@ class ButtonsAdapter(
             song.cover.loadWithThumb(spotlightImage) { drawable ->
                 if (tag == song.id) setImageDrawable(drawable)
             }
+            spotlight.pressMotion()
             spotlight.setOnClickListener {
                 listener.onTracksClicked(it, data.extensionId, null, tracks, index)
             }

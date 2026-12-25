@@ -3,10 +3,14 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
+    android:layout_marginStart="14dp"
+    android:layout_marginEnd="14dp"
+    android:layout_marginBottom="5dp"
+    android:background="@drawable/neptune_island"
     android:clipToPadding="false"
     android:orientation="horizontal"
     android:paddingHorizontal="16dp"
-    android:paddingVertical="20dp">
+    android:paddingVertical="14dp">
 
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/addColor"

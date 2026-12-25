@@ -228,6 +228,7 @@ class PlayerFragment : Fragment() {
             currRight = view.width - (rightPadding * collapsedOffset).toInt()
             currRound = collapsedTopPadding * 2f * collapsedOffset
             view.invalidateOutline()
+            if (view.adapter != null && view.isLaidOut) view.requestTransform()
         }
 
         view.doOnLayout { updateCollapsed() }
@@ -338,6 +339,18 @@ class PlayerFragment : Fragment() {
     private fun configurePlayerControls() {
         val viewPager = binding!!.viewPager
         viewPager.adapter = adapter
+        // Orbit and transport controls live outside the pager. Pin both pages to
+        // their actual viewport coordinates during a mini-player swipe.
+        viewPager.setPageTransformer { page, position ->
+            val compact = uiViewModel.playerSheetOffset.value < 0.99f ||
+                uiViewModel.moreSheetOffset.value > 0.01f
+            val distance = abs(position).coerceIn(0f, 1f)
+            page.translationX = if (compact && distance < 1f) -page.left.toFloat() else 0f
+            page.alpha = if (compact) (1.5f - 2f * distance).coerceIn(0f, 1f) else 1f
+            val scale = if (compact || !page.motionEnabled()) 1f else 1f - .055f * distance
+            page.scaleX = scale
+            page.scaleY = scale
+        }
         viewPager.registerOnUserPageChangeCallback { pos, isUser ->
             val index = viewModel.playerState.current.value?.index
             if (index != pos && isUser) viewModel.seek(pos)
@@ -348,12 +361,21 @@ class PlayerFragment : Fragment() {
                 val index = (viewModel.playerState.current.value?.index ?: -1).takeIf { it != -1 }
                     ?: return@submitList
                 val current = binding?.viewPager?.currentItem ?: 0
-                val smooth = abs(index - current) <= 1
+                val smooth = abs(index - current) <= 1 && viewPager.motionEnabled() &&
+                    uiViewModel.playerSheetState.value == STATE_EXPANDED &&
+                    uiViewModel.moreSheetOffset.value <= 0f
                 binding?.viewPager?.setCurrentItem(index, smooth)
             }
         }
 
         val binding = binding!!
+        binding.playerControls.run {
+            listOf(trackHeart, trackShuffle, trackPrevious, trackNext, trackPlayPause, trackRepeat)
+                .forEach { it.pressMotion() }
+        }
+        binding.playerCollapsedContainer.run {
+            listOf(miniPrevious, miniNext, collapsedTrackPlayPause).forEach { it.pressMotion() }
+        }
         binding.playerControls.trackHeart.addOnCheckedStateChangedListener(likeListener)
         observe(viewModel.playerState.current) {
             uiViewModel.run {
@@ -376,7 +398,11 @@ class PlayerFragment : Fragment() {
             .addOnCheckedStateChangedListener(playPauseListener)
         binding.playerCollapsedContainer.collapsedTrackPlayPause
             .addOnCheckedStateChangedListener(playPauseListener)
+        val bloom = binding.playerControls.bloom
+        var firstState = true
         observe(viewModel.isPlaying) {
+            bloom.playing(it, !firstState && viewPager.motionEnabled())
+            firstState = false
             binding.run {
                 playPauseListener.enabled = false
                 playerControls.trackPlayPause.isChecked = it
@@ -509,6 +535,14 @@ class PlayerFragment : Fragment() {
 
     private val likeListener = CheckBoxListener { viewModel.likeCurrent(it) }
 
+    private var paletteMotion: android.animation.ValueAnimator? = null
+
+    override fun onDestroyView() {
+        paletteMotion?.cancel()
+        paletteMotion = null
+        super.onDestroyView()
+    }
+
     private fun configureColors() {
         observe(viewModel.playerState.current) { adapter.onCurrentUpdated() }
         var last: Drawable? = null
@@ -543,10 +577,23 @@ class PlayerFragment : Fragment() {
             binding.run {
                 val color = if (requireContext().isDynamic()) colors.accent
                 else colors.background
-                root.setBackgroundColor(color)
-                val backgroundState = ColorStateList.valueOf(colors.background)
-                bgGradient.imageTintList = backgroundState
-                bgCollapsed.backgroundTintList = backgroundState
+                val previous = bgCollapsed.backgroundTintList?.defaultColor ?: colors.background
+                val oldRoot = (root.background as? android.graphics.drawable.ColorDrawable)?.color ?: color
+                paletteMotion?.cancel()
+                fun tint(fraction: Float) {
+                    root.setBackgroundColor(androidx.core.graphics.ColorUtils.blendARGB(oldRoot, color, fraction))
+                    val state = ColorStateList.valueOf(androidx.core.graphics.ColorUtils.blendARGB(
+                        previous, colors.background, fraction))
+                    bgGradient.imageTintList = state
+                    bgCollapsed.backgroundTintList = state
+                }
+                if (root.motionEnabled() && previous != colors.background) {
+                    paletteMotion = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                        duration = root.context.motionMs(320)
+                        addUpdateListener { tint(it.animatedFraction) }
+                        start()
+                    }
+                } else tint(1f)
                 bufferView?.indeterminateDrawable?.setTint(colors.accent)
                 expandedToolbar.run {
                     setTitleTextColor(colors.onBackground)
@@ -565,7 +612,7 @@ class PlayerFragment : Fragment() {
 
             binding.playerControls.run {
                 wave.accent = colors.accent
-                trackPlayPause.backgroundTintList = ColorStateList.valueOf(colors.accent)
+                bloom.accent = colors.accent
                 trackPlayPause.buttonTintList = ColorStateList.valueOf(colors.background)
                 playingIndicator.setIndicatorColor(colors.background)
                 seekBar.thumbTintList = ColorStateList.valueOf(colors.accent)
@@ -590,6 +637,10 @@ class PlayerFragment : Fragment() {
             title = context.getString(R.string.neptune_now)
             subtitle = null
             setOnMenuItemClickListener {
+                if (it.itemId == R.id.neptuneVolume) {
+                    (activity as? dev.brahmkshatriya.echo.MainActivity)?.volumePanel?.show()
+                    return@setOnMenuItemClickListener true
+                }
                 if (it.itemId != R.id.menu_more) return@setOnMenuItemClickListener false
                 onMoreClicked(item)
                 true

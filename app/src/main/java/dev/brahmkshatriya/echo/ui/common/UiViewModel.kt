@@ -1,5 +1,6 @@
 package dev.brahmkshatriya.echo.ui.common
 
+import dev.brahmkshatriya.echo.ui.player.pressMotion
 import android.content.Context
 import dev.brahmkshatriya.echo.playback.MediaItemUtils.extensionId
 import dev.brahmkshatriya.echo.common.models.Track
@@ -387,6 +388,7 @@ class UiViewModel(
                 index >= 0
             }
             navView.menu.forEach {
+                navView.findViewById<View>(it.itemId)?.pressMotion()
                 findViewById<View>(it.itemId).setOnClickListener { _ ->
                     uiViewModel.run {
                         if (navigation.value == navIds.indexOf(it.itemId))

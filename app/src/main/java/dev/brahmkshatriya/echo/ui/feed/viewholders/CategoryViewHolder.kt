@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import androidx.cardview.widget.CardView
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.toColorInt
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
 import com.google.android.material.color.MaterialColors
 import dev.brahmkshatriya.echo.R
@@ -55,9 +56,17 @@ class CategoryViewHolder(
             icon.isVisible = category.image != null
             category.image.loadInto(icon)
             root.run {
-                val color = applyBackground(category.backgroundColor)
-                    ?: ResourcesCompat.getColor(resources, R.color.amoled_fg_semi, null)
-                setCardBackgroundColor(color)
+                val background = applyBackground(category.backgroundColor)
+                setCardBackgroundColor(background
+                    ?: ResourcesCompat.getColor(resources, R.color.amoled_fg_semi, null))
+                val foreground = when {
+                    background == null -> MaterialColors.getColor(this,
+                        com.google.android.material.R.attr.colorOnSurface)
+                    ColorUtils.calculateContrast(Color.WHITE, background) >= 4.5 -> Color.WHITE
+                    else -> Color.BLACK
+                }
+                title.setTextColor(foreground)
+                subtitle.setTextColor(foreground)
             }
         }
 

@@ -152,12 +152,16 @@ sealed interface FeedType {
                     else -> listOf(Media(feedId, extId, context, tabId, item, null))
                 }
 
-                is Shelf.Lists<*> -> listOf(
+                is Shelf.Lists<*> -> listOfNotNull(
                     Header(
                         feedId, extId, context, tabId,
                         shelf.id, shelf.title, shelf.subtitle, shelf.more,
                         if (shelf is Shelf.Lists.Tracks) shelf.list else null
-                    )
+                    ).takeUnless {
+                        // Titleless shortcut grids need no empty 56dp heading.
+                        shelf is Shelf.Lists.Categories && shelf.title.isBlank() &&
+                            shelf.subtitle.isNullOrBlank() && shelf.more == null
+                    }
                 ) + if (shelf.type == Shelf.Lists.Type.Linear) listOf(
                     HorizontalList(feedId, extId, context, tabId, shelf)
                 )

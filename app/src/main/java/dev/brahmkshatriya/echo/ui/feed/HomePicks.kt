@@ -17,7 +17,7 @@ class HomePicks(
     fragment: Fragment,
     private val listener: FeedClickListener,
     private val source: FeedAdapter,
-    data: FeedData
+    private val data: FeedData
 ) : RecyclerView.Adapter<FeedViewHolder<*>>(), GridAdapter {
     private val ui by fragment.activityViewModel<UiViewModel>()
     private val pool = RecyclerView.RecycledViewPool()
@@ -41,14 +41,14 @@ class HomePicks(
         val id = provider
         val next = mutableListOf<FeedType>()
         if (id != null && source.snapshot().items.any { it.extId == id }) {
-            val recent = ui.recentPlays.value.filter { it.first == id }.map { it.second }
+            val recent = data.homeTracks(id, ui.recentPlays.value.filter { it.first == id }.map { it.second })
             if (recent.isNotEmpty()) {
                 next += FeedType.Header("home", id, null, null, "neptune-replay", replay)
                 val shelf = Shelf.Lists.Tracks("neptune-replay-tracks", replay, recent)
                 next += FeedType.HorizontalList("home", id, null, null, shelf)
             }
             val heard = recent.mapTo(mutableSetOf()) { it.id }
-            val available = source.getAllTracks().filter { it.isPlayable == Track.Playable.Yes }
+            val available = data.homeTracks(id, source.getAllTracks()).filter { it.isPlayable == Track.Playable.Yes }
             val hero = available.firstOrNull { it.cover != null }
             picks = available.filter { it.id != hero?.id && it.id !in heard }.distinctBy { it.id }.take(3)
             if (picks.isNotEmpty()) {
