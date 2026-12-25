@@ -56,18 +56,41 @@ class CategoryViewHolder(
             icon.isVisible = category.image != null
             category.image.loadInto(icon)
             root.run {
-                val background = applyBackground(category.backgroundColor)
-                setCardBackgroundColor(background
-                    ?: ResourcesCompat.getColor(resources, R.color.amoled_fg_semi, null))
-                val foreground = when {
-                    background == null -> MaterialColors.getColor(this,
-                        com.google.android.material.R.attr.colorOnSurface)
-                    ColorUtils.calculateContrast(Color.WHITE, background) >= 4.5 -> Color.WHITE
-                    else -> Color.BLACK
-                }
+                // Keep foregrounds consistent across categories and harmonize
+                // the colored card instead of switching between white and black.
+                val foreground = if (context.isNightMode()) Color.WHITE else Color.BLACK
+                val surface = MaterialColors.getColor(this,
+                    com.google.android.material.R.attr.colorSurface)
+                val fallback = ColorUtils.compositeColors(
+                    ResourcesCompat.getColor(resources, R.color.amoled_fg_semi, null),
+                    ColorUtils.setAlphaComponent(surface, 255)
+                )
+                val background = ensureTextContrast(
+                    applyBackground(category.backgroundColor) ?: fallback, foreground
+                )
+                setCardBackgroundColor(background)
                 title.setTextColor(foreground)
                 subtitle.setTextColor(foreground)
+                // Keep secondary text visually quieter when contrast permits.
+                val minimumAlpha = ColorUtils.calculateMinimumAlpha(foreground, background, 4.5f)
+                subtitle.alpha = if (minimumAlpha < 0) 1f
+                else maxOf(0.66f, minimumAlpha / 255f)
             }
+        }
+
+        private fun ensureTextContrast(background: Int, foreground: Int): Int {
+            if (ColorUtils.calculateContrast(foreground, background) >= 4.5) return background
+            val target = if (foreground == Color.WHITE) Color.BLACK else Color.WHITE
+            // Blend only as much as needed to meet 4.5:1, retaining the hue.
+            var low = 0f
+            var high = 1f
+            repeat(12) {
+                val mid = (low + high) / 2f
+                val candidate = ColorUtils.blendARGB(background, target, mid)
+                if (ColorUtils.calculateContrast(foreground, candidate) >= 4.5) high = mid
+                else low = mid
+            }
+            return ColorUtils.blendARGB(background, target, high)
         }
 
         fun CardView.applyBackground(hex: String?): Int? {
