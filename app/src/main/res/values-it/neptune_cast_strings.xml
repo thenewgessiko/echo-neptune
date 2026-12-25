@@ -1,0 +1,9 @@
+<resources>
+    <string name="neptune_volume">Volume</string>
+    <string name="neptune_output_local">Uscita audio locale</string>
+    <string name="neptune_output_connected">Connesso</string>
+    <string name="neptune_cast">Google Cast</string>
+    <string name="neptune_cast_unavailable">Google Cast non è disponibile su questo dispositivo.</string>
+    <string name="neptune_cast_failed">Riproduzione sul dispositivo Cast non riuscita. Ritorno all’audio locale.</string>
+    <string name="neptune_cast_select_track">Avvia una traccia prima di collegarti a Google Cast.</string>
+</resources>

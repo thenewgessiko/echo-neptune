@@ -1,13 +1,16 @@
 package dev.brahmkshatriya.echo.ui.extensions.list
 
+import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment
-import com.google.android.material.button.MaterialButtonToggleGroup
-import com.google.android.material.button.MaterialButtonToggleGroup.OnButtonCheckedListener
+import androidx.core.content.ContextCompat
+import com.google.android.material.color.MaterialColors
+import dev.brahmkshatriya.echo.MainActivity.Companion.isAmoled
 import dev.brahmkshatriya.echo.R
+import dev.brahmkshatriya.echo.common.Extension
 import dev.brahmkshatriya.echo.common.models.ExtensionType
 import dev.brahmkshatriya.echo.databinding.DialogExtensionsListBinding
 import dev.brahmkshatriya.echo.databinding.ItemExtensionButtonBinding
@@ -18,15 +21,20 @@ import dev.brahmkshatriya.echo.ui.extensions.ExtensionsViewModel
 import dev.brahmkshatriya.echo.ui.extensions.add.ExtensionsAddBottomSheet
 import dev.brahmkshatriya.echo.ui.extensions.manage.ManageExtensionsFragment
 import dev.brahmkshatriya.echo.ui.player.more.lyrics.LyricsViewModel
+import dev.brahmkshatriya.echo.ui.player.NeptuneAnchoredDialogFragment
+import dev.brahmkshatriya.echo.ui.player.pressMotion
 import dev.brahmkshatriya.echo.utils.ContextUtils.observe
 import dev.brahmkshatriya.echo.utils.image.ImageUtils.loadAsCircle
 import dev.brahmkshatriya.echo.utils.ui.AutoClearedValue.Companion.autoCleared
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 
-class ExtensionsListBottomSheet : BottomSheetDialogFragment() {
+class ExtensionsListBottomSheet : NeptuneAnchoredDialogFragment() {
 
     companion object {
-        fun newInstance(type: ExtensionType) = ExtensionsListBottomSheet().apply {
+        const val TAG = "neptune_extension_selector"
+
+        fun newInstance(type: ExtensionType, anchor: View? = null) = ExtensionsListBottomSheet().apply {
+            setAnchor(anchor)
             arguments = Bundle().apply {
                 putString("type", type.name)
             }
@@ -37,7 +45,7 @@ class ExtensionsListBottomSheet : BottomSheetDialogFragment() {
     private val args by lazy { requireArguments() }
     private val type by lazy { ExtensionType.valueOf(args.getString("type")!!) }
 
-    override fun onCreateView(inflater: LayoutInflater, parent: ViewGroup?, state: Bundle?): View {
+    override fun createPanelView(inflater: LayoutInflater, parent: ViewGroup): View {
         binding = DialogExtensionsListBinding.inflate(inflater, parent, false)
         return binding.root
     }
@@ -46,14 +54,14 @@ class ExtensionsListBottomSheet : BottomSheetDialogFragment() {
         binding.topAppBar.setNavigationOnClickListener { dismiss() }
         binding.topAppBar.title = getString(R.string.x_extensions, getString(getType(type)))
 
+        binding.addExtension.pressMotion()
+        binding.manageExtension.pressMotion()
         binding.addExtension.setOnClickListener {
-            dismiss()
-            ExtensionsAddBottomSheet().show(parentFragmentManager, null)
+            dismissThen { ExtensionsAddBottomSheet().show(parentFragmentManager, null) }
         }
 
         binding.manageExtension.setOnClickListener {
-            dismiss()
-            requireActivity().openFragment<ManageExtensionsFragment>()
+            dismissThen { requireActivity().openFragment<ManageExtensionsFragment>() }
         }
 
         val viewModel = when (type) {
@@ -65,53 +73,83 @@ class ExtensionsListBottomSheet : BottomSheetDialogFragment() {
         binding.topAppBar.setOnMenuItemClickListener {
             val extension =
                 viewModel.currentSelectionFlow.value ?: return@setOnMenuItemClickListener false
-            requireActivity().openFragment<ExtensionInfoFragment>(
-                null, ExtensionInfoFragment.getBundle(extension)
-            )
-            dismiss()
+            dismissThen {
+                requireActivity().openFragment<ExtensionInfoFragment>(
+                    null, ExtensionInfoFragment.getBundle(extension)
+                )
+            }
             true
         }
 
-        val listener = object : OnButtonCheckedListener {
-            var enabled = false
-            override fun onButtonChecked(
-                group: MaterialButtonToggleGroup?, checkedId: Int, isChecked: Boolean
-            ) {
-                if (isChecked && enabled) {
-                    viewModel.selectExtension(checkedId)
-                    dismiss()
-                }
-            }
-        }
-        binding.buttonToggleGroup.addOnButtonCheckedListener(listener)
+        val ctx = requireContext()
+        val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        val neutral = ContextCompat.getColor(ctx, if (night && ctx.isAmoled())
+            R.color.neptune_popup_button_amoled else R.color.neptune_popup_button)
+        val neutralText = ContextCompat.getColor(ctx, R.color.neptune_popup_text)
+        val selectedBackground = MaterialColors.getColor(binding.root,
+            com.google.android.material.R.attr.colorPrimaryContainer, neutral)
+        val selectedText = MaterialColors.getColor(binding.root,
+            com.google.android.material.R.attr.colorOnPrimaryContainer, neutralText)
+        binding.topAppBar.setTitleTextColor(neutralText)
+        binding.topAppBar.setNavigationIconTint(neutralText)
+        binding.manageExtension.backgroundTintList = ColorStateList.valueOf(neutral)
+        binding.manageExtension.setTextColor(neutralText)
+        binding.manageExtension.iconTint = ColorStateList.valueOf(neutralText)
+
         val extensionFlow = viewModel.extensionsFlow
-        observe(extensionFlow) { list ->
-            binding.buttonToggleGroup.removeAllViews()
-            listener.enabled = false
+        var renderedList: List<Extension<*>>? = null
+        var renderedSelection: Extension<*>? = null
+        fun renderProviders(list: List<Extension<*>>) {
             val selected = viewModel.currentSelectionFlow.value
-            list.forEachIndexed { index, extension ->
-                if (!extension.isEnabled) return@forEachIndexed
+            if (list == renderedList && selected == renderedSelection) return
+            renderedList = list
+            renderedSelection = selected
+            binding.buttonToggleGroup.removeAllViews()
+            list.forEach { extension ->
+                if (!extension.isEnabled) return@forEach
                 val button = ItemExtensionButtonBinding.inflate(
                     layoutInflater,
                     binding.buttonToggleGroup,
                     false
                 ).root
+                val active = extension == selected
+                val foreground = if (active) selectedText else neutralText
+                button.id = View.generateViewId()
                 button.text = extension.name
+                button.isSelected = active
+                button.backgroundTintList = ColorStateList.valueOf(
+                    if (active) selectedBackground else neutral
+                )
+                button.setTextColor(foreground)
+                button.iconTint = ColorStateList.valueOf(foreground)
+                button.pressMotion()
                 binding.buttonToggleGroup.addView(button)
-                button.isChecked = extension == selected
                 extension.metadata.icon.loadAsCircle(button) {
                     if (it != null) {
                         button.icon = it
                         button.iconTint = null
                     } else button.setIconResource(R.drawable.ic_extension_32dp)
                 }
-                button.id = index
+                button.setOnClickListener {
+                    // Switching provider can rebuild the feed/header. Wait until
+                    // the anchored panel and scrim have completely closed.
+                    if (active) dismiss()
+                    else dismissThen {
+                        // Resolve the stable provider ID again in case an update
+                        // reordered the list while the exit spring was running.
+                        val index = extensionFlow.value.indexOfFirst {
+                            it.id == extension.id && it.isEnabled
+                        }
+                        if (index >= 0) viewModel.selectExtension(index)
+                    }
+                }
             }
-
-            val checked = list.indexOf(selected).takeIf { it != -1 }
-            if (checked != null) binding.buttonToggleGroup.check(checked)
-            listener.enabled = true
         }
+        // Measure the real content before the first reveal frame. StateFlow's
+        // initial replay must not rebuild the list in the middle of the spring.
+        renderProviders(extensionFlow.value)
+        observe(extensionFlow) { renderProviders(it) }
+        observe(viewModel.currentSelectionFlow) { renderProviders(extensionFlow.value) }
     }
-
 }

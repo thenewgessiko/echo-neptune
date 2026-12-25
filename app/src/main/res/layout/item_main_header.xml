@@ -6,9 +6,10 @@
         android:gravity="center_vertical">
         <LinearLayout android:id="@+id/extensionsCont"
             android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
-            android:gravity="center_vertical" android:background="?attr/selectableItemBackgroundBorderless"
+            android:gravity="center_vertical" android:background="@android:color/transparent"
             android:contentDescription="@string/extensions">
-            <ImageView android:layout_width="42dp" android:layout_height="42dp"
+            <ImageView android:id="@+id/brandIcon" android:layout_width="42dp" android:layout_height="42dp"
+                android:duplicateParentState="true"
                 android:src="@drawable/neptune_echo" app:tint="?attr/colorPrimary"
                 android:importantForAccessibility="no" />
             <TextView android:id="@+id/brand" android:layout_width="wrap_content"

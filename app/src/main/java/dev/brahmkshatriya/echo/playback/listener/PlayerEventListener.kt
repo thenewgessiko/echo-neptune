@@ -1,6 +1,7 @@
 package dev.brahmkshatriya.echo.playback.listener
 
 import android.content.Context
+import androidx.media3.common.DeviceInfo
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -42,6 +43,7 @@ class PlayerEventListener(
 
     private fun updateCustomLayout() = scope.launch(Dispatchers.Main) {
         val item = player.currentMediaItem ?: return@launch
+        if (item.mediaMetadata.extras?.containsKey("state") != true) return@launch
         val supportsLike = withContext(Dispatchers.IO) {
             extensions.music.getExtension(item.extensionId)?.isClient<LikeClient>() ?: false
         }
@@ -53,8 +55,11 @@ class PlayerEventListener(
     }
 
     private fun updateCurrentFlow() {
-        if (player.currentMediaItem == null && player.mediaItemCount > 0)
-            throw Exception("This is possible")
+        // The Cast receiver can briefly report a queue without a current item.
+        // Leave the last valid state visible until that asynchronous update settles.
+        if (player.currentMediaItem == null && player.mediaItemCount > 0) return
+        val current = player.currentMediaItem
+        if (current != null && current.mediaMetadata.extras?.containsKey("state") != true) return
         currentFlow.value = player.currentMediaItem?.let {
             val isPlaying = player.isPlaying && player.playbackState == Player.STATE_READY
             PlayerState.Current(player.currentMediaItemIndex, it, it.isLoaded, isPlaying)
@@ -110,6 +115,9 @@ class PlayerEventListener(
         val mediaItem = player.currentMediaItem
         scope.launch { throwableFlow.emit(PlayerException(mediaItem, cause)) }
 
+        // Cast failures are handled by NeptuneCastController, which restores
+        // the existing local queue instead of retrying an unsupported remote URL.
+        if (player.deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE) return
         val old = last
         last = cause.rootCause::class
         if (old != null && old == last) currentRetries++

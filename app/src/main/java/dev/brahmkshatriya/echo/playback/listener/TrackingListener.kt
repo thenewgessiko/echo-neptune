@@ -33,12 +33,13 @@ import kotlinx.coroutines.withContext
 
 @UnstableApi
 class TrackingListener(
-    private val player: Player,
+    private val playerProvider: () -> Player,
     private val scope: CoroutineScope,
     extensions: ExtensionLoader,
     private val currentFlow: MutableStateFlow<PlayerState.Current?>,
     private val throwableFlow: MutableSharedFlow<Throwable>
 ) : Player.Listener {
+    private val player get() = playerProvider()
 
     private val musicList = extensions.music
     private val trackerList = extensions.tracker

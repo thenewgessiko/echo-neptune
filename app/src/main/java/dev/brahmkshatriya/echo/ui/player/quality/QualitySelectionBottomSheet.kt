@@ -1,10 +1,24 @@
 package dev.brahmkshatriya.echo.ui.player.quality
 
 import android.annotation.SuppressLint
+import android.content.res.ColorStateList
+import android.animation.ValueAnimator
+import android.view.animation.DecelerateInterpolator
+import android.os.Handler
+import android.os.Looper
+import androidx.core.content.ContextCompat
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.color.MaterialColors
+import com.google.android.material.slider.Slider
+import android.widget.LinearLayout
+import kotlin.math.roundToInt
+import dev.brahmkshatriya.echo.playback.cast.NeptuneCastUi
+import dev.brahmkshatriya.echo.MainActivity.Companion.isAmoled
+import android.content.res.Configuration
 import dev.brahmkshatriya.echo.ui.player.NeptuneAnchoredDialogFragment
 import dev.brahmkshatriya.echo.ui.player.pressMotion
+import dev.brahmkshatriya.echo.ui.player.motionEnabled
 import android.os.Bundle
-import android.text.TextUtils
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -15,13 +29,12 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
-import com.google.android.material.chip.Chip
-import com.google.android.material.chip.ChipGroup
 import dev.brahmkshatriya.echo.R
 import dev.brahmkshatriya.echo.common.models.Streamable
 import dev.brahmkshatriya.echo.databinding.DialogPlayerQualitySelectionBinding
 import dev.brahmkshatriya.echo.playback.MediaItemUtils.backgroundIndex
 import dev.brahmkshatriya.echo.playback.MediaItemUtils.serverIndex
+import dev.brahmkshatriya.echo.playback.MediaItemUtils.sourceIndex
 import dev.brahmkshatriya.echo.playback.MediaItemUtils.serverWithDownloads
 import dev.brahmkshatriya.echo.playback.MediaItemUtils.subtitleIndex
 import dev.brahmkshatriya.echo.playback.MediaItemUtils.track
@@ -40,6 +53,60 @@ import org.koin.androidx.viewmodel.ext.android.activityViewModel
 class QualitySelectionBottomSheet : NeptuneAnchoredDialogFragment() {
     var binding by autoCleared<DialogPlayerQualitySelectionBinding>()
     private val viewModel by activityViewModel<PlayerViewModel>()
+    private val handler = Handler(Looper.getMainLooper())
+    private var touchingVolume = false
+    private var volumeAnimation: ValueAnimator? = null
+    private var desiredVolume = -1
+    private var lastDeviceName: String? = null
+    private val volumePoll = object : Runnable {
+        override fun run() {
+            if (!isAdded || view == null) return
+            refreshOutput()
+            handler.postDelayed(this, 350)
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        handler.removeCallbacks(volumePoll)
+        handler.post(volumePoll)
+    }
+
+    override fun onStop() {
+        handler.removeCallbacks(volumePoll)
+        volumeAnimation?.cancel()
+        volumeAnimation = null
+        touchingVolume = false
+        super.onStop()
+    }
+
+    private fun refreshOutput(animate: Boolean = true) {
+        val ctx = context ?: return
+        val name = NeptuneCastUi.outputName(ctx)
+        if (lastDeviceName != name) {
+            binding.outputName.text = name
+            lastDeviceName = name
+        }
+        val value = NeptuneCastUi.volumePercent(ctx)
+        if (touchingVolume || desiredVolume == value) return
+        desiredVolume = value
+        volumeAnimation?.cancel()
+        if (!animate || !binding.volumeSlider.isShown || !binding.volumeSlider.motionEnabled()) {
+            binding.volumeSlider.value = value.toFloat()
+            binding.volumePercent.text = "$value%"
+        } else {
+            volumeAnimation = ValueAnimator.ofFloat(binding.volumeSlider.value, value.toFloat()).apply {
+                duration = 180L
+                interpolator = DecelerateInterpolator()
+                addUpdateListener {
+                    val current = (it.animatedValue as Float).coerceIn(0f, 100f)
+                    binding.volumeSlider.value = current
+                    binding.volumePercent.text = "${current.roundToInt()}%"
+                }
+                start()
+            }
+        }
+    }
 
     companion object {
         fun fromAnchor(view: View) = QualitySelectionBottomSheet().apply { setAnchor(view) }
@@ -52,7 +119,38 @@ class QualitySelectionBottomSheet : NeptuneAnchoredDialogFragment() {
 
     @SuppressLint("NotifyDataSetChanged")
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        desiredVolume = -1
+        lastDeviceName = null
         binding.topAppBar.setNavigationOnClickListener { dismiss() }
+        val activity = requireActivity()
+        binding.outputDevice.pressMotion()
+        binding.castButton.pressMotion()
+        binding.outputDevice.setOnClickListener {
+            dismissThen { NeptuneCastUi.showOutputSwitcher(activity) }
+        }
+        binding.castButton.setOnClickListener {
+            dismissThen { NeptuneCastUi.showCastPicker(activity) }
+        }
+        binding.volumeSlider.addOnChangeListener { _, value, fromUser ->
+            if (fromUser) {
+                volumeAnimation?.cancel()
+                desiredVolume = value.roundToInt()
+                binding.volumePercent.text = "$desiredVolume%"
+                NeptuneCastUi.setVolumePercent(activity, desiredVolume)
+            }
+        }
+        binding.volumeSlider.addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
+            override fun onStartTrackingTouch(slider: Slider) {
+                touchingVolume = true
+                volumeAnimation?.cancel()
+            }
+            override fun onStopTrackingTouch(slider: Slider) {
+                touchingVolume = false
+                desiredVolume = -1
+                refreshOutput()
+            }
+        })
+        refreshOutput(false)
         binding.topAppBar.setOnMenuItemClickListener {
             val activity = requireActivity()
             dismissThen { if (!activity.isFinishing && !activity.isDestroyed) activity.openFragment<SettingsPlayerFragment>() }
@@ -60,10 +158,10 @@ class QualitySelectionBottomSheet : NeptuneAnchoredDialogFragment() {
         }
 
         observe(viewModel.buffering) {
-            binding.progressIndicator.isVisible = it
+            binding.progressIndicator.visibility = if (it) View.VISIBLE else View.INVISIBLE
         }
-        observe(viewModel.playerState.current) { current ->
-            val item = current?.mediaItem ?: return@observe
+        fun renderCurrent(current: dev.brahmkshatriya.echo.playback.PlayerState.Current?) {
+            val item = current?.mediaItem ?: return
             val track = item.track
             binding.run {
                 applyChips(
@@ -73,8 +171,6 @@ class QualitySelectionBottomSheet : NeptuneAnchoredDialogFragment() {
                     it ?: return@applyChips
                     viewModel.changeServer(it)
                 }
-                streamableServer.isVisible = true
-                streamableServerGroup.isVisible = true
 
                 applyChips(
                     listOf(null, *track.backgrounds.toTypedArray()), streamableBackgrounds,
@@ -92,7 +188,8 @@ class QualitySelectionBottomSheet : NeptuneAnchoredDialogFragment() {
             }
         }
 
-        observe(viewModel.serverAndTracks) { (tracks, server, index) ->
+        fun renderTracks(data: Triple<Tracks?, Streamable.Media.Server?, Int?>) {
+            val (tracks, server, index) = data
             val list = if (server != null && !server.merged) server.sources else listOf()
             binding.run {
                 applyChips(
@@ -109,7 +206,7 @@ class QualitySelectionBottomSheet : NeptuneAnchoredDialogFragment() {
             val videos = tracks?.groups?.filter { it.type == C.TRACK_TYPE_VIDEO }
             val subtitles = tracks?.groups?.filter { it.type == C.TRACK_TYPE_TEXT }
 
-            val onClick: Chip.(Pair<Tracks.Group, Int>?) -> Unit = {
+            val onClick: MaterialButton.(Pair<Tracks.Group, Int>?) -> Unit = {
                 val trackGroup = it!!.first.mediaTrackGroup
                 viewModel.changeTrackSelection(trackGroup, it.second)
             }
@@ -126,14 +223,24 @@ class QualitySelectionBottomSheet : NeptuneAnchoredDialogFragment() {
                 }
             }
         }
+        val current = viewModel.playerState.current.value
+        renderCurrent(current)
+        renderTracks(Triple(viewModel.tracksFlow.value,
+            viewModel.playerState.servers[current?.mediaItem?.mediaId]?.getOrNull(),
+            current?.mediaItem?.sourceIndex))
+        observe(viewModel.playerState.current) { renderCurrent(it) }
+        observe(viewModel.serverAndTracks) {
+            if (it.first != null || it.second != null || it.third != null ||
+                viewModel.playerState.current.value == null) renderTracks(it)
+        }
     }
 
     @OptIn(UnstableApi::class)
     private fun applyChips(
         groups: List<Tracks.Group>?,
         textView: TextView,
-        chipGroup: ChipGroup,
-        onClick: Chip.(Pair<Tracks.Group, Int>?) -> Unit,
+        chipGroup: LinearLayout,
+        onClick: MaterialButton.(Pair<Tracks.Group, Int>?) -> Unit,
         text: (Format) -> String,
     ) {
         val (trackGroups, select) = groups.orEmpty().getSelected()
@@ -146,9 +253,9 @@ class QualitySelectionBottomSheet : NeptuneAnchoredDialogFragment() {
     private fun applyChips(
         streamables: List<Streamable?>,
         textView: TextView,
-        chipGroup: ChipGroup,
+        chipGroup: LinearLayout,
         selected: Int?,
-        onClick: Chip.(Streamable?) -> Unit,
+        onClick: MaterialButton.(Streamable?) -> Unit,
     ) {
         val context = chipGroup.context
         applyChips(streamables, textView, chipGroup, selected, onClick) {
@@ -164,26 +271,55 @@ class QualitySelectionBottomSheet : NeptuneAnchoredDialogFragment() {
     private fun <T> applyChips(
         list: List<T>,
         textView: TextView,
-        chipGroup: ChipGroup,
+        chipGroup: LinearLayout,
         selected: Int?,
-        onClick: Chip.(T) -> Unit,
+        onClick: MaterialButton.(T) -> Unit,
         text: (T) -> String,
     ) {
-        val visible = list.size > 1
-        textView.isVisible = visible
-        chipGroup.apply {
-            isVisible = visible
-            removeAllViews()
-            list.forEachIndexed { index, t ->
-                val chip = Chip(context)
-                chip.text = text(t)
-                chip.ellipsize = TextUtils.TruncateAt.MIDDLE
-                chip.isCheckable = true
-                chip.pressMotion()
-                addView(chip)
-                if (index == selected) check(chip.id)
-                chip.setOnCheckedChangeListener { _, isChecked ->
-                    if (isChecked) onClick(chip, t)
+        val visible = list.size > 1 ||
+            (textView.id in listOf(R.id.streamable_server, R.id.streamableSource) && list.isNotEmpty())
+        (textView.parent as View).isVisible = visible
+        if (!visible) {
+            chipGroup.tag = null
+            chipGroup.removeAllViews()
+            return
+        }
+        val ctx = chipGroup.context
+        val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        val neutral = ContextCompat.getColor(ctx, if (night && ctx.isAmoled())
+            R.color.neptune_popup_button_amoled else R.color.neptune_popup_button)
+        val neutralText = ContextCompat.getColor(ctx, R.color.neptune_popup_text)
+        val selectedBg = MaterialColors.getColor(chipGroup,
+            com.google.android.material.R.attr.colorPrimaryContainer, neutral)
+        val selectedText = MaterialColors.getColor(chipGroup,
+            com.google.android.material.R.attr.colorOnPrimaryContainer, neutralText)
+        val labels = list.map(text)
+        val signature = Triple(list, labels, selected)
+        // Avoid re-inflating identical sections during the anchored opening spring.
+        if (chipGroup.tag == signature) return
+        chipGroup.tag = signature
+        chipGroup.removeAllViews()
+        list.forEachIndexed { index, t ->
+            val button = layoutInflater.inflate(R.layout.neptune_quality_choice, chipGroup, false) as MaterialButton
+            button.text = labels[index]
+            button.isSelected = index == selected
+            button.backgroundTintList = ColorStateList.valueOf(if (index == selected) selectedBg else neutral)
+            button.setTextColor(if (index == selected) selectedText else neutralText)
+            button.pressMotion()
+            chipGroup.addView(button)
+            button.setOnClickListener {
+                if (index != selected) {
+                    // Update the visible selection immediately; actual server
+                    // and source state are still driven by the existing player.
+                    (0 until chipGroup.childCount).forEach { i ->
+                        val choice = chipGroup.getChildAt(i) as MaterialButton
+                        choice.isSelected = i == index
+                        choice.backgroundTintList = ColorStateList.valueOf(if (i == index) selectedBg else neutral)
+                        choice.setTextColor(if (i == index) selectedText else neutralText)
+                    }
+                    chipGroup.tag = null
+                    onClick(button, t)
                 }
             }
         }

@@ -1,0 +1,9 @@
+<resources>
+    <style name="NeptuneQualityCard">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginBottom">12dp</item>
+        <item name="android:background">@drawable/neptune_quality_card</item>
+        <item name="android:padding">12dp</item>
+    </style>
+</resources>

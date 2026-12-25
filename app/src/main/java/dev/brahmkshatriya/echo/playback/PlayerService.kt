@@ -11,6 +11,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED
 import androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
@@ -33,6 +34,9 @@ import dev.brahmkshatriya.echo.download.Downloader
 import dev.brahmkshatriya.echo.extensions.ExtensionLoader
 import dev.brahmkshatriya.echo.extensions.ExtensionUtils.extensionPrefId
 import dev.brahmkshatriya.echo.extensions.ExtensionUtils.prefs
+import dev.brahmkshatriya.echo.playback.cast.NeptuneCastController
+import dev.brahmkshatriya.echo.playback.source.StreamableLoader
+import dev.brahmkshatriya.echo.playback.MediaItemUtils.sourceIndex
 import dev.brahmkshatriya.echo.playback.listener.AudioFocusListener
 import dev.brahmkshatriya.echo.playback.listener.EffectsListener
 import dev.brahmkshatriya.echo.playback.listener.MediaSessionServiceListener
@@ -59,6 +63,7 @@ class PlayerService : MediaLibraryService() {
     private val exoPlayer by lazy { createExoplayer() }
 
     private var mediaSession: MediaLibrarySession? = null
+    private var castController: NeptuneCastController? = null
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = mediaSession
 
     private val app by inject<App>()
@@ -101,17 +106,13 @@ class PlayerService : MediaLibraryService() {
             .build()
 
         player.addListener(AudioFocusListener(this, player))
-        player.addListener(
-            PlayerEventListener(this, scope, session, state.current, extensions, app.throwFlow)
+        val events = PlayerEventListener(this, scope, session, state.current, extensions, app.throwFlow)
+        val radio = PlayerRadio(
+            app, scope, { session.player }, app.throwFlow, state.radio, extensions.music, downloadFlow
         )
-        player.addListener(
-            PlayerRadio(
-                app, scope, player, app.throwFlow, state.radio, extensions.music, downloadFlow
-            )
-        )
-        player.addListener(
-            TrackingListener(player, scope, extensions, state.current, app.throwFlow)
-        )
+        val tracking = TrackingListener({ session.player }, scope, extensions, state.current, app.throwFlow)
+        val sharedListeners = listOf<Player.Listener>(events, radio, tracking)
+        sharedListeners.forEach { player.addListener(it) }
         player.addListener(effects)
         app.settings.registerOnSharedPreferenceChangeListener(listener)
 
@@ -122,11 +123,50 @@ class PlayerService : MediaLibraryService() {
         setMediaNotificationProvider(notificationProvider)
 
         mediaSession = session
+        // Google Play services are optional. The existing local engine is
+        // created first and works unchanged even if Cast cannot initialize.
+        castController = runCatching {
+            NeptuneCastController(
+                this, app, scope, player, StreamableLoader(app, extensions.music, downloadFlow),
+                mimeHint = { item ->
+                    val source = state.servers[item.mediaId]?.getOrNull()?.sources
+                        ?.let { it.getOrNull(item.sourceIndex) ?: it.singleOrNull() }
+                    val hint = (source?.title.orEmpty() + " " + source?.id.orEmpty().substringBefore('?')).lowercase()
+                    val localFormat = if (item.mediaId == exoPlayer.currentMediaItem?.mediaId) {
+                        exoPlayer.currentTracks.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
+                            ?.let { group -> (0 until group.length).firstOrNull { group.isTrackSelected(it) }
+                                ?.let { group.getTrackFormat(it).sampleMimeType } }
+                    } else null
+                    when {
+                        "flac" in hint || localFormat == "audio/flac" -> "audio/flac"
+                        "opus" in hint || ".ogg" in hint -> "audio/ogg"
+                        ".m4a" in hint || ".mp4" in hint || localFormat == "audio/mp4a-latm" -> "audio/mp4"
+                        ".wav" in hint || localFormat == "audio/raw" -> "audio/wav"
+                        ".aac" in hint -> "audio/aac"
+                        else -> "audio/mpeg"
+                    }
+                },
+                activate = { target ->
+                    val previous = session.player
+                    if (previous !== target) {
+                        sharedListeners.forEach { previous.removeListener(it) }
+                        session.setPlayer(target)
+                        sharedListeners.forEach { target.addListener(it) }
+                        events.onMediaItemTransition(target.currentMediaItem, Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
+                    }
+                }
+            )
+        }.getOrNull()
     }
 
     override fun onDestroy() {
+        castController?.close()
+        castController = null
+        app.settings.unregisterOnSharedPreferenceChangeListener(listener)
         mediaSession?.run {
-            player.release()
+            // The Cast controller owns its remote player; release the local
+            // ExoPlayer exactly once, regardless of the active session player.
+            exoPlayer.release()
             release()
             mediaSession = null
         }

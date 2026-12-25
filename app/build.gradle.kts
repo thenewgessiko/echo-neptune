@@ -81,6 +81,8 @@ dependencies {
     ksp(libs.room.compiler)
     implementation(libs.bundles.koin)
     implementation(libs.bundles.media3)
+    implementation("androidx.media3:media3-cast:1.8.0")
+    implementation("org.nanohttpd:nanohttpd:2.3.1")
     implementation(libs.bundles.coil)
 
     implementation(libs.pikolo)

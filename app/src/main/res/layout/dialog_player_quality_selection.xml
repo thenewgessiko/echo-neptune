@@ -1,153 +1,342 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content">
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="16dp"
+    android:paddingTop="10dp"
+    android:paddingBottom="10dp">
 
-    <LinearLayout
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/topAppBar"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="56dp"
+        android:layout_marginBottom="8dp"
+        android:background="@null"
+        app:menu="@menu/settings_menu"
+        app:navigationIcon="@drawable/ic_close"
+        app:title="@string/quality_selection"
+        app:titleCentered="true" />
+
+    <com.google.android.material.progressindicator.LinearProgressIndicator
+        android:id="@+id/progressIndicator"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:visibility="invisible"
+        android:indeterminate="true" />
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/qualityScroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:clipToPadding="false"
-        android:orientation="vertical"
-        android:padding="24dp">
+        android:fillViewport="false"
+        android:overScrollMode="ifContentScrolls">
 
-        <com.google.android.material.appbar.MaterialToolbar
-            android:id="@+id/topAppBar"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="-20dp"
-            android:layout_marginTop="-24dp"
-            android:layout_marginEnd="-20dp"
-            android:background="@null"
-            android:paddingStart="0dp"
-            android:paddingEnd="4dp"
-            app:menu="@menu/settings_menu"
-            app:navigationIcon="@drawable/ic_close"
-            app:title="@string/quality_selection"
-            app:titleCentered="true" />
+            android:orientation="vertical"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
 
-        <com.google.android.material.progressindicator.LinearProgressIndicator
-            android:id="@+id/progressIndicator"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="-24dp"
-            android:layout_marginEnd="-24dp"
-            android:visibility="gone"
-            android:indeterminate="true" />
+            <LinearLayout
+                android:id="@+id/outputCard"
+                style="@style/NeptuneQualityCard"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
 
-        <TextView
-            android:id="@+id/streamableInfo"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:paddingVertical="8dp"
-            tools:text="@tools:sample/full_names" />
+                <LinearLayout
+                    android:id="@+id/outputDevice"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minHeight="60dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:focusable="true"
+                    android:clickable="true">
 
-        <TextView
-            android:id="@+id/streamable_server"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingVertical="8dp"
-            android:text="@string/servers"
-            android:textStyle="bold" />
+                    <ImageView
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
+                        android:layout_marginEnd="14dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/neptune_ic_output"
+                        app:tint="@color/neptune_popup_text" />
 
-        <com.google.android.material.chip.ChipGroup
-            android:id="@+id/streamable_server_group"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:selectionRequired="true"
-            app:singleSelection="true" />
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/streamableSource"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingVertical="8dp"
-            android:text="@string/sources"
-            android:textStyle="bold" />
+                        <TextView
+                            android:id="@+id/outputName"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/neptune_output_local"
+                            android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                            android:textColor="@color/neptune_popup_text"
+                            android:textStyle="bold"
+                            android:maxLines="2"
+                            android:ellipsize="end" />
 
-        <com.google.android.material.chip.ChipGroup
-            android:id="@+id/streamableSourceGroup"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:selectionRequired="true"
-            app:singleSelection="true" />
+                        <TextView
+                            android:id="@+id/outputStatus"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="@string/neptune_output_connected"
+                            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                            android:textColor="@color/neptune_popup_text" />
+                    </LinearLayout>
+                </LinearLayout>
 
-        <TextView
-            android:id="@+id/streamableBackgrounds"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingVertical="8dp"
-            android:text="@string/backgrounds"
-            android:textStyle="bold" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/castButton"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="52dp"
+                    android:layout_height="52dp"
+                    android:layout_marginStart="8dp"
+                    android:contentDescription="@string/neptune_cast"
+                    android:insetLeft="0dp"
+                    android:insetRight="0dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="0dp"
+                    android:padding="0dp"
+                    app:cornerRadius="26dp"
+                    app:icon="@drawable/neptune_ic_cast"
+                    app:iconSize="26dp"
+                    app:iconGravity="textStart"
+                    app:iconPadding="0dp"
+                    app:rippleColor="@android:color/transparent" />
+            </LinearLayout>
 
-        <com.google.android.material.chip.ChipGroup
-            android:id="@+id/streamableBackgroundGroup"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:selectionRequired="true"
-            app:singleSelection="true" />
+            <LinearLayout
+                android:id="@+id/volumeCard"
+                style="@style/NeptuneQualityCard"
+                android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/streamableSubtitles"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingVertical="8dp"
-            android:text="@string/subtitles"
-            android:textStyle="bold" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-        <com.google.android.material.chip.ChipGroup
-            android:id="@+id/streamableSubtitleGroup"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:selectionRequired="true"
-            app:singleSelection="true" />
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:layout_marginEnd="10dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/neptune_ic_volume"
+                        app:tint="@color/neptune_popup_text" />
 
-        <TextView
-            android:id="@+id/trackAudios"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingVertical="8dp"
-            android:text="@string/audio_selection"
-            android:textStyle="bold" />
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/neptune_volume"
+                        android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                        android:textColor="@color/neptune_popup_text"
+                        android:textStyle="bold" />
 
-        <com.google.android.material.chip.ChipGroup
-            android:id="@+id/trackAudiosGroup"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:selectionRequired="true"
-            app:singleSelection="true" />
+                    <TextView
+                        android:id="@+id/volumePercent"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/neptune_popup_text"
+                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
+                </LinearLayout>
 
-        <TextView
-            android:id="@+id/trackVideos"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingVertical="8dp"
-            android:text="@string/video_selection"
-            android:textStyle="bold" />
+                <com.google.android.material.slider.Slider
+                    android:id="@+id/volumeSlider"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="8dp"
+                    android:contentDescription="@string/neptune_volume"
+                    android:valueFrom="0"
+                    android:valueTo="100"
+                    app:labelBehavior="gone"
+                    app:trackHeight="16dp"
+                    app:thumbRadius="10dp"
+                    app:trackColorActive="?attr/colorPrimary"
+                    app:trackColorInactive="@color/neptune_popup_surface"
+                    app:thumbColor="?attr/colorPrimary" />
+            </LinearLayout>
 
-        <com.google.android.material.chip.ChipGroup
-            android:id="@+id/trackVideosGroup"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:selectionRequired="true"
-            app:singleSelection="true" />
+            <TextView
+                android:id="@+id/streamableInfo"
+                style="@style/NeptuneQualityCard"
+                android:gravity="start|center_vertical"
+                android:visibility="gone"
+                android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                android:textColor="@color/neptune_popup_text" />
 
-        <TextView
-            android:id="@+id/trackSubtitles"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingVertical="8dp"
-            android:text="@string/subtitle_selection"
-            android:textStyle="bold" />
+            <LinearLayout
+                style="@style/NeptuneQualityCard"
+                android:orientation="vertical"
+                android:visibility="gone">
 
-        <com.google.android.material.chip.ChipGroup
-            android:id="@+id/trackSubtitlesGroup"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:selectionRequired="true"
-            app:singleSelection="true" />
+                <TextView
+                    android:id="@+id/streamable_server"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:text="@string/servers"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                    android:textColor="@color/neptune_popup_text"
+                    android:textStyle="bold" />
 
-    </LinearLayout>
-</androidx.core.widget.NestedScrollView>
+                <LinearLayout
+                    android:id="@+id/streamable_server_group"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:clipChildren="false" />
+            </LinearLayout>
+
+            <LinearLayout
+                style="@style/NeptuneQualityCard"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/streamableSource"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:text="@string/sources"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                    android:textColor="@color/neptune_popup_text"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:id="@+id/streamableSourceGroup"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:clipChildren="false" />
+            </LinearLayout>
+
+            <LinearLayout
+                style="@style/NeptuneQualityCard"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/streamableBackgrounds"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:text="@string/backgrounds"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                    android:textColor="@color/neptune_popup_text"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:id="@+id/streamableBackgroundGroup"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:clipChildren="false" />
+            </LinearLayout>
+
+            <LinearLayout
+                style="@style/NeptuneQualityCard"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/streamableSubtitles"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:text="@string/subtitles"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                    android:textColor="@color/neptune_popup_text"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:id="@+id/streamableSubtitleGroup"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:clipChildren="false" />
+            </LinearLayout>
+
+            <LinearLayout
+                style="@style/NeptuneQualityCard"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/trackAudios"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:text="@string/audio_selection"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                    android:textColor="@color/neptune_popup_text"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:id="@+id/trackAudiosGroup"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:clipChildren="false" />
+            </LinearLayout>
+
+            <LinearLayout
+                style="@style/NeptuneQualityCard"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/trackVideos"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:text="@string/video_selection"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                    android:textColor="@color/neptune_popup_text"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:id="@+id/trackVideosGroup"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:clipChildren="false" />
+            </LinearLayout>
+
+            <LinearLayout
+                style="@style/NeptuneQualityCard"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/trackSubtitles"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:text="@string/subtitle_selection"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                    android:textColor="@color/neptune_popup_text"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:id="@+id/trackSubtitlesGroup"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:clipChildren="false" />
+            </LinearLayout>
+
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

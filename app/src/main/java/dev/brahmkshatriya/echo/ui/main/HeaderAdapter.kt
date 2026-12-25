@@ -43,9 +43,15 @@ class HeaderAdapter(
         val parentFragmentManager = fragment.parentFragmentManager
         binding.accountsCont.pressMotion()
         binding.headerSearch.pressMotion()
+        // Animate only the visible icon, not the full flexible header hit area.
+        // Leave the brand text geometry stable for the modal's return anchor.
+        binding.brandIcon.pressMotion()
         binding.extensionsCont.setOnClickListener {
-            ExtensionsListBottomSheet.newInstance(ExtensionType.MUSIC)
-                .show(parentFragmentManager, null)
+            if (!parentFragmentManager.isStateSaved &&
+                parentFragmentManager.findFragmentByTag(ExtensionsListBottomSheet.TAG) == null) {
+                ExtensionsListBottomSheet.newInstance(ExtensionType.MUSIC, binding.brand)
+                    .showNow(parentFragmentManager, ExtensionsListBottomSheet.TAG)
+            }
         }
 
         binding.headerSearch.isVisible = fragment is HomeFragment

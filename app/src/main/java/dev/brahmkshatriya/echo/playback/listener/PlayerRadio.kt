@@ -33,12 +33,13 @@ import kotlinx.coroutines.withContext
 class PlayerRadio(
     private val app: App,
     private val scope: CoroutineScope,
-    private val player: Player,
+    private val playerProvider: () -> Player,
     private val throwFlow: MutableSharedFlow<Throwable>,
     private val stateFlow: MutableStateFlow<PlayerState.Radio>,
     private val extensionList: StateFlow<List<MusicExtension>>,
     private val downloadFlow: StateFlow<List<Downloader.Info>>
 ) : Player.Listener {
+    private val player get() = playerProvider()
 
     companion object {
         const val AUTO_START_RADIO = "auto_start_radio"
