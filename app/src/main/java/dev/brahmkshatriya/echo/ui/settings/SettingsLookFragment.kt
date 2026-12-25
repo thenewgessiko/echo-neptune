@@ -16,7 +16,7 @@ import dev.brahmkshatriya.echo.MainActivity.Companion.AMOLED_KEY
 import dev.brahmkshatriya.echo.MainActivity.Companion.BACK_ANIM
 import dev.brahmkshatriya.echo.MainActivity.Companion.BIG_COVER
 import dev.brahmkshatriya.echo.MainActivity.Companion.COLOR_KEY
-import dev.brahmkshatriya.echo.MainActivity.Companion.CUSTOM_THEME_KEY
+import dev.brahmkshatriya.echo.MainActivity.Companion.MONET_KEY
 import dev.brahmkshatriya.echo.MainActivity.Companion.THEME_KEY
 import dev.brahmkshatriya.echo.MainActivity.Companion.defaultColor
 import dev.brahmkshatriya.echo.R
@@ -73,14 +73,15 @@ class SettingsLookFragment : BaseSettingsFragment() {
                 }
 
                 SwitchPreferenceCompat(context).apply {
-                    key = CUSTOM_THEME_KEY
-                    title = getString(R.string.custom_theme_color)
-                    summary = getString(R.string.custom_theme_color_summary)
+                    key = MONET_KEY
+                    isVisible = com.google.android.material.color.DynamicColors.isDynamicColorAvailable()
+                    title = getString(R.string.neptune_monet)
+                    summary = getString(R.string.neptune_monet_summary)
                     layoutResource = R.layout.preference_switch
                     isIconSpaceReserved = false
-                    setDefaultValue(true)
+                    setDefaultValue(false)
                     onPreferenceChangeListener = Preference.OnPreferenceChangeListener { _, it ->
-                        screen.findPreference<Preference>(COLOR_KEY)?.isEnabled = it as Boolean
+                        screen.findPreference<Preference>(COLOR_KEY)?.isEnabled = !(it as Boolean)
                         true
                     }
                     addPreference(this)
@@ -89,7 +90,7 @@ class SettingsLookFragment : BaseSettingsFragment() {
                 ColorListPreference(this@LookPreference).apply {
                     key = COLOR_KEY
                     setDefaultValue(context.defaultColor())
-                    isEnabled = preferences.getBoolean(CUSTOM_THEME_KEY, true)
+                    isEnabled = !preferences.getBoolean(MONET_KEY, false)
                     addPreference(this)
                 }
 
@@ -213,7 +214,7 @@ class SettingsLookFragment : BaseSettingsFragment() {
 
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             when (key) {
-                THEME_KEY, CUSTOM_THEME_KEY, COLOR_KEY, AMOLED_KEY,
+                THEME_KEY, MONET_KEY, COLOR_KEY, AMOLED_KEY,
                 BIG_COVER, NAVBAR_GRADIENT, BACKGROUND_GRADIENT,
                     -> {
                     requireActivity().recreate()

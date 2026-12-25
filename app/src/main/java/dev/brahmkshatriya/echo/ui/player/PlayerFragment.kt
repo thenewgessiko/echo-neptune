@@ -179,7 +179,7 @@ class PlayerFragment : Fragment() {
         }
         view.clipToOutline = true
 
-        val extraEndPadding = 108.dpToPx(requireContext())
+        val extraEndPadding = 148.dpToPx(requireContext())
         var leftPadding = 0
         var rightPadding = 0
         val isLandscape = requireContext().isLandscape()
@@ -197,6 +197,7 @@ class PlayerFragment : Fragment() {
             binding.playerCollapsedContainer.root.run {
                 translationY = collapsedY - collapseHeight * collapsedInv * 2
                 alpha = collapsedOffset * 2
+                isVisible = collapsedOffset > 0f
                 translationZ = -1f * collapsedInv
             }
             binding.bgCollapsed.run {
@@ -282,8 +283,23 @@ class PlayerFragment : Fragment() {
             requireActivity().hideSystemUi(it)
         }
         binding.bgPanel.configureClicking(adapterListener, uiViewModel)
-        binding.playerCollapsedContainer.playerClose.setOnClickListener {
-            uiViewModel.changePlayerState(STATE_HIDDEN)
+        binding.playerCollapsedContainer.run {
+            miniPrevious.setOnClickListener { viewModel.previous() }
+            miniNext.setOnClickListener { viewModel.next() }
+            collapsedTrackPlayPause.setOnLongClickListener {
+                com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(R.string.stop_player)
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(android.R.string.ok) { _, _ ->
+                        uiViewModel.changePlayerState(STATE_HIDDEN)
+                    }.show()
+                true
+            }
+        }
+        observe(viewModel.previousEnabled) { binding.playerCollapsedContainer.miniPrevious.isEnabled = it }
+        observe(viewModel.nextEnabled) { binding.playerCollapsedContainer.miniNext.isEnabled = it }
+        binding.playerControls.seekBar.addOnChangeListener { slider, value, _ ->
+            binding.playerControls.wave.fraction = value / slider.valueTo
         }
         binding.expandedToolbar.setNavigationOnClickListener {
             uiViewModel.collapsePlayer()
@@ -363,6 +379,8 @@ class PlayerFragment : Fragment() {
             binding.run {
                 playPauseListener.enabled = false
                 playerControls.trackPlayPause.isChecked = it
+                playerCollapsedContainer.orbit.playing = it
+                playerControls.wave.playing = it
                 playerCollapsedContainer.collapsedTrackPlayPause.isChecked = it
                 playPauseListener.enabled = true
             }
@@ -374,8 +392,7 @@ class PlayerFragment : Fragment() {
 
         observe(viewModel.progress) { (curr, buff) ->
             binding.playerCollapsedContainer.run {
-                collapsedBuffer.progress = buff.toInt()
-                collapsedSeekbar.progress = curr.toInt()
+                orbit.positionMs = curr.toLong()
             }
             binding.playerControls.run {
                 if (!seekBar.isPressed) {
@@ -389,8 +406,7 @@ class PlayerFragment : Fragment() {
         observe(viewModel.totalDuration) {
             val duration = it ?: viewModel.playerState.current.value?.track?.duration ?: 0
             binding.playerCollapsedContainer.run {
-                collapsedSeekbar.max = duration.toInt()
-                collapsedBuffer.max = duration.toInt()
+                orbit.durationMs = duration.toLong()
             }
             binding.playerControls.run {
                 bufferBar.max = duration.toInt()
@@ -533,15 +549,15 @@ class PlayerFragment : Fragment() {
 
             binding.playerCollapsedContainer.run {
                 collapsedPlayingIndicator.setIndicatorColor(colors.accent)
-                collapsedSeekbar.setIndicatorColor(colors.accent)
-                collapsedBuffer.setIndicatorColor(colors.accent)
-                collapsedBuffer.trackColor = colors.onBackground
+                orbit.accent = colors.accent
             }
 
             binding.playerControls.run {
-                seekBar.trackActiveTintList = ColorStateList.valueOf(colors.accent)
+                wave.accent = colors.accent
+                trackPlayPause.backgroundTintList = ColorStateList.valueOf(colors.accent)
+                trackPlayPause.buttonTintList = ColorStateList.valueOf(colors.background)
+                playingIndicator.setIndicatorColor(colors.background)
                 seekBar.thumbTintList = ColorStateList.valueOf(colors.accent)
-                playingIndicator.setIndicatorColor(colors.accent)
                 bufferBar.setIndicatorColor(colors.accent)
                 bufferBar.trackColor = colors.onBackground
                 trackCurrentTime.setTextColor(colors.onBackground)

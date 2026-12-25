@@ -37,7 +37,7 @@
                 android:gravity="bottom"
                 android:maxLines="1"
                 android:minHeight="32dp"
-                android:textSize="20sp"
+                android:textSize="24sp"
                 android:textStyle="bold"
                 tools:text="Bruh" />
 
@@ -90,6 +90,14 @@
                 app:trackColor="?attr/colorOnSurface"
                 app:trackThickness="2dp" />
 
+            <dev.brahmkshatriya.echo.ui.player.NeptuneProgress
+                android:id="@+id/wave"
+                android:layout_width="match_parent"
+                android:layout_height="24dp"
+                android:layout_marginHorizontal="13dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no" />
+
             <com.google.android.material.slider.Slider
                 android:id="@+id/seekBar"
                 android:layout_width="match_parent"
@@ -103,8 +111,8 @@
                 app:minTouchTargetSize="90dp"
                 app:thumbColor="?attr/colorTertiary"
                 app:thumbHeight="20dp"
-                app:thumbWidth="20dp"
-                app:trackColorActive="?attr/colorTertiary"
+                app:thumbWidth="6dp"
+                app:trackColorActive="@android:color/transparent"
                 app:trackColorInactive="@android:color/transparent"
                 app:trackHeight="2dp"
                 app:trackStopIndicatorSize="0dp" />
@@ -195,7 +203,7 @@
                 android:id="@+id/trackPlayPause"
                 android:layout_width="72dp"
                 android:layout_height="72dp"
-                android:background="@drawable/ripple_68dp"
+                android:background="@drawable/neptune_bloom"
                 android:button="@drawable/anim_play_pause_48dp"
                 android:checked="true"
                 android:contentDescription="@string/play"

@@ -28,6 +28,8 @@ import com.google.android.material.navigation.NavigationBarView
 import com.google.android.material.navigationrail.NavigationRailView
 import dev.brahmkshatriya.echo.MainActivity
 import dev.brahmkshatriya.echo.R
+import dev.brahmkshatriya.echo.common.models.ExtensionType
+import dev.brahmkshatriya.echo.ui.extensions.list.ExtensionsListBottomSheet
 import dev.brahmkshatriya.echo.extensions.ExtensionLoader
 import dev.brahmkshatriya.echo.playback.PlayerState
 import dev.brahmkshatriya.echo.ui.main.MainFragment
@@ -360,8 +362,15 @@ class UiViewModel(
             }
 
             navView.setOnItemSelectedListener {
-                uiViewModel.navigation.value = uiViewModel.navIds.indexOf(it.itemId)
-                true
+                val index = uiViewModel.navIds.indexOf(it.itemId)
+                if (it.itemId == R.id.neptuneExtensions && !supportFragmentManager.isStateSaved &&
+                    supportFragmentManager.findFragmentByTag("neptuneExtensions") == null
+                ) {
+                    ExtensionsListBottomSheet.newInstance(ExtensionType.MUSIC)
+                        .show(supportFragmentManager, "neptuneExtensions")
+                }
+                if (index >= 0) uiViewModel.navigation.value = index
+                index >= 0
             }
             navView.menu.forEach {
                 findViewById<View>(it.itemId).setOnClickListener { _ ->

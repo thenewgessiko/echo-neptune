@@ -64,7 +64,15 @@ class HeaderAdapter(
     override fun onBindViewHolder(holder: ViewHolder, position: Int) = with(holder.binding) {
         super.onBindViewHolder(holder, position)
         val context = root.context
-        title.text = extension?.name ?: context.getString(R.string.app_name)
+        brand.text = extension?.name?.let { "Echo Neptune  ·  $it" } ?: context.getString(R.string.app_name)
+        val greeting = when (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) {
+            in 5..11 -> R.string.neptune_morning
+            in 12..17 -> R.string.neptune_afternoon
+            else -> R.string.neptune_evening
+        }
+        val name = triple.third.firstOrNull { it.second }?.first?.name
+        title.text = if (name.isNullOrBlank()) context.getString(greeting)
+        else context.getString(R.string.neptune_greeting, context.getString(greeting), name)
         extensions.loadBigIcon(extension?.metadata?.icon, R.drawable.ic_extension_32dp)
         extensionsCont.setLoopedLongClick(
             viewModel.extensionLoader.music.value.filter { it.isEnabled },

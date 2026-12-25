@@ -1,6 +1,5 @@
 package dev.brahmkshatriya.echo.ui.settings
 
-import android.graphics.drawable.Animatable
 import android.os.Build.BRAND
 import android.os.Build.DEVICE
 import android.os.Build.VERSION.CODENAME
@@ -10,7 +9,6 @@ import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.widget.Toast
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
@@ -42,7 +40,6 @@ import dev.brahmkshatriya.echo.utils.ContextUtils.getSettings
 import dev.brahmkshatriya.echo.utils.ContextUtils.observe
 import dev.brahmkshatriya.echo.utils.ui.UiUtils.configureBottomBar
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
-import kotlin.random.Random
 
 class SettingsBottomSheet : BottomSheetDialogFragment(R.layout.dialog_settings) {
     private val viewModel by activityViewModel<LoginUserListViewModel>()
@@ -52,17 +49,19 @@ class SettingsBottomSheet : BottomSheetDialogFragment(R.layout.dialog_settings) 
         val binding = DialogSettingsBinding.bind(view)
 
         binding.closeButton.setOnClickListener { dismiss() }
-        binding.logoImage.setOnClickListener {
-            binding.logoImage.setImageResource(R.drawable.art_splash_anim)
-            (binding.logoImage.drawable as Animatable).start()
-            when (Random.nextInt(5)) {
-                0 -> Toast.makeText(it.context, "Ooo what do we have here?", Toast.LENGTH_SHORT)
-                    .show()
-
-                2 -> Toast.makeText(it.context, "Nothing to see here.", Toast.LENGTH_SHORT).show()
+        binding.logoImage.apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(android.graphics.Color.BLACK)
+            }
+            clipToOutline = true
+            setOnClickListener { icon ->
+                icon.animate().scaleX(.88f).scaleY(.88f).setDuration(100).withEndAction {
+                    icon.animate().scaleX(1f).scaleY(1f).setDuration(260)
+                        .setInterpolator(android.view.animation.OvershootInterpolator()).start()
+                }.start()
             }
         }
-        (binding.logoImage.drawable as Animatable).start()
 
         binding.player.setOnClickListener {
             dismiss()

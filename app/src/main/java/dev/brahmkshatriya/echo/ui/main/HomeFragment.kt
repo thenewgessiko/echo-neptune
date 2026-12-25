@@ -1,6 +1,8 @@
 package dev.brahmkshatriya.echo.ui.main
 
 import android.os.Bundle
+import androidx.core.view.doOnPreDraw
+import dev.brahmkshatriya.echo.MainActivity
 import android.view.View
 import androidx.fragment.app.Fragment
 import com.google.android.material.transition.MaterialSharedAxis
@@ -80,6 +82,9 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             setOnRefreshListener { feedData.refresh() }
             observe(feedData.isRefreshingFlow) {
                 isRefreshing = it
+                if (!it) binding.recyclerView.doOnPreDraw {
+                    (activity as? MainActivity)?.onHomeReady()
+                }
             }
         }
     }

@@ -108,7 +108,7 @@ class PlayerTrackAdapter(
                 translationX = targetX * offset + extraX
                 translationY = targetY * offset + extraY
                 translationZ = targetZ * (1 - offset)
-                currCoverRound = collapsedPadding / scaleX
+                currCoverRound = collapsedPadding * (3.5f - 2f * offset) / scaleX
                 invalidateOutline()
             }
         }

@@ -15,4 +15,8 @@
         android:icon="@drawable/anim_bookmark"
         android:title="@string/library" />
 
+    <item
+        android:id="@+id/neptuneExtensions"
+        android:icon="@drawable/ic_extension_32dp"
+        android:title="@string/extensions" />
 </menu>

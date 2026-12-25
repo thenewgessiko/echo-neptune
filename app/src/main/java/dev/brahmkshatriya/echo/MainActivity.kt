@@ -1,6 +1,7 @@
 package dev.brahmkshatriya.echo
 
 import android.content.Context
+import dev.brahmkshatriya.echo.ui.NeptuneSplash
 import android.graphics.Color.TRANSPARENT
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
@@ -33,6 +34,13 @@ import org.koin.androidx.viewmodel.ext.android.viewModel
 
 open class MainActivity : AppCompatActivity() {
 
+    private var splash: NeptuneSplash? = null
+
+    fun onHomeReady() {
+        splash?.markHomeReady()
+        splash = null
+    }
+
     class Back : MainActivity()
 
     val binding by lazy { ActivityMainBinding.inflate(layoutInflater) }
@@ -47,6 +55,12 @@ open class MainActivity : AppCompatActivity() {
         )
 
         setContentView(binding.root)
+        if (savedInstanceState == null && getSettings().getBoolean(dev.brahmkshatriya.echo.utils.ui.AnimationUtils.ANIMATIONS_KEY, true) &&
+            intent.action == android.content.Intent.ACTION_MAIN &&
+            (android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled())
+        ) {
+            splash = NeptuneSplash(this).also { it.show() }
+        }
 
         enableEdgeToEdge(
             SystemBarStyle.auto(TRANSPARENT, TRANSPARENT),
@@ -71,7 +85,7 @@ open class MainActivity : AppCompatActivity() {
         const val THEME_KEY = "theme"
         const val AMOLED_KEY = "amoled"
         const val BIG_COVER = "big_cover"
-        const val CUSTOM_THEME_KEY = "custom_theme"
+        const val MONET_KEY = "neptune_monet"
         const val COLOR_KEY = "color"
 
         fun Context.getAppTheme(): Int {
@@ -100,7 +114,7 @@ open class MainActivity : AppCompatActivity() {
             }
             AppCompatDelegate.setDefaultNightMode(mode)
 
-            val custom = settings.getBoolean(CUSTOM_THEME_KEY, true)
+            val custom = !settings.getBoolean(MONET_KEY, false)
             val color = if (custom) settings.getInt(COLOR_KEY, context.defaultColor()) else null
             val playerColor = settings.getBoolean(PLAYER_COLOR, false)
             val customColor = uiViewModel.playerColors.value?.accent?.takeIf { playerColor }

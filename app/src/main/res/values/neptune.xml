@@ -1,0 +1,8 @@
+<resources>
+    <string name="neptune_monet">Material You (Monet)</string>
+    <string name="neptune_monet_summary">Use the system palette instead of Neptune purple or your selected color.</string>
+    <string name="neptune_morning">Good morning</string>
+    <string name="neptune_afternoon">Good afternoon</string>
+    <string name="neptune_evening">Good evening</string>
+    <string name="neptune_greeting">%1$s, %2$s</string>
+</resources>

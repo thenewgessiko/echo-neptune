@@ -3,6 +3,8 @@ package dev.brahmkshatriya.echo.ui.main
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.os.Bundle
+import androidx.core.view.doOnPreDraw
+import dev.brahmkshatriya.echo.MainActivity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -52,8 +54,9 @@ class MainFragment : Fragment() {
         applyPlayerBg(view) {
             mainBgDrawable.combine(currentNavBackground) { a, b -> b ?: a }
         }
-        observe(viewModel.navigation) {
-            val toShow = when (it) {
+        observe(viewModel.navigation) { index ->
+            if (index != 0) view.doOnPreDraw { (activity as? MainActivity)?.onHomeReady() }
+            val toShow = when (index) {
                 1 -> addIfNull<SearchFragment>("search")
                 2 -> addIfNull<LibraryFragment>("library")
                 else -> addIfNull<HomeFragment>("home")

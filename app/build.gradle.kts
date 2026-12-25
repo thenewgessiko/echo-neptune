@@ -18,7 +18,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.brahmkshatriya.echo"
+        applicationId = "io.github.thenewgessiko.echoneptune"
         minSdk = 24
         targetSdk = 36
         versionCode = gitCount
@@ -26,6 +26,7 @@ android {
     }
 
     buildTypes {
+        getByName("debug") { applicationIdSuffix = ".dev" }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -36,7 +37,7 @@ android {
         create("nightly") {
             initWith(getByName("release"))
             applicationIdSuffix = ".nightly"
-            resValue("string", "app_name", "Echo Nightly")
+            resValue("string", "app_name", "Echo Neptune Nightly")
         }
         create("stable") {
             initWith(getByName("release"))
