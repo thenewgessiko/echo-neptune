@@ -12,6 +12,8 @@ val hasGoogleServices = file("google-services.json").exists()
 val gitHash = execute("git", "rev-parse", "HEAD").take(7)
 val gitCount = execute("git", "rev-list", "--count", "HEAD").toInt()
 val version = "3.0.$gitCount"
+val neptuneAbis = listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+val neptuneAbiSplits = providers.gradleProperty("neptuneAbiSplits").orNull == "true"
 
 android {
     namespace = "dev.brahmkshatriya.echo"
@@ -23,6 +25,24 @@ android {
         targetSdk = 36
         versionCode = gitCount
         versionName = "v${version}_$gitHash($gitCount)"
+        // Keep ordinary (including stable/nightly) builds universal.
+        // AGP does not allow ndk.abiFilters and ABI splits simultaneously.
+        if (!neptuneAbiSplits) {
+            ndk {
+                abiFilters.addAll(neptuneAbis)
+            }
+        }
+    }
+
+    if (neptuneAbiSplits) {
+        splits {
+            abi {
+                isEnable = true
+                reset()
+                include(*neptuneAbis.toTypedArray())
+                isUniversalApk = true
+            }
+        }
     }
 
     buildTypes {

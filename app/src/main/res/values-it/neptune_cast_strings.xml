@@ -1,5 +1,4 @@
 <resources>
-    <string name="neptune_volume">Volume</string>
     <string name="neptune_output_local">Uscita audio locale</string>
     <string name="neptune_output_connected">Connesso</string>
     <string name="neptune_cast">Google Cast</string>
