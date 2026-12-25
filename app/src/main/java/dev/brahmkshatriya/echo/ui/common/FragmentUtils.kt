@@ -4,7 +4,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
-import dev.brahmkshatriya.echo.ui.player.PageOrigins
 import androidx.core.net.toFile
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
@@ -48,17 +47,11 @@ object FragmentUtils {
             setReorderingAllowed(true)
             addToBackStack(null)
             val fragment = createFragment<T>(bundle)
-            configurePageOrigin(fragment, view)
             val old = manager.findFragmentById(cont)
             if (old != null) hide(old)
             add(cont, fragment)
             setPrimaryNavigationFragment(fragment)
         }
-    }
-
-    @PublishedApi
-    internal fun configurePageOrigin(fragment: Fragment, source: View?) {
-        PageOrigins.capture(fragment, source)
     }
 
     inline fun <reified T : Fragment> createFragment(

@@ -12,11 +12,11 @@
 
     <item
         android:id="@+id/libraryFragment"
-        android:icon="@drawable/neptune_books"
+        android:icon="@drawable/anim_neptune_library"
         android:title="@string/library" />
 
     <item
         android:id="@+id/neptuneExtensions"
-        android:icon="@drawable/ic_extension_32dp"
+        android:icon="@drawable/anim_neptune_extensions"
         android:title="@string/extensions" />
 </menu>

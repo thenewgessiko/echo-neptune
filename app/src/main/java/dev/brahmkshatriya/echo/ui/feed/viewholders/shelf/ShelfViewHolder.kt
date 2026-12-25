@@ -68,6 +68,7 @@ sealed class ShelfViewHolder<T : ShelfType>(view: View) : ScrollAnimViewHolder(v
         ),
     ) : ShelfViewHolder<ShelfType.Media>(binding.root) {
         var shelf: ShelfType.Media? = null
+        var flatCover = false
         private var trackQueue: List<Track>? = null
 
         init {
@@ -102,7 +103,7 @@ sealed class ShelfViewHolder<T : ShelfType>(view: View) : ScrollAnimViewHolder(v
             this.shelf = shelf
             trackQueue = if (shelf.media is Track && list.all { it.media is Track })
                 list.map { it.media as Track } else null
-            binding.bind(shelf.media)
+            binding.bind(shelf.media, flatCover)
         }
 
         override fun onCurrentChanged(current: PlayerState.Current?) {
@@ -179,7 +180,7 @@ sealed class ShelfViewHolder<T : ShelfType>(view: View) : ScrollAnimViewHolder(v
     }
 
     companion object {
-        fun ItemShelfListsMediaBinding.bind(item: EchoMediaItem) {
+        fun ItemShelfListsMediaBinding.bind(item: EchoMediaItem, flatCover: Boolean = false) {
             val gravity = if (item is Artist) Gravity.CENTER else Gravity.NO_GRAVITY
             title.text = item.title
             title.gravity = gravity
@@ -187,7 +188,7 @@ sealed class ShelfViewHolder<T : ShelfType>(view: View) : ScrollAnimViewHolder(v
             subtitle.text = sub
             subtitle.gravity = gravity
             subtitle.isVisible = !sub.isNullOrBlank()
-            coverContainer.run { applyCover(item, cover, listBg1, listBg2, icon) }
+            coverContainer.run { applyCover(item, cover, listBg1, listBg2, icon, flatCover) }
         }
     }
 }

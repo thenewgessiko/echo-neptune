@@ -1,0 +1,6 @@
+<animated-selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@id/state_on" android:state_checked="true" android:drawable="@drawable/neptune_books" />
+    <item android:id="@id/state_off" android:state_checked="false" android:drawable="@drawable/neptune_books" />
+    <transition android:fromId="@id/state_off" android:toId="@id/state_on"
+        android:drawable="@drawable/neptune_books_animated" />
+</animated-selector>

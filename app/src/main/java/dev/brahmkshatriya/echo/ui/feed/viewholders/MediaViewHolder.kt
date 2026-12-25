@@ -96,7 +96,7 @@ class MediaViewHolder(
 
     override fun bind(feed: FeedType.Media) {
         this.feed = feed
-        binding.bind(feed.item, feed.number?.toInt())
+        binding.bind(feed.item, feed.number?.toInt(), flatCover = feed.feedId == "home" || feed.feedId == "library")
     }
 
     override fun canBeSwiped() = feed?.item is Track
@@ -109,14 +109,14 @@ class MediaViewHolder(
     }
 
     companion object {
-        fun ItemShelfMediaBinding.bind(item: EchoMediaItem, index: Int? = null) {
+        fun ItemShelfMediaBinding.bind(item: EchoMediaItem, index: Int? = null, flatCover: Boolean = false) {
             title.text = if (index == null) item.title
             else root.context.getString(R.string.n_dot_x, index + 1, item.title)
             val subtitleText = item.subtitle(root.context)
             subtitle.text = subtitleText
             subtitle.isVisible = !subtitleText.isNullOrBlank()
             coverContainer.run {
-                applyCover(item, cover, listBg1, listBg2, icon)
+                applyCover(item, cover, listBg1, listBg2, icon, flatCover)
                 isPlaying.setBackgroundResource(
                     if (item is Artist) R.drawable.rounded_rectangle_cover_profile
                     else R.drawable.rounded_rectangle_cover
@@ -149,6 +149,7 @@ class MediaViewHolder(
             listBg1: View,
             listBg2: View,
             icon: ImageView,
+            flatCover: Boolean = false,
         ) {
             icon.isVisible = when (item) {
                 is Track, is Artist, is Album -> false
@@ -159,9 +160,13 @@ class MediaViewHolder(
                 if (item is Artist) R.drawable.rounded_rectangle_cover_profile
                 else R.drawable.rounded_rectangle_cover
             )
-            val bgVisible = item is EchoMediaItem.Lists
+            // Home and Library use a single clean artwork, without the
+            // two pale stacked-list outlines. Type and playback badges remain.
+            val bgVisible = item is EchoMediaItem.Lists && !flatCover
             listBg1.isVisible = bgVisible
             listBg2.isVisible = bgVisible
+            cover.scaleType = if (flatCover) ImageView.ScaleType.CENTER_CROP
+                else ImageView.ScaleType.FIT_CENTER
             cover.updateLayoutParams {
                 height = if (item is Artist) width else WRAP_CONTENT
             }

@@ -10,11 +10,15 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
-import androidx.fragment.app.commit
+import androidx.fragment.app.commitNow
+import androidx.lifecycle.Lifecycle
+import dev.brahmkshatriya.echo.ui.extensions.manage.ManageExtensionsFragment
+import dev.brahmkshatriya.echo.ui.player.FluidCurve
+import dev.brahmkshatriya.echo.ui.player.motionEnabled
+import dev.brahmkshatriya.echo.ui.player.motionMs
 import androidx.recyclerview.widget.RecyclerView
 import dev.brahmkshatriya.echo.R
 import dev.brahmkshatriya.echo.databinding.FragmentMainBinding
-import dev.brahmkshatriya.echo.ui.common.FragmentUtils.addIfNull
 import dev.brahmkshatriya.echo.ui.common.UiViewModel
 import dev.brahmkshatriya.echo.ui.common.UiViewModel.Companion.BACKGROUND_GRADIENT
 import dev.brahmkshatriya.echo.ui.common.UiViewModel.Companion.applyGradient
@@ -44,31 +48,78 @@ class MainFragment : Fragment() {
         return binding.root
     }
 
-    private inline fun <reified F : Fragment> Fragment.addIfNull(tag: String): String {
-        addIfNull<F>(R.id.main_fragment_container_view, tag)
-        return tag
-    }
+    private var shownIndex = -1
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        shownIndex = -1
         setupTransition(view)
         applyPlayerBg(view) {
             mainBgDrawable.combine(currentNavBackground) { a, b -> b ?: a }
         }
-        observe(viewModel.navigation) { index ->
-            if (index != 0) view.doOnPreDraw { (activity as? MainActivity)?.onHomeReady() }
-            val toShow = when (index) {
-                1 -> addIfNull<SearchFragment>("search")
-                2 -> addIfNull<LibraryFragment>("library")
-                else -> addIfNull<HomeFragment>("home")
-            }
+        observe(viewModel.navigation) { renderTab(it) }
+    }
 
-            childFragmentManager.commit(true) {
-                childFragmentManager.fragments.forEach { fragment ->
-                    if (fragment.tag != toShow) hide(fragment)
-                    else show(fragment)
-                }
-                setReorderingAllowed(true)
+    override fun onResume() {
+        super.onResume()
+        // A selection made while state was saved is applied on resume.
+        renderTab(viewModel.navigation.value)
+    }
+
+    private fun renderTab(index: Int) {
+        val root = view ?: return
+        val manager = childFragmentManager
+        if (manager.isStateSaved) return
+        val selected = index.coerceIn(0, 3)
+        val tag = listOf("home", "search", "library", "extensions")[selected]
+        if (shownIndex == selected && manager.findFragmentByTag(tag)?.isHidden == false) return
+        val previous = shownIndex
+        val existing = manager.findFragmentByTag(tag)
+        val fragment = existing ?: when (selected) {
+            1 -> SearchFragment()
+            2 -> LibraryFragment()
+            3 -> ManageExtensionsFragment()
+            else -> HomeFragment()
+        }
+        // Stop any pending animation before hiding a child. No disappearing
+        // fragment transition or separate add/show transactions are involved.
+        manager.fragments.forEach { child ->
+            child.view?.let {
+                it.animate().cancel()
+                it.clearAnimation()
+                it.translationX = 0f
+                it.translationY = 0f
+                it.alpha = 1f
+                it.scaleX = 1f
+                it.scaleY = 1f
             }
+            child.enterTransition = null
+            child.exitTransition = null
+            child.reenterTransition = null
+            child.returnTransition = null
+        }
+        shownIndex = selected
+        if (selected == 3) viewModel.currentNavBackground.value = null
+        manager.commitNow {
+            setReorderingAllowed(true)
+            if (existing == null) add(R.id.main_fragment_container_view, fragment, tag)
+            manager.fragments.filter { it !== fragment }.forEach {
+                hide(it)
+                setMaxLifecycle(it, Lifecycle.State.STARTED)
+            }
+            show(fragment)
+            setMaxLifecycle(fragment, Lifecycle.State.RESUMED)
+            setPrimaryNavigationFragment(fragment)
+        }
+        if (selected != 0) root.doOnPreDraw { (activity as? MainActivity)?.onHomeReady() }
+        val page = fragment.view ?: return
+        if (previous != -1 && previous != selected && page.motionEnabled()) {
+            // Small geometric entry with a spring settle; the old tab is
+            // already hidden, so even translucent content cannot reveal it.
+            val direction = if (selected > previous) 1f else -1f
+            page.translationX = direction * 24.dpToPx(page.context)
+            page.animate().translationX(0f).setStartDelay(0L)
+                .setDuration(page.context.motionMs(340L))
+                .setInterpolator(FluidCurve()).start()
         }
     }
 

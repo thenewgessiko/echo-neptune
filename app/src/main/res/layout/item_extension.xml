@@ -6,7 +6,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginHorizontal="24dp"
-    android:layout_marginVertical="4dp"
+    android:layout_marginVertical="3dp"
     android:background="@drawable/shape_rounded_item_corner"
     android:backgroundTint="@color/amoled_fg_semi"
     android:orientation="horizontal"
@@ -20,7 +20,7 @@
         <ImageView
             android:id="@+id/itemExtension"
             android:layout_width="32dp"
-            android:layout_height="@dimen/collapsed_cover_size"
+            android:layout_height="56dp"
             android:layout_marginHorizontal="8dp"
             android:contentDescription="@string/extension"
             android:scaleType="fitCenter"
@@ -30,7 +30,7 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="@dimen/collapsed_cover_size"
+        android:layout_height="56dp"
         android:baselineAligned="false"
         android:gravity="center"
         android:orientation="horizontal">

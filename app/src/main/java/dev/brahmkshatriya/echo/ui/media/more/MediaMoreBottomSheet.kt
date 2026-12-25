@@ -2,9 +2,12 @@ package dev.brahmkshatriya.echo.ui.media.more
 
 import android.os.Bundle
 import android.view.View
+import android.view.LayoutInflater
+import android.view.ViewGroup
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.fragment.app.Fragment
 import androidx.paging.LoadState
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import dev.brahmkshatriya.echo.ui.player.NeptuneAnchoredDialogFragment
 import dev.brahmkshatriya.echo.R
 import dev.brahmkshatriya.echo.common.clients.ExtensionClient
 import dev.brahmkshatriya.echo.common.clients.PlaylistEditClient
@@ -20,7 +23,6 @@ import dev.brahmkshatriya.echo.extensions.builtin.offline.OfflineExtension
 import dev.brahmkshatriya.echo.extensions.builtin.unified.UnifiedExtension.Companion.EXTENSION_ID
 import dev.brahmkshatriya.echo.ui.common.FragmentUtils.openFragment
 import dev.brahmkshatriya.echo.ui.common.GridAdapter
-import dev.brahmkshatriya.echo.ui.common.GridAdapter.Companion.configureGridLayout
 import dev.brahmkshatriya.echo.ui.download.DownloadViewModel
 import dev.brahmkshatriya.echo.ui.feed.FeedLoadingAdapter
 import dev.brahmkshatriya.echo.ui.feed.FeedLoadingAdapter.Companion.createListener
@@ -45,7 +47,7 @@ import org.koin.androidx.viewmodel.ext.android.activityViewModel
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.koin.core.parameter.parametersOf
 
-class MediaMoreBottomSheet : BottomSheetDialogFragment(R.layout.dialog_media_more) {
+class MediaMoreBottomSheet : NeptuneAnchoredDialogFragment() {
     companion object {
         fun newInstance(
             contId: Int,
@@ -56,7 +58,9 @@ class MediaMoreBottomSheet : BottomSheetDialogFragment(R.layout.dialog_media_mor
             context: EchoMediaItem? = null,
             tabId: String? = null,
             pos: Int? = null,
+            anchor: View? = null,
         ) = MediaMoreBottomSheet().apply {
+            setAnchor(anchor)
             arguments = Bundle().apply {
                 putInt("contId", contId)
                 putString("extensionId", extensionId)
@@ -89,8 +93,7 @@ class MediaMoreBottomSheet : BottomSheetDialogFragment(R.layout.dialog_media_mor
     private val actionAdapter by lazy { MoreButtonAdapter() }
     private val headerAdapter by lazy {
         MoreHeaderAdapter({ dismiss() }, {
-            openItemFragment(extensionId, item, loaded)
-            dismiss()
+            dismissThen { openItemFragment(extensionId, item, loaded) }
         })
     }
 
@@ -101,8 +104,12 @@ class MediaMoreBottomSheet : BottomSheetDialogFragment(R.layout.dialog_media_mor
         }
     }
 
+    override fun createPanelView(inflater: LayoutInflater, parent: ViewGroup): View =
+        DialogMediaMoreBinding.inflate(inflater, parent, false).root
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        val binding = DialogMediaMoreBinding.bind(view)
+        val binding = DialogMediaMoreBinding.bind(requireNotNull(panelContent))
+        headerAdapter.item = item
         observe(playerViewModel.playerState.current) {
             headerAdapter.onCurrentChanged(it)
         }
@@ -122,14 +129,17 @@ class MediaMoreBottomSheet : BottomSheetDialogFragment(R.layout.dialog_media_mor
                 LoadState.Error(it)
             } ?: LoadState.Loading
         }
-        configureGridLayout(
-            binding.root,
-            GridAdapter.Concat(
-                headerAdapter,
-                actionAdapter,
-                loadingAdapter
-            )
-        )
+        val grid = GridAdapter.Concat(headerAdapter, actionAdapter, loadingAdapter)
+        binding.root.layoutManager = GridLayoutManager(requireContext(), 2).apply {
+            spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                override fun getSpanSize(position: Int): Int =
+                    grid.getSpanSize(position, binding.root.width, 2).coerceIn(1, 2)
+            }
+        }
+        // No RecyclerView change animations while the modal's surface is
+        // being revealed, especially when metadata arrives mid-transition.
+        binding.root.itemAnimator = null
+        binding.root.adapter = grid.adapter
     }
 
     private fun getButtons(
@@ -137,8 +147,8 @@ class MediaMoreBottomSheet : BottomSheetDialogFragment(R.layout.dialog_media_mor
         state: MediaState.Loaded<*>?,
         loaded: Boolean,
         downloads: List<Downloader.Info>
-    ) = getPlayerButtons() +
-            getPlayButtons(client, state?.item ?: item, loaded) +
+    ) = getPlayButtons(client, state?.item ?: item, loaded) +
+            getPlayerButtons() +
             getPlaylistEditButtons(client, state, loaded) +
             getDownloadButtons(client, state, downloads) +
             getActionButtons(state) +

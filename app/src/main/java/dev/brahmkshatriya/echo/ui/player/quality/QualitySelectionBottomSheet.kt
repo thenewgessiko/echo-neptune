@@ -1,16 +1,8 @@
 package dev.brahmkshatriya.echo.ui.player.quality
 
 import android.annotation.SuppressLint
-import android.app.Dialog
-import android.graphics.Rect
-import androidx.core.view.doOnPreDraw
-import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.bottomsheet.BottomSheetBehavior
-import dev.brahmkshatriya.echo.ui.player.motionEnabled
-import dev.brahmkshatriya.echo.ui.player.FluidSpring
-import dev.brahmkshatriya.echo.ui.player.SurfaceMorph
+import dev.brahmkshatriya.echo.ui.player.NeptuneAnchoredDialogFragment
 import dev.brahmkshatriya.echo.ui.player.pressMotion
-import java.lang.ref.WeakReference
 import android.os.Bundle
 import android.text.TextUtils
 import android.view.LayoutInflater
@@ -23,7 +15,6 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import dev.brahmkshatriya.echo.R
@@ -46,122 +37,16 @@ import dev.brahmkshatriya.echo.utils.ContextUtils.observe
 import dev.brahmkshatriya.echo.utils.ui.AutoClearedValue.Companion.autoCleared
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 
-class QualitySelectionBottomSheet : BottomSheetDialogFragment() {
+class QualitySelectionBottomSheet : NeptuneAnchoredDialogFragment() {
     var binding by autoCleared<DialogPlayerQualitySelectionBinding>()
     private val viewModel by activityViewModel<PlayerViewModel>()
 
-    private var anchorView: WeakReference<View>? = null
-    private var panel: View? = null
-    private var closing = false
-    private var surface: SurfaceMorph? = null
-    private var spring: FluidSpring? = null
-
     companion object {
-        private const val ANCHOR = "neptune_quality_anchor"
-        private fun bounds(view: View): Rect? {
-            if (!view.isShown || view.width == 0 || view.height == 0) return null
-            val point = IntArray(2)
-            view.getLocationOnScreen(point)
-            return Rect(point[0], point[1], point[0] + view.width, point[1] + view.height)
-        }
-
-        fun fromAnchor(view: View) = QualitySelectionBottomSheet().apply {
-            anchorView = WeakReference(view)
-            bounds(view)?.let { rectangle ->
-                arguments = Bundle().apply {
-                    putIntArray(ANCHOR, intArrayOf(rectangle.left, rectangle.top, rectangle.right, rectangle.bottom))
-                }
-            }
-        }
+        fun fromAnchor(view: View) = QualitySelectionBottomSheet().apply { setAnchor(view) }
     }
 
-    private fun anchorBounds(): Rect? {
-        anchorView?.get()?.let { bounds(it)?.let { rect -> return rect } }
-        return arguments?.getIntArray(ANCHOR)?.takeIf { it.size == 4 }
-            ?.let { Rect(it[0], it[1], it[2], it[3]) }
-    }
-
-    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog =
-        object : BottomSheetDialog(requireContext(), theme) {
-            override fun cancel() {
-                if (closing || !isShowing) {
-                    if (!closing) super.cancel()
-                } else this@QualitySelectionBottomSheet.dismiss()
-            }
-        }
-
-    override fun onStart() {
-        if (anchorView?.get()?.motionEnabled() == true) dialog?.window?.setWindowAnimations(0)
-        super.onStart()
-        val sheetDialog = dialog as? BottomSheetDialog ?: return
-        val sheet = sheetDialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet) ?: return
-        if (!sheet.motionEnabled() || anchorView?.get() == null || anchorBounds() == null) return
-        panel = sheet
-        sheetDialog.window?.setWindowAnimations(0)
-        sheetDialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
-        // Disabling native swipe avoids a conflicting second close animation; Back, X and outside tap are supported.
-        sheetDialog.behavior.isDraggable = false
-        (sheet.parent as? ViewGroup)?.clipChildren = false
-        (sheet.parent as? ViewGroup)?.clipToPadding = false
-        sheet.doOnPreDraw {
-            if (closing) return@doOnPreDraw
-            val origin = anchorBounds() ?: return@doOnPreDraw
-            val morph = SurfaceMorph(sheet, origin)
-            if (!morph.valid) return@doOnPreDraw
-            surface = morph
-            morph.setProgress(0f)
-            spring = FluidSpring(sheet, 0f, onFrame = morph::setProgress).also { driver ->
-                driver.animateTo(1f) {
-                    if (!closing) {
-                        morph.restore()
-                        surface = null
-                        spring = null
-                    }
-                }
-            }
-        }
-    }
-
-    override fun dismiss() = close()
-
-    private fun finishClose(after: (() -> Unit)?) {
-        super.dismissAllowingStateLoss()
-        after?.invoke()
-    }
-
-    private fun close(after: (() -> Unit)? = null) {
-        if (closing) return
-        closing = true
-        val sheet = panel
-        val origin = anchorBounds()
-        if (sheet == null || origin == null || !sheet.isAttachedToWindow || !sheet.motionEnabled()) {
-            finishClose(after)
-            return
-        }
-        val driver = spring ?: run {
-            val morph = SurfaceMorph(sheet, origin)
-            if (!morph.valid) { finishClose(after); return }
-            surface = morph
-            FluidSpring(sheet, 1f, onFrame = morph::setProgress).also { spring = it }
-        }
-        // If Close is pressed before opening is complete, the same spring reverses
-        // from the live rendered geometry instead of restarting at a guessed scale.
-        driver.animateTo(0f) { finishClose(after) }
-    }
-
-    override fun onDestroyView() {
-        spring?.cancel()
-        surface?.restore()
-        spring = null
-        surface = null
-        panel = null
-        super.onDestroyView()
-    }
-
-    override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?,
-    ): View {
-        binding = DialogPlayerQualitySelectionBinding.inflate(inflater, container, false)
+    override fun createPanelView(inflater: LayoutInflater, parent: ViewGroup): View {
+        binding = DialogPlayerQualitySelectionBinding.inflate(inflater, parent, false)
         return binding.root
     }
 
@@ -170,7 +55,7 @@ class QualitySelectionBottomSheet : BottomSheetDialogFragment() {
         binding.topAppBar.setNavigationOnClickListener { dismiss() }
         binding.topAppBar.setOnMenuItemClickListener {
             val activity = requireActivity()
-            close { if (!activity.isFinishing && !activity.isDestroyed) activity.openFragment<SettingsPlayerFragment>() }
+            dismissThen { if (!activity.isFinishing && !activity.isDestroyed) activity.openFragment<SettingsPlayerFragment>() }
             true
         }
 

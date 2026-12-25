@@ -4,8 +4,6 @@ import android.animation.ValueAnimator
 import dev.brahmkshatriya.echo.ui.player.motionEnabled
 import dev.brahmkshatriya.echo.ui.player.motionMs
 import dev.brahmkshatriya.echo.ui.player.FluidCurve
-import dev.brahmkshatriya.echo.ui.player.NeptunePageTransition
-import dev.brahmkshatriya.echo.ui.player.PageOrigins
 import android.content.Context
 import android.content.Context.MODE_PRIVATE
 import android.view.View
@@ -193,34 +191,34 @@ object AnimationUtils {
             view.setBackgroundColor(color)
         }
 
-        if (view.motionEnabled()) {
+        // MainFragment owns top-level tab selection in one transaction. Fragment
+        // Visibility transitions on those children leave disappearing views in
+        // the overlay, particularly when a transparent tab is selected quickly.
+        val mainTab = parentFragment is dev.brahmkshatriya.echo.ui.main.MainFragment
+        enterTransition = null
+        exitTransition = null
+        reenterTransition = null
+        returnTransition = null
+        sharedElementEnterTransition = null
+        sharedElementReturnTransition = null
+        if (!mainTab && view.motionEnabled()) {
             (view as? ViewGroup)?.isTransitionGroup = true
-            fun motion(forward: Boolean) = MaterialSharedAxis(axis, forward).apply {
-                duration = view.context.motionMs(if (forward) 410L else 320L)
-                interpolator = FluidCurve()
-                // Geometry is the transition; the default fade-through provider is not needed.
-                setSecondaryAnimatorProvider(null)
-                if (axis == MaterialSharedAxis.Z) {
-                    val edge = if (forward) android.view.Gravity.BOTTOM else android.view.Gravity.TOP
-                    addAdditionalAnimatorProvider(
-                        com.google.android.material.transition.SlideDistanceProvider(edge).apply {
-                            slideDistance = (42 * view.resources.displayMetrics.density).toInt()
-                        })
+            val edge = when (axis) {
+                MaterialSharedAxis.X -> android.view.Gravity.END
+                else -> android.view.Gravity.BOTTOM
+            }
+            // Slide the opaque page at its native size. Never clip a scaled
+            // copy of a whole destination into the bounds of a recycled item.
+            // AndroidX Slide owns cancellation, overlay and translation cleanup.
+            fun slide(modeValue: Int, time: Long) =
+                androidx.transition.Slide(edge).apply {
+                    mode = modeValue
+                    duration = view.context.motionMs(time)
+                    interpolator = FluidCurve()
+                    addTarget(view)
                 }
-            }
-            exitTransition = motion(true)
-            reenterTransition = motion(false)
-            enterTransition = NeptunePageTransition(true) { PageOrigins.resolve(this) }.apply {
-                addTarget(view)
-                duration = view.context.motionMs(620L)
-                interpolator = FluidCurve()
-            }
-            returnTransition = NeptunePageTransition(false) { PageOrigins.resolve(this) }.apply {
-                addTarget(view)
-                duration = view.context.motionMs(620L)
-                interpolator = FluidCurve()
-            }
-
+            enterTransition = slide(androidx.transition.Visibility.MODE_IN, 440L)
+            returnTransition = slide(androidx.transition.Visibility.MODE_OUT, 360L)
             postponeEnterTransition()
             view.doOnPreDraw { startPostponedEnterTransition() }
         }

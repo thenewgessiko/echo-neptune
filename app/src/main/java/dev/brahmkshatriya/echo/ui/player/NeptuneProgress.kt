@@ -1,6 +1,7 @@
 package dev.brahmkshatriya.echo.ui.player
 
 import dev.brahmkshatriya.echo.R
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -30,8 +31,56 @@ class NeptuneProgress(context: Context, attrs: AttributeSet) : View(context, att
     private val point = FloatArray(2)
     private val tangent = FloatArray(2)
     private var ring = false
-    var buffered = 0f
-        set(value) { field = value.coerceIn(0f, 1f); invalidate() }
+    private var bufferTarget = 0f
+    private var displayedBuffer = 0f
+    private var bufferAnimator: ValueAnimator? = null
+
+    /** Animate only the actually reported buffered range. A seek or decrease
+     * is snapped to the real range, never extrapolated past loaded audio. */
+    var buffered: Float
+        get() = bufferTarget
+        set(value) {
+            val next = if (value.isFinite()) value.coerceIn(0f, 1f) else 0f
+            if (next == bufferTarget) return
+            val previousTarget = bufferTarget
+            bufferTarget = next
+            bufferAnimator?.cancel()
+            bufferAnimator = null
+            if (next < previousTarget || ring || !isAttachedToWindow || !isShown ||
+                windowVisibility != VISIBLE || !motionEnabled()) {
+                displayedBuffer = next
+                invalidate()
+                return
+            }
+            val from = displayedBuffer.coerceIn(0f, next)
+            bufferAnimator = ValueAnimator.ofFloat(from, next).apply {
+                // Progress arrives every ~500ms. Retarget from the currently
+                // painted endpoint, with a near-critically damped response.
+                duration = context.motionMs(360L)
+                interpolator = FluidCurve(.97f)
+                addUpdateListener {
+                    displayedBuffer = (it.animatedValue as Float).coerceIn(from, bufferTarget)
+                    invalidate()
+                }
+                start()
+            }
+        }
+
+    fun resetBuffered(value: Float = 0f) {
+        bufferAnimator?.cancel()
+        bufferAnimator = null
+        bufferTarget = if (value.isFinite()) value.coerceIn(0f, 1f) else 0f
+        displayedBuffer = bufferTarget
+        invalidate()
+    }
+
+    override fun onDetachedFromWindow() {
+        bufferAnimator?.cancel()
+        bufferAnimator = null
+        displayedBuffer = bufferTarget
+        super.onDetachedFromWindow()
+    }
+
     private var energy = 0f
     private var lastTime = 0L
     private var phase = 0f
@@ -95,7 +144,7 @@ class NeptuneProgress(context: Context, attrs: AttributeSet) : View(context, att
                 brush.alpha = 62
                 canvas.drawLine(start, center, width.toFloat(), center, brush)
                 brush.alpha = 115
-                if (buffered * width > start) canvas.drawLine(start, center, buffered * width, center, brush)
+                if (displayedBuffer * width > start) canvas.drawLine(start, center, displayedBuffer * width, center, brush)
                 brush.alpha = 255
             }
         }

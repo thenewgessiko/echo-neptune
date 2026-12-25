@@ -58,7 +58,10 @@ class MediaGridViewHolder(
         val subtitleText = item.subtitle(root.context)
         subtitle.text = subtitleText
         subtitle.isVisible = !subtitleText.isNullOrBlank()
-        coverContainer.run { applyCover(item, cover, listBg1, listBg2, icon) }
+        coverContainer.run {
+            applyCover(item, cover, listBg1, listBg2, icon,
+                flatCover = feed.feedId == "home" || feed.feedId == "library")
+        }
     }
 
 

@@ -38,6 +38,7 @@ class HorizontalListViewHolder(
     override fun bind(feed: FeedType.HorizontalList) {
         val endPadding = if (feed.shelf is Shelf.Lists.Tracks) 8 else 20
         binding.root.updatePaddingRelative(end = endPadding.dpToPx(binding.root.context))
+        adapter.flatCovers = feed.feedId == "home" || feed.feedId == "library"
         adapter.tracks = feed.shelf.list.filterIsInstance<Track>()
         val items = if (feed.feedId == "home" && feed.shelf is Shelf.Lists.Tracks) {
             adapter.tracks.map { ShelfType.Media(feed.extensionId, feed.context, feed.tabId, it) }
@@ -88,6 +89,7 @@ class HorizontalListViewHolder(
         private val listener: FeedClickListener
     ) : ListAdapter<ShelfType, ShelfViewHolder<*>>(DiffCallback) {
         var tracks: List<Track> = emptyList()
+        var flatCovers = false
         override fun getItemViewType(position: Int) = currentList[position].type.ordinal
         override fun onCreateViewHolder(
             parent: ViewGroup, viewType: Int
@@ -109,9 +111,10 @@ class HorizontalListViewHolder(
                     position,
                     currentList.map { it as ShelfType.Category })
 
-                is ShelfViewHolder.Media -> holder.bind(
-                    position,
-                    currentList.map { it as ShelfType.Media })
+                is ShelfViewHolder.Media -> {
+                    holder.flatCover = flatCovers
+                    holder.bind(position, currentList.map { it as ShelfType.Media })
+                }
 
                 is ShelfViewHolder.ThreeTracks -> holder.bind(
                     position,

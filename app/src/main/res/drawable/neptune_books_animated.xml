@@ -1,0 +1,5 @@
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/neptune_books_motion">
+    <target android:name="book_left" android:animation="@animator/neptune_book_left" />
+    <target android:name="book_middle" android:animation="@animator/neptune_book_middle" />
+    <target android:name="book_right" android:animation="@animator/neptune_book_right" />
+</animated-vector>

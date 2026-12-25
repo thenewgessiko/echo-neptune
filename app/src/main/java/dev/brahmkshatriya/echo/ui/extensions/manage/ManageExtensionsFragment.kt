@@ -5,6 +5,11 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isVisible
+import androidx.core.view.updatePaddingRelative
+import com.google.android.material.color.MaterialColors
+import dev.brahmkshatriya.echo.R
+import dev.brahmkshatriya.echo.ui.common.UiViewModel
+import dev.brahmkshatriya.echo.ui.main.MainFragment
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
@@ -15,7 +20,6 @@ import dev.brahmkshatriya.echo.common.models.ExtensionType
 import dev.brahmkshatriya.echo.databinding.FragmentManageExtensionsBinding
 import dev.brahmkshatriya.echo.ui.common.FragmentUtils.openFragment
 import dev.brahmkshatriya.echo.ui.common.UiViewModel.Companion.applyBackPressCallback
-import dev.brahmkshatriya.echo.ui.common.UiViewModel.Companion.applyInsets
 import dev.brahmkshatriya.echo.ui.common.UiViewModel.Companion.applyInsetsWithChild
 import dev.brahmkshatriya.echo.ui.extensions.ExtensionInfoFragment
 import dev.brahmkshatriya.echo.ui.extensions.ExtensionInfoPreference.Companion.getType
@@ -31,6 +35,7 @@ import org.koin.androidx.viewmodel.ext.android.activityViewModel
 class ManageExtensionsFragment : Fragment() {
     private var binding by autoCleared<FragmentManageExtensionsBinding>()
     private val viewModel by activityViewModel<ExtensionsViewModel>()
+    private val uiViewModel by activityViewModel<UiViewModel>()
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
@@ -40,9 +45,21 @@ class ManageExtensionsFragment : Fragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        val mainTab = parentFragment is MainFragment
         setupTransition(view)
-        applyInsetsWithChild(binding.appBarLayout, binding.recyclerView, 104) {
-            binding.fabContainer.applyInsets(it)
+        if (mainTab) {
+            binding.toolBar.navigationIcon = null
+            // A top-level page uses the theme surface, independent of album
+            // colors; the container and list both reserve nav/miniplayer space.
+            view.setBackgroundColor(MaterialColors.getColor(view, R.attr.echoBackground, 0))
+        }
+        applyInsetsWithChild(binding.appBarLayout, binding.recyclerView, 80) {
+            binding.fabContainer.updatePaddingRelative(
+                start = it.start, end = it.end, bottom = it.bottom
+            )
+            binding.recyclerView.updatePaddingRelative(
+                start = it.start, end = it.end
+            )
         }
         applyBackPressCallback()
         binding.appBarLayout.configureAppBar { offset ->
@@ -50,7 +67,7 @@ class ManageExtensionsFragment : Fragment() {
             binding.appBarOutline.isVisible = offset > 0
             binding.toolBar.alpha = 1 - offset
         }
-        binding.toolBar.setNavigationOnClickListener {
+        if (!mainTab) binding.toolBar.setNavigationOnClickListener {
             parentFragmentManager.popBackStack()
         }
         binding.toolBar.setOnMenuItemClickListener {
@@ -60,7 +77,9 @@ class ManageExtensionsFragment : Fragment() {
 
         FastScrollerHelper.applyTo(binding.recyclerView)
         binding.fabAddExtensions.setOnClickListener {
-            ExtensionsAddBottomSheet().show(parentFragmentManager, null)
+            val manager = if (mainTab) requireActivity().supportFragmentManager else parentFragmentManager
+            if (!manager.isStateSaved && manager.findFragmentByTag("neptune_extension_add") == null)
+                ExtensionsAddBottomSheet().show(manager, "neptune_extension_add")
         }
 
         val tabs = ExtensionType.entries.map {
@@ -82,6 +101,7 @@ class ManageExtensionsFragment : Fragment() {
             ): Boolean {
                 val fromPos = viewHolder.bindingAdapterPosition
                 val toPos = target.bindingAdapterPosition
+                if (fromPos == RecyclerView.NO_POSITION || toPos == RecyclerView.NO_POSITION) return false
                 viewModel.moveExtensionItem(toPos, fromPos)
                 return true
             }
@@ -97,7 +117,9 @@ class ManageExtensionsFragment : Fragment() {
         val touchHelper = ItemTouchHelper(callback)
         val extensionAdapter = ExtensionAdapter(object : ExtensionAdapter.Listener {
             override fun onClick(extension: Extension<*>, view: View) {
-                openFragment<ExtensionInfoFragment>(
+                if (mainTab) requireActivity().openFragment<ExtensionInfoFragment>(
+                    view, ExtensionInfoFragment.getBundle(extension)
+                ) else openFragment<ExtensionInfoFragment>(
                     view, ExtensionInfoFragment.getBundle(extension)
                 )
             }
@@ -108,8 +130,11 @@ class ManageExtensionsFragment : Fragment() {
 
             override fun onOpenClick(extension: Extension<*>) {
                 viewModel.onExtensionSelected(extension as MusicExtension)
-                parentFragmentManager.popBackStack()
-                parentFragmentManager.popBackStack()
+                if (mainTab) uiViewModel.navigation.value = 0
+                else {
+                    parentFragmentManager.popBackStack()
+                    parentFragmentManager.popBackStack()
+                }
             }
         })
 

@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.os.Build
 import android.util.AttributeSet
 import android.view.View
@@ -42,11 +43,29 @@ internal fun View.pressMotion() {
 
 // Only the surface rotates. The accessible checkbox and its icon stay still.
 class NeptuneBloom(context: Context, attrs: AttributeSet) : View(context, attrs) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = com.google.android.material.color.MaterialColors.getColor(
+            this@NeptuneBloom, androidx.appcompat.R.attr.colorPrimary, 0xffb76bfb.toInt()
+        )
+    }
     var accent: Int
         get() = paint.color
         set(value) { paint.color = value; invalidate() }
     private val shape = Path()
+    private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = com.google.android.material.color.MaterialColors.getColor(
+            this@NeptuneBloom, com.google.android.material.R.attr.colorOnPrimary, 0xff27113b.toInt()
+        )
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val arcBounds = RectF()
+    var loadingInk: Int
+        get() = ink.color
+        set(value) { ink.color = value; invalidate() }
+    private var buffering = false
+    private var loadingAmount = 0f
+    private var loadingMorph: ValueAnimator? = null
     private var amount = 0f
     private var phase = 0f
     private var active = false
@@ -60,6 +79,10 @@ class NeptuneBloom(context: Context, attrs: AttributeSet) : View(context, attrs)
     }
     private val wave = FloatArray(180) { cos(20 * PI * it / 180).toFloat() }
     private val shift = FloatArray(180) { sin(20 * PI * it / 180).toFloat() }
+    private val lobe3Cos = FloatArray(180) { cos(6 * PI * it / 180).toFloat() }
+    private val lobe3Sin = FloatArray(180) { sin(6 * PI * it / 180).toFloat() }
+    private val lobe5Cos = FloatArray(180) { cos(10 * PI * it / 180).toFloat() }
+    private val lobe5Sin = FloatArray(180) { sin(10 * PI * it / 180).toFloat() }
 
     fun playing(value: Boolean, animate: Boolean) {
         active = value
@@ -76,6 +99,37 @@ class NeptuneBloom(context: Context, attrs: AttributeSet) : View(context, attrs)
         updateSpin()
     }
 
+    /** One surface continuously morphs into a fluid buffering shape and
+     * grows a rotating arc. The icon shares its progress, not an alpha fade. */
+    fun loading(value: Boolean, animate: Boolean, onFrame: (Float) -> Unit) {
+        if (buffering == value) {
+            onFrame(loadingAmount)
+            return
+        }
+        buffering = value
+        loadingMorph?.cancel()
+        val target = if (value) 1f else 0f
+        fun frame(amount: Float) {
+            loadingAmount = amount.coerceIn(0f, 1f)
+            onFrame(loadingAmount)
+            invalidate()
+        }
+        if (animate && visible && motionEnabled()) {
+            loadingMorph = ValueAnimator.ofFloat(loadingAmount, target).apply {
+                duration = context.motionMs(if (value) 420L else 480L)
+                interpolator = FluidCurve()
+                addUpdateListener { frame(it.animatedValue as Float) }
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: android.animation.Animator) {
+                        updateSpin()
+                    }
+                })
+                start()
+            }
+        } else frame(target)
+        updateSpin()
+    }
+
     override fun onVisibilityAggregated(isVisible: Boolean) {
         super.onVisibilityAggregated(isVisible)
         visible = isVisible
@@ -86,11 +140,12 @@ class NeptuneBloom(context: Context, attrs: AttributeSet) : View(context, attrs)
         visible = false
         updateSpin()
         morph?.end()
+        loadingMorph?.end()
         super.onDetachedFromWindow()
     }
 
     private fun updateSpin() {
-        if (!active || !visible || !motionEnabled()) {
+        if ((!active && !buffering && loadingAmount <= 0f) || !visible || !motionEnabled()) {
             spin?.cancel()
             spin = null
         } else if (spin == null) {
@@ -111,13 +166,26 @@ class NeptuneBloom(context: Context, attrs: AttributeSet) : View(context, attrs)
         shape.rewind()
         for (i in x.indices) {
             val flower = .954f + .046f * (wave[i] * c + shift[i] * s)
-            val r = radius * (square[i] + (flower - square[i]) * amount)
+            val normal = square[i] + (flower - square[i]) * amount.coerceIn(0f, 1f)
+            val liquid = .79f + .085f * (lobe3Cos[i] * c + lobe3Sin[i] * s) +
+                .025f * (lobe5Sin[i] * c + lobe5Cos[i] * s)
+            val r = radius * (normal + (liquid - normal) * loadingAmount)
             val px = width / 2f + x[i] * r
             val py = height / 2f + y[i] * r
             if (i == 0) shape.moveTo(px, py) else shape.lineTo(px, py)
         }
         shape.close()
         canvas.drawPath(shape, paint)
+        if (loadingAmount > .001f) {
+            val centerX = width / 2f
+            val centerY = height / 2f
+            val arcRadius = radius * (.26f + .25f * loadingAmount)
+            arcBounds.set(centerX - arcRadius, centerY - arcRadius,
+                centerX + arcRadius, centerY + arcRadius)
+            ink.strokeWidth = radius * .14f * loadingAmount
+            val sweep = (150f + 84f * sin(phase * 2 * PI).toFloat()) * loadingAmount
+            canvas.drawArc(arcBounds, phase * 360f - 90f, sweep, false, ink)
+        }
     }
 }
 

@@ -138,10 +138,12 @@ open class FeedClickListener(
     ): Boolean {
         if (extensionId == null) return notFoundSnack(R.string.extension)
         if (item == null) return notFoundSnack(R.string.item)
+        if (fragmentManager.isStateSaved || fragmentManager.findFragmentByTag("neptune_media_more") != null) return true
         MediaMoreBottomSheet.newInstance(
             containerId, extensionId, item, false,
-            context = context, tabId = tabId, pos = index
-        ).show(fragmentManager, null)
+            context = context, tabId = tabId, pos = index,
+            anchor = view?.findViewById<View>(R.id.cover) ?: view
+        ).showNow(fragmentManager, "neptune_media_more")
         return true
     }
 

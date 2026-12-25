@@ -1,6 +1,7 @@
 package dev.brahmkshatriya.echo.ui.common
 
 import dev.brahmkshatriya.echo.ui.player.pressMotion
+import dev.brahmkshatriya.echo.ui.player.motionEnabled
 import android.content.Context
 import dev.brahmkshatriya.echo.playback.MediaItemUtils.extensionId
 import dev.brahmkshatriya.echo.common.models.Track
@@ -31,8 +32,6 @@ import com.google.android.material.navigation.NavigationBarView
 import com.google.android.material.navigationrail.NavigationRailView
 import dev.brahmkshatriya.echo.MainActivity
 import dev.brahmkshatriya.echo.R
-import dev.brahmkshatriya.echo.common.models.ExtensionType
-import dev.brahmkshatriya.echo.ui.extensions.list.ExtensionsListBottomSheet
 import dev.brahmkshatriya.echo.extensions.ExtensionLoader
 import dev.brahmkshatriya.echo.playback.PlayerState
 import dev.brahmkshatriya.echo.ui.main.MainFragment
@@ -97,7 +96,7 @@ class UiViewModel(
     }
 
     var currentAppColor: String? = null
-    val navigation = MutableStateFlow(context.getFromCache("main_nav") ?: 0).also { flow ->
+    val navigation = MutableStateFlow((context.getFromCache<Int>("main_nav") ?: 0).coerceIn(0, 3)).also { flow ->
         viewModelScope.launch { flow.collect { context.saveToCache("main_nav", it) } }
     }
     val selectedSettingsTab = MutableStateFlow(0)
@@ -105,7 +104,8 @@ class UiViewModel(
     val navIds = listOf(
         R.id.homeFragment,
         R.id.searchFragment,
-        R.id.libraryFragment
+        R.id.libraryFragment,
+        R.id.neptuneExtensions
     )
 
     val currentNavBackground = MutableStateFlow<Drawable?>(null)
@@ -376,14 +376,22 @@ class UiViewModel(
                 insets
             }
 
+            var iconMotion: Boolean? = null
+            fun updateNavIcons() {
+                val enabled = navView.motionEnabled()
+                if (iconMotion == enabled) return
+                iconMotion = enabled
+                navView.menu.findItem(R.id.libraryFragment).setIcon(
+                    if (enabled) R.drawable.anim_neptune_library else R.drawable.neptune_books
+                )
+                navView.menu.findItem(R.id.neptuneExtensions).setIcon(
+                    if (enabled) R.drawable.anim_neptune_extensions else R.drawable.neptune_extension_motion
+                )
+            }
+            updateNavIcons()
             navView.setOnItemSelectedListener {
+                updateNavIcons()
                 val index = uiViewModel.navIds.indexOf(it.itemId)
-                if (it.itemId == R.id.neptuneExtensions && !supportFragmentManager.isStateSaved &&
-                    supportFragmentManager.findFragmentByTag("neptuneExtensions") == null
-                ) {
-                    ExtensionsListBottomSheet.newInstance(ExtensionType.MUSIC)
-                        .show(supportFragmentManager, "neptuneExtensions")
-                }
                 if (index >= 0) uiViewModel.navigation.value = index
                 index >= 0
             }

@@ -68,11 +68,9 @@ import dev.brahmkshatriya.echo.ui.player.PlayerTrackAdapter.Companion.configureC
 import dev.brahmkshatriya.echo.ui.player.quality.FormatUtils.getDetails
 import dev.brahmkshatriya.echo.ui.player.quality.FormatUtils.selectedAudioLabel
 import dev.brahmkshatriya.echo.ui.player.quality.QualitySelectionBottomSheet
-import dev.brahmkshatriya.echo.utils.ContextUtils.emit
 import dev.brahmkshatriya.echo.utils.ContextUtils.getSettings
 import dev.brahmkshatriya.echo.utils.ContextUtils.observe
 import dev.brahmkshatriya.echo.utils.image.ImageUtils.loadBlurred
-import dev.brahmkshatriya.echo.utils.ui.AnimationUtils.animateVisibility
 import dev.brahmkshatriya.echo.utils.ui.AutoClearedValue.Companion.autoClearedNullable
 import dev.brahmkshatriya.echo.utils.ui.CheckBoxListener
 import dev.brahmkshatriya.echo.utils.ui.SimpleItemSpan
@@ -159,8 +157,30 @@ class PlayerFragment : Fragment() {
         view.doOnLayout { updateOutline() }
     }
 
+    private var backgroundMotion: NeptuneBackgroundMotion? = null
+
     private fun configureCollapsing(binding: FragmentPlayerBinding) {
         binding.playerCollapsedContainer.root.clipToOutline = true
+        var systemHidden: Boolean? = null
+        fun setSystemBars(hidden: Boolean) {
+            if (systemHidden == hidden) return
+            systemHidden = hidden
+            activity?.hideSystemUi(hidden)
+        }
+        val backgroundReveal = NeptuneBackgroundMotion(binding.fgContainer, binding.playerMoreContainer) { hidden ->
+            // Changing the system bars only at the settled endpoint avoids
+            // an inset/layout change in the middle of the visual transition.
+            setSystemBars(hidden && uiViewModel.playerBgVisible.value &&
+                uiViewModel.playerSheetState.value == STATE_EXPANDED)
+        }
+        backgroundMotion = backgroundReveal
+        fun restoreOnCollapse() {
+            if (backgroundReveal.hidden || backgroundReveal.transitioning || uiViewModel.playerBgVisible.value) {
+                uiViewModel.changeBgVisible(false)
+                backgroundReveal.setHidden(false, animate = false)
+            }
+            setSystemBars(false)
+        }
 
         val collapsedTopPadding = 8.dpToPx(requireContext())
         var currRound = collapsedTopPadding * 2f
@@ -265,17 +285,14 @@ class PlayerFragment : Fragment() {
             adapter.playerOffsetUpdated()
 
             viewModel.browser.value?.volume = 1 + min(0f, it)
-            if (it < 1)
-                requireActivity().hideSystemUi(false)
-            else if (uiViewModel.playerBgVisible.value)
-                requireActivity().hideSystemUi(true)
+            if (it < .99f) restoreOnCollapse()
         }
 
         observe(uiViewModel.playerSheetState) {
             updateCollapsed()
             if (isFinalState(it)) adapter.playerSheetStateUpdated()
+            if (it != STATE_EXPANDED) restoreOnCollapse()
             if (it == STATE_HIDDEN) viewModel.clearQueue()
-            else if (it == STATE_COLLAPSED) emit(uiViewModel.playerBgVisible, false)
         }
 
         binding.playerControls.root.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
@@ -285,10 +302,9 @@ class PlayerFragment : Fragment() {
                 adapter.playerControlsHeightUpdated()
             }
         }
-        observe(uiViewModel.playerBgVisible) {
-            binding.fgContainer.animateVisibility(!it)
-            binding.playerMoreContainer.animateVisibility(!it)
-            requireActivity().hideSystemUi(it)
+        observe(uiViewModel.playerBgVisible) { requested ->
+            val canShow = uiViewModel.playerSheetState.value == STATE_EXPANDED
+            backgroundReveal.setHidden(requested && canShow, animate = canShow)
         }
         binding.bgPanel.configureClicking(adapterListener, uiViewModel)
         binding.playerCollapsedContainer.run {
@@ -389,6 +405,23 @@ class PlayerFragment : Fragment() {
             playReveal.setAddStatesFromChildren(true)
             playPauseContainer.setAddStatesFromChildren(true)
             playPauseContainer.pressMotion()
+            // Keep the five slot centers equally spaced, even in narrow
+            // landscape panes; the central surface can contract to 48dp.
+            transportRow.addOnLayoutChangeListener { row, left, _, right, _, _, _, _, _ ->
+                val available = right - left - row.paddingLeft - row.paddingRight
+                if (available > 0) {
+                    val density = row.resources.displayMetrics.density
+                    val side = (48 * density).toInt()
+                    val normal = (72 * density).toInt()
+                    val size = (available * 2 / 5 - side).coerceIn(side, normal)
+                    val lp = playPauseContainer.layoutParams
+                    if (lp.width != size || lp.height != size) {
+                        lp.width = size
+                        lp.height = size
+                        playPauseContainer.layoutParams = lp
+                    }
+                }
+            }
         }
         binding.playerCollapsedContainer.run {
             listOf(miniHeart, miniClose, collapsedTrackPlayPause).forEach { it.pressMotion() }
@@ -436,7 +469,18 @@ class PlayerFragment : Fragment() {
             }
         }
         fun renderBuffering(loading: Boolean) {
-            binding.playerControls.run { playReveal.swapLoading(playingIndicator, loading) }
+            binding.playerControls.run {
+                // Both the rotating fluid shape and the Play/Pause icon
+                // use the same progress so rapid buffering changes retarget.
+                playPauseContainer.contentDescription = if (loading) getString(R.string.loading) else null
+                trackPlayPause.isEnabled = !loading
+                bloom.loading(loading, viewPager.motionEnabled()) { amount ->
+                    val scale = (1f - amount).coerceAtLeast(.001f)
+                    trackPlayPause.scaleX = scale
+                    trackPlayPause.scaleY = scale
+                    trackPlayPause.isVisible = amount < .995f
+                }
+            }
             binding.playerCollapsedContainer.run { miniReveal.swapLoading(collapsedPlayingIndicator, loading) }
         }
         renderBuffering(viewModel.buffering.value)
@@ -447,8 +491,8 @@ class PlayerFragment : Fragment() {
                 orbit.positionMs = curr.toLong()
             }
             binding.playerControls.run {
+                wave.buffered = buff.toFloat() / seekBar.valueTo
                 if (!seekBar.isPressed) {
-                    wave.buffered = buff.toFloat() / seekBar.valueTo
                     seekBar.value = max(0f, min(curr.toFloat(), seekBar.valueTo))
                     trackCurrentTime.text = curr.toTimeString()
                 }
@@ -465,10 +509,19 @@ class PlayerFragment : Fragment() {
                     value = max(0f, min(value, duration.toFloat()))
                     valueTo = 1f + duration
                 }
+                wave.buffered = viewModel.progress.value.second.toFloat() / seekBar.valueTo
                 trackTotalTime.text = duration.toTimeString()
             }
         }
 
+
+        var firstDiscontinuity = true
+        observe(viewModel.discontinuity) {
+            if (!firstDiscontinuity) binding.playerControls.run {
+                wave.resetBuffered(viewModel.progress.value.second.toFloat() / seekBar.valueTo)
+            }
+            firstDiscontinuity = false
+        }
 
         val repeatModes = listOf(REPEAT_MODE_OFF, REPEAT_MODE_ALL, REPEAT_MODE_ONE)
         val animatedVectorDrawables = requireContext().run {
@@ -506,8 +559,10 @@ class PlayerFragment : Fragment() {
                 }
                 addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
                     override fun onStartTrackingTouch(slider: Slider) = Unit
-                    override fun onStopTrackingTouch(slider: Slider) =
+                    override fun onStopTrackingTouch(slider: Slider) {
+                        wave.resetBuffered()
                         viewModel.seekTo(slider.value.toLong())
+                    }
                 })
             }
 
@@ -570,6 +625,9 @@ class PlayerFragment : Fragment() {
     override fun onDestroyView() {
         paletteMotion?.cancel()
         paletteMotion = null
+        backgroundMotion?.dispose()
+        backgroundMotion = null
+        activity?.hideSystemUi(false)
         super.onDestroyView()
     }
 
@@ -664,7 +722,7 @@ class PlayerFragment : Fragment() {
                         androidx.core.graphics.ColorUtils.setAlphaComponent(colors.onBackground, 105))
                 }
                 trackPlayPause.buttonTintList = ColorStateList.valueOf(colors.background)
-                playingIndicator.setIndicatorColor(colors.accent)
+                bloom.loadingInk = colors.background
                 seekBar.thumbTintList = ColorStateList.valueOf(colors.accent)
                 trackSubtitle.setTextColor(colors.onBackground)
                 trackSubtitle.compoundDrawableTintList = ColorStateList.valueOf(colors.onBackground)
@@ -711,6 +769,10 @@ class PlayerFragment : Fragment() {
             playerOptions.setOnClickListener { onMoreClicked(item) }
         }
         playerControls.run {
+            if (wave.tag != item.mediaId) {
+                wave.tag = item.mediaId
+                wave.resetBuffered()
+            }
             trackTitle.text = track.title
             trackTitle.marquee()
             val artists = track.artists
@@ -751,9 +813,12 @@ class PlayerFragment : Fragment() {
     }
 
     private fun onMoreClicked(item: MediaItem) {
+        val manager = requireActivity().supportFragmentManager
+        if (manager.isStateSaved || manager.findFragmentByTag("neptune_media_more") != null) return
         MediaMoreBottomSheet.newInstance(
-            R.id.navHostFragment, item.extensionId, item.track, item.isLoaded, true
-        ).show(requireActivity().supportFragmentManager, null)
+            R.id.navHostFragment, item.extensionId, item.track, item.isLoaded, true,
+            anchor = binding?.expandedToolbar?.playerOptions
+        ).showNow(manager, "neptune_media_more")
     }
 
     private fun Player?.hasVideo() =

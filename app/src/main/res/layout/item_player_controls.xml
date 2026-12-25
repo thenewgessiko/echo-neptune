@@ -154,15 +154,53 @@
     </FrameLayout>
 
     <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/transportRow"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
-        android:paddingHorizontal="16dp">
+        android:paddingHorizontal="8dp">
+
+        <androidx.constraintlayout.widget.Guideline
+            android:id="@+id/transportCenter0"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            app:layout_constraintGuide_percent="0.1" />
+
+        <androidx.constraintlayout.widget.Guideline
+            android:id="@+id/transportCenter1"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            app:layout_constraintGuide_percent="0.3" />
+
+        <androidx.constraintlayout.widget.Guideline
+            android:id="@+id/transportCenter2"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            app:layout_constraintGuide_percent="0.5" />
+
+        <androidx.constraintlayout.widget.Guideline
+            android:id="@+id/transportCenter3"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            app:layout_constraintGuide_percent="0.7" />
+
+        <androidx.constraintlayout.widget.Guideline
+            android:id="@+id/transportCenter4"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            app:layout_constraintGuide_percent="0.9" />
 
         <com.google.android.material.checkbox.MaterialCheckBox
             android:id="@+id/trackShuffle"
             android:layout_width="48dp"
             android:gravity="center"
+            android:padding="0dp"
+            app:centerIfNoTextEnabled="true"
             android:layout_height="48dp"
             android:background="@drawable/neptune_avatar"
             android:foreground="@drawable/neptune_press_circle"
@@ -172,9 +210,8 @@
             android:outlineProvider="none"
             app:buttonTint="@color/button_player"
             app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toStartOf="@id/trackPrevious"
-            app:layout_constraintHorizontal_chainStyle="spread"
-            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="@id/transportCenter0"
+            app:layout_constraintStart_toStartOf="@id/transportCenter0"
             app:layout_constraintTop_toTopOf="parent" />
 
         <com.google.android.material.button.MaterialButton
@@ -204,8 +241,8 @@
             app:iconSize="30dp"
             app:iconTint="@color/button_player"
             app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toStartOf="@+id/playPauseContainer"
-            app:layout_constraintStart_toEndOf="@+id/trackShuffle"
+            app:layout_constraintEnd_toEndOf="@id/transportCenter1"
+            app:layout_constraintStart_toStartOf="@id/transportCenter1"
             app:layout_constraintTop_toTopOf="parent" />
 
         <FrameLayout
@@ -213,31 +250,24 @@
             android:layout_width="72dp"
             android:layout_height="72dp"
             app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toStartOf="@id/trackNext"
-            app:layout_constraintStart_toEndOf="@id/trackPrevious"
+            app:layout_constraintEnd_toEndOf="@id/transportCenter2"
+            app:layout_constraintStart_toStartOf="@id/transportCenter2"
             app:layout_constraintTop_toTopOf="parent">
-
-            <com.google.android.material.loadingindicator.LoadingIndicator
-                android:id="@+id/playingIndicator"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:clickable="false"
-                android:visibility="invisible"
-                android:contentDescription="@string/loading"
-                app:indicatorSize="48dp" />
 
             <FrameLayout
                 android:id="@+id/playReveal"
-                android:layout_width="72dp"
-                android:layout_height="72dp">
+                android:layout_width="match_parent"
+                android:layout_height="match_parent">
                 <dev.brahmkshatriya.echo.ui.player.NeptuneBloom android:id="@+id/bloom"
                     android:layout_width="match_parent" android:layout_height="match_parent"
                     android:importantForAccessibility="no" />
                 <com.google.android.material.checkbox.MaterialCheckBox
                     android:id="@+id/trackPlayPause"
-                    android:layout_width="72dp"
+                    android:layout_width="match_parent"
                     android:gravity="center"
-                    android:layout_height="72dp"
+                    android:layout_height="match_parent"
+                    android:padding="0dp"
+                    app:centerIfNoTextEnabled="true"
                     android:background="@null"
                     android:foreground="@null"
                     android:button="@drawable/anim_play_pause_48dp"
@@ -274,8 +304,8 @@
             app:iconSize="30dp"
             app:iconTint="@color/button_player"
             app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toStartOf="@id/trackRepeat"
-            app:layout_constraintStart_toEndOf="@id/playPauseContainer"
+            app:layout_constraintEnd_toEndOf="@id/transportCenter3"
+            app:layout_constraintStart_toStartOf="@id/transportCenter3"
             app:layout_constraintTop_toTopOf="parent" />
 
         <com.google.android.material.button.MaterialButton
@@ -300,11 +330,11 @@
             android:elevation="2dp"
             android:outlineProvider="none"
             app:icon="@drawable/ic_repeat_to_repeat_one_40dp"
-            app:iconSize="32dp"
+            app:iconSize="30dp"
             app:iconTint="@color/amoled_fg"
             app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toEndOf="@id/trackNext"
+            app:layout_constraintEnd_toEndOf="@id/transportCenter4"
+            app:layout_constraintStart_toStartOf="@id/transportCenter4"
             app:layout_constraintTop_toTopOf="parent" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>

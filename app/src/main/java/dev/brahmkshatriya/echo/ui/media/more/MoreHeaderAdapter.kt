@@ -16,6 +16,7 @@ import dev.brahmkshatriya.echo.ui.common.GridAdapter
 import dev.brahmkshatriya.echo.ui.feed.viewholders.MediaViewHolder.Companion.applyCover
 import dev.brahmkshatriya.echo.ui.media.MediaHeaderAdapter.Companion.typeInt
 import dev.brahmkshatriya.echo.utils.ui.scrolling.ScrollAnimViewHolder
+import dev.brahmkshatriya.echo.ui.player.pressMotion
 
 class MoreHeaderAdapter(
     private val onCloseClicked: () -> Unit,
@@ -29,6 +30,7 @@ class MoreHeaderAdapter(
         holder.binding.run {
             coverContainer.cover.clipToOutline = true
             coverContainer.root.setOnClickListener { onItemClicked() }
+            closeButton.pressMotion()
             closeButton.setOnClickListener { onCloseClicked() }
         }
         return holder
@@ -59,11 +61,12 @@ class MoreHeaderAdapter(
             if (item == null) return@with
             title.text = item.title
             type.text = when (item) {
-                is Artist -> ""
+                is Artist -> item.subtitleWithOutE.orEmpty()
                 is EchoMediaItem.Lists -> root.context.getString(item.typeInt)
-                is Track -> root.context.getString(R.string.track)
+                is Track -> item.subtitleWithOutE.orEmpty().ifBlank { root.context.getString(R.string.track) }
             }
-            coverContainer.run { applyCover(item, cover, listBg1, listBg2, icon) }
+            type.isVisible = type.text.isNotBlank()
+            coverContainer.run { applyCover(item, cover, listBg1, listBg2, icon, flatCover = true) }
         }
 
         fun onCurrentChanged(item: EchoMediaItem?, current: PlayerState.Current?) {
