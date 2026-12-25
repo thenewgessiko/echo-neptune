@@ -722,7 +722,6 @@ class PlayerFragment : Fragment() {
                         androidx.core.graphics.ColorUtils.setAlphaComponent(colors.onBackground, 105))
                 }
                 trackPlayPause.buttonTintList = ColorStateList.valueOf(colors.background)
-                bloom.loadingInk = colors.background
                 seekBar.thumbTintList = ColorStateList.valueOf(colors.accent)
                 trackSubtitle.setTextColor(colors.onBackground)
                 trackSubtitle.compoundDrawableTintList = ColorStateList.valueOf(colors.onBackground)

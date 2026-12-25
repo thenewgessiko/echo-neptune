@@ -15,6 +15,7 @@ import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.widget.FrameLayout
+import androidx.activity.BackEventCompat
 import androidx.activity.ComponentDialog
 import androidx.activity.OnBackPressedCallback
 import androidx.core.content.ContextCompat
@@ -24,6 +25,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnPreDraw
 import androidx.fragment.app.DialogFragment
 import dev.brahmkshatriya.echo.R
+import dev.brahmkshatriya.echo.MainActivity.Companion.isAmoled
 import java.lang.ref.WeakReference
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -43,6 +45,7 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
     private var driver: FluidSpring? = null
     private var closing = false
     private var opened = false
+    private var backStart: Float? = null
     protected var panelContent: View? = null
         private set
 
@@ -64,7 +67,27 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
         ComponentDialog(requireContext(), theme).apply {
             setCanceledOnTouchOutside(false)
             onBackPressedDispatcher.addCallback(object : OnBackPressedCallback(true) {
-                override fun handleOnBackPressed() = this@NeptuneAnchoredDialogFragment.dismiss()
+                override fun handleOnBackStarted(backEvent: BackEventCompat) {
+                    if (closing || !opened || panel?.motionEnabled() != true ||
+                        !requireContext().predictiveMotionEnabled()) return
+                    val spring = driver ?: return
+                    refreshReturnOrigin()
+                    spring.cancel()
+                    backStart = spring.value.coerceIn(0f, 1f)
+                }
+                override fun handleOnBackProgressed(backEvent: BackEventCompat) {
+                    val start = backStart ?: return
+                    driver?.snap(start * (1f - backEvent.progress.coerceIn(0f, 1f)))
+                }
+                override fun handleOnBackCancelled() {
+                    if (backStart == null || closing) return
+                    backStart = null
+                    driver?.animateTo(1f)
+                }
+                override fun handleOnBackPressed() {
+                    backStart = null
+                    this@NeptuneAnchoredDialogFragment.dismiss()
+                }
             })
         }
 
@@ -73,6 +96,7 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         closing = false
         opened = false
+        backStart = null
         val ctx = inflater.context
         val density = ctx.resources.displayMetrics.density
         val margin = (14f * density).roundToInt()
@@ -86,7 +110,11 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
         }
         val surface = FrameLayout(ctx).apply {
             this.background = GradientDrawable().apply {
-                setColor(ContextCompat.getColor(ctx, R.color.neptune_popup_surface))
+                val night = (ctx.resources.configuration.uiMode and
+                    android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                    android.content.res.Configuration.UI_MODE_NIGHT_YES
+                setColor(ContextCompat.getColor(ctx, if (night && ctx.isAmoled())
+                    R.color.neptune_popup_surface_amoled else R.color.neptune_popup_surface))
                 cornerRadius = 24 * density
             }
             clipToOutline = true
@@ -151,7 +179,6 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
             val geometry = Reveal(root, surface, content, background, origin)
             reveal = geometry
             opened = true
-            surface.visibility = View.VISIBLE
             val animate = surface.motionEnabled()
             val spring = FluidSpring(surface, if (animate) 0f else 1f, onFrame = geometry::render)
             driver = spring
@@ -171,15 +198,25 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
             finish(after)
             return
         }
-        // Do not fly to a recycled list cell or stale coordinates. Retarget
-        // only if the original anchor is still at the original bounds.
-        val current = anchor?.get()?.let(::bounds)
-        if (spring.value >= .995f && (current == null || initialOrigin == null || current != initialOrigin))
-            reveal?.origin = null
+        refreshReturnOrigin()
+        backStart = null
         spring.animateTo(0f) { finish(after) }
     }
 
+    private fun refreshReturnOrigin() {
+        // A scrolled/recycled anchor cannot be a valid return destination.
+        val current = anchor?.get()?.let(::bounds)
+        if ((driver?.value ?: 0f) >= .995f && current != initialOrigin)
+            reveal?.origin = null
+    }
+
     private fun finish(after: (() -> Unit)?) {
+        // Force the exact terminal frame before removing the transparent window.
+        // Never leave a non-zero opaque pill on the screen.
+        driver?.snap(0f)
+        reveal?.render(0f)
+        panel?.visibility = View.INVISIBLE
+        scrim?.alpha = 0
         val canAct = isAdded && !parentFragmentManager.isStateSaved
         super.dismissAllowingStateLoss()
         if (canAct) after?.invoke()
@@ -187,6 +224,8 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
 
     override fun onDestroyView() {
         driver?.cancel()
+        backStart = null
+        reveal?.render(0f)
         driver = null
         reveal = null
         panelContent = null
@@ -206,7 +245,6 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
         private val density = panel.resources.displayMetrics.density
         private val base = RectF()
         private val local = Rect()
-        private val contentClip = Rect()
         private val location = IntArray(2)
         private var radius = 24f * density
 
@@ -228,29 +266,20 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
                 (location[0] + panel.right).toFloat(), (location[1] + panel.bottom).toFloat()
             )
             val source = origin
-            val startWidth = min(base.width(), source?.width()?.toFloat() ?: 86f * density)
-            val startHeight = min(base.height(), source?.height()?.toFloat() ?: 44f * density)
-            val w = startWidth + (base.width() - startWidth) * p
-            val h = startHeight + (base.height() - startHeight) * p
+            // The complete panel, including its labels, follows a single
+            // expanding mask. Shrink to zero area, not to an opaque capsule.
+            val w = base.width() * p
+            val h = base.height() * p
             val left = ((panel.width - w) / 2f).roundToInt().coerceIn(0, panel.width)
             val top = ((panel.height - h) / 2f).roundToInt().coerceIn(0, panel.height)
             local.set(left, top, panel.width - left, panel.height - top)
-            radius = minOf(w / 2f, h / 2f,
-                minOf(startHeight / 2f, 24f * density) * (1f - p) + 24f * density * p)
+            radius = minOf(w / 2f, h / 2f, (24f + 36f * (1f - p)) * density)
             panel.translationX = ((source?.exactCenterX() ?: base.centerX()) - base.centerX()) * (1f - p)
             panel.translationY = ((source?.exactCenterY() ?: base.centerY()) - base.centerY()) * (1f - p)
+            content.clipBounds = null
+            content.translationY = 0f
+            panel.visibility = if (p <= .002f || local.isEmpty) View.INVISIBLE else View.VISIBLE
             panel.invalidateOutline()
-            // Reveal content at native size, only after the surface has room.
-            // There are never miniature labels or a compressed previous screen.
-            if (p >= .999f) {
-                content.clipBounds = null
-                content.translationY = 0f
-            } else {
-                val shown = ((p - .23f) / .77f).coerceIn(0f, 1f)
-                contentClip.set(0, 0, content.width, (content.height * shown).roundToInt())
-                content.clipBounds = contentClip
-                content.translationY = (1f - shown) * -10f * density
-            }
             scrim.alpha = (p * 120).roundToInt()
         }
     }

@@ -17,7 +17,7 @@
     android:paddingVertical="8dp"
     android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
     android:textStyle="bold"
-    app:backgroundTint="?attr/colorSurfaceContainerHigh"
+    app:backgroundTint="@color/neptune_popup_button"
     app:cornerRadius="20dp"
     app:iconGravity="textTop"
     app:iconSize="24dp"

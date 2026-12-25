@@ -26,6 +26,7 @@ import dev.brahmkshatriya.echo.ui.extensions.ExtensionsViewModel
 import dev.brahmkshatriya.echo.ui.extensions.WebViewUtils.onWebViewIntent
 import dev.brahmkshatriya.echo.ui.media.MediaFragment
 import org.koin.androidx.viewmodel.ext.android.viewModel
+import dev.brahmkshatriya.echo.utils.ui.NeptunePageMotion
 
 object FragmentUtils {
     inline fun <reified T : Fragment> Fragment.openFragment(
@@ -48,6 +49,7 @@ object FragmentUtils {
             addToBackStack(null)
             val fragment = createFragment<T>(bundle)
             val old = manager.findFragmentById(cont)
+            NeptunePageMotion.prepare(old, fragment, view)
             if (old != null) hide(old)
             add(cont, fragment)
             setPrimaryNavigationFragment(fragment)

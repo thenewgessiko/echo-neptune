@@ -2,6 +2,9 @@ package dev.brahmkshatriya.echo.ui.media.more
 
 import android.view.LayoutInflater
 import android.content.res.ColorStateList
+import androidx.core.content.ContextCompat
+import dev.brahmkshatriya.echo.MainActivity.Companion.isAmoled
+import dev.brahmkshatriya.echo.R
 import com.google.android.material.color.MaterialColors
 import dev.brahmkshatriya.echo.ui.player.pressMotion
 import android.view.ViewGroup
@@ -31,12 +34,16 @@ class MoreButtonAdapter
             setOnClickListener { item.onClick() }
             setIconResource(item.icon)
             val primary = item.id == "play"
-            val background = MaterialColors.getColor(this,
-                if (primary) androidx.appcompat.R.attr.colorPrimary else com.google.android.material.R.attr.colorSurfaceContainerHigh,
-                0xff343238.toInt())
-            val foreground = MaterialColors.getColor(this,
-                if (primary) com.google.android.material.R.attr.colorOnPrimary else com.google.android.material.R.attr.colorOnSurface,
-                0xffeeeeee.toInt())
+            val background = if (primary) MaterialColors.getColor(this,
+                androidx.appcompat.R.attr.colorPrimary, 0xffb76bfb.toInt())
+            else ContextCompat.getColor(context,
+                if (context.isAmoled() && (resources.configuration.uiMode and
+                    android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                    android.content.res.Configuration.UI_MODE_NIGHT_YES)
+                    R.color.neptune_popup_button_amoled else R.color.neptune_popup_button)
+            val foreground = if (primary) MaterialColors.getColor(this,
+                com.google.android.material.R.attr.colorOnPrimary, 0xff27113b.toInt())
+            else ContextCompat.getColor(context, R.color.neptune_popup_text)
             backgroundTintList = ColorStateList.valueOf(background)
             iconTint = ColorStateList.valueOf(foreground)
             setTextColor(foreground)

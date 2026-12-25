@@ -2,6 +2,7 @@ package dev.brahmkshatriya.echo.ui.common
 
 import dev.brahmkshatriya.echo.ui.player.pressMotion
 import dev.brahmkshatriya.echo.ui.player.motionEnabled
+import dev.brahmkshatriya.echo.ui.player.predictiveMotionEnabled
 import android.content.Context
 import dev.brahmkshatriya.echo.playback.MediaItemUtils.extensionId
 import dev.brahmkshatriya.echo.common.models.Track
@@ -185,16 +186,16 @@ class UiViewModel(
     val playerBackProgress = MutableStateFlow(0f)
     private var playerBackPressCallback: OnBackPressedCallback? = null
     private var moreBackPressCallback: OnBackPressedCallback? = null
-    fun backPressCallback() = object : OnBackPressedCallback(false) {
+    fun backPressCallback(predictive: () -> Boolean = { true }) = object : OnBackPressedCallback(false) {
         val backPress
             get() = moreBackPressCallback ?: playerBackPressCallback
 
         override fun handleOnBackStarted(backEvent: BackEventCompat) {
-            backPress?.handleOnBackStarted(backEvent)
+            if (predictive()) backPress?.handleOnBackStarted(backEvent)
         }
 
         override fun handleOnBackProgressed(backEvent: BackEventCompat) {
-            backPress?.handleOnBackProgressed(backEvent)
+            if (predictive()) backPress?.handleOnBackProgressed(backEvent)
         }
 
         override fun handleOnBackPressed() {
@@ -202,7 +203,7 @@ class UiViewModel(
         }
 
         override fun handleOnBackCancelled() {
-            backPress?.handleOnBackCancelled()
+            if (predictive()) backPress?.handleOnBackCancelled()
         }
     }
 
@@ -329,7 +330,7 @@ class UiViewModel(
         fun Fragment.applyBackPressCallback(callback: ((Int) -> Unit)? = null) {
             val activity = requireActivity()
             val viewModel by activity.viewModel<UiViewModel>()
-            val backPress = viewModel.backPressCallback()
+            val backPress = viewModel.backPressCallback { activity.predictiveMotionEnabled() }
             observe(viewModel.playerSheetState) {
                 backPress.isEnabled = it == STATE_EXPANDED
                 callback?.invoke(it)

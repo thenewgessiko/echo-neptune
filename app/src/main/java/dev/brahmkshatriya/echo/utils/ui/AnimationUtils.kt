@@ -11,14 +11,11 @@ import android.view.ViewGroup
 import android.view.ViewPropertyAnimator
 import android.view.animation.Animation
 import android.view.animation.AnimationSet
-import android.view.animation.Interpolator
 import android.view.animation.ScaleAnimation
 import android.view.animation.TranslateAnimation
 import androidx.core.animation.doOnEnd
 import androidx.core.view.doOnLayout
-import androidx.core.view.doOnPreDraw
 import androidx.core.view.forEach
-import androidx.core.view.forEachIndexed
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
@@ -47,30 +44,38 @@ object AnimationUtils {
     )
 
     fun View.animateMarginTop(hide: Boolean, onEnd: (() -> Unit)? = null) {
-        if (!animations) {
+        val old = getTag(R.id.neptune_margin_motion) as? ValueAnimator
+        setTag(R.id.neptune_margin_motion, null)
+        old?.cancel()
+        alpha = 1f
+        val from = (layoutParams as ViewGroup.MarginLayoutParams).topMargin
+        val to = if (hide) 0 else -height
+        fun applyMargin(value: Int) {
+            val params = layoutParams as ViewGroup.MarginLayoutParams
+            params.topMargin = value
+            layoutParams = params
+        }
+        if (!animations || from == to) {
+            applyMargin(to)
             isVisible = hide
+            onEnd?.invoke()
             return
         }
         isVisible = true
-        val fromMargin = (layoutParams as ViewGroup.MarginLayoutParams).topMargin
-        val toMargin = if (hide) 0 else -height
-        val fromAlpha = alpha
-        val toAlpha = if (hide) 1f else 0f
-
-        val animator = ValueAnimator.ofFloat(0f, 1f)
-        animator.addUpdateListener { valueAnimator ->
-            val fraction = valueAnimator.animatedFraction
-            val params = layoutParams as ViewGroup.MarginLayoutParams
-            params.topMargin = (fromMargin + (toMargin - fromMargin) * fraction).toInt()
-            layoutParams = params
-            alpha = fromAlpha + (toAlpha - fromAlpha) * fraction
+        val animator = ValueAnimator.ofInt(from, to).apply {
+            duration = animationDuration
+            interpolator = FluidCurve(.90f)
+            addUpdateListener { applyMargin(it.animatedValue as Int) }
+            doOnEnd {
+                if (getTag(R.id.neptune_margin_motion) === it) {
+                    setTag(R.id.neptune_margin_motion, null)
+                    applyMargin(to)
+                    isVisible = hide
+                    onEnd?.invoke()
+                }
+            }
         }
-        animator.duration = animationDuration
-        animator.interpolator = getInterpolator(context)
-        animator.doOnEnd {
-            isVisible = hide
-            onEnd?.invoke()
-        }
+        setTag(R.id.neptune_margin_motion, animator)
         animator.start()
     }
 
@@ -84,31 +89,28 @@ object AnimationUtils {
         val visible = isMainFragment && isPlayerCollapsed
         val value = if (visible) 0f
         else if (isRail) -width.toFloat() else height.toFloat()
+        // A single translation for the bar. Its children must never translate
+        // independently or retain a delayed animation after a tab change.
+        animate().cancel()
+        menu.forEach { item ->
+            findViewById<View>(item.itemId)?.run {
+                animate().cancel()
+                translationX = 0f
+                translationY = 0f
+            }
+        }
         if (animations && animate) {
-            var animation = if (isRail) animate().translationX(value)
-            else animate().translationY(value)
-            animation = if (visible) animation.withStartAction { action(value) }
-            else animation.withEndAction { action(value) }
-            startAnimation(this, animation)
-
-            val delay = if (!visible) 0L else animationDurationSmall
-            menu.forEachIndexed { index, item ->
-                val view = findViewById<View>(item.itemId)
-                val anim = view.animate().setStartDelay(index * delay)
-                if (isRail) anim.translationX(value)
-                else anim.translationY(value)
-                startAnimation(view, anim, 0.5f)
-            }
+            if (visible) action(value)
+            val motion = if (isRail) animate().translationX(value)
+                else animate().translationY(value)
+            motion.setStartDelay(0L).setDuration(animationDuration)
+                .setInterpolator(FluidCurve(.90f))
+                .withEndAction {
+                    if (isRail) translationX = value else translationY = value
+                    if (!visible) action(value)
+                }.start()
         } else {
-            if (isRail) translationX = value
-            else translationY = value
-
-            menu.forEach {
-                findViewById<View>(it.itemId).apply {
-                    translationX = 0f
-                    translationY = 0f
-                }
-            }
+            if (isRail) translationX = value else translationY = value
             action(value)
         }
     }
@@ -191,37 +193,9 @@ object AnimationUtils {
             view.setBackgroundColor(color)
         }
 
-        // MainFragment owns top-level tab selection in one transaction. Fragment
-        // Visibility transitions on those children leave disappearing views in
-        // the overlay, particularly when a transparent tab is selected quickly.
-        val mainTab = parentFragment is dev.brahmkshatriya.echo.ui.main.MainFragment
-        enterTransition = null
-        exitTransition = null
-        reenterTransition = null
-        returnTransition = null
-        sharedElementEnterTransition = null
-        sharedElementReturnTransition = null
-        if (!mainTab && view.motionEnabled()) {
-            (view as? ViewGroup)?.isTransitionGroup = true
-            val edge = when (axis) {
-                MaterialSharedAxis.X -> android.view.Gravity.END
-                else -> android.view.Gravity.BOTTOM
-            }
-            // Slide the opaque page at its native size. Never clip a scaled
-            // copy of a whole destination into the bounds of a recycled item.
-            // AndroidX Slide owns cancellation, overlay and translation cleanup.
-            fun slide(modeValue: Int, time: Long) =
-                androidx.transition.Slide(edge).apply {
-                    mode = modeValue
-                    duration = view.context.motionMs(time)
-                    interpolator = FluidCurve()
-                    addTarget(view)
-                }
-            enterTransition = slide(androidx.transition.Visibility.MODE_IN, 440L)
-            returnTransition = slide(androidx.transition.Visibility.MODE_OUT, 360L)
-            postponeEnterTransition()
-            view.doOnPreDraw { startPostponedEnterTransition() }
-        }
+        // A single owner for page geometry and reversible fragment visibility.
+        // Top-level tabs are driven by MainFragment, not by fragment overlays.
+        NeptunePageMotion.configure(this, view)
     }
 
     fun View.animatedWithAlpha(delay: Long = 0, vararg anim: Animation) {

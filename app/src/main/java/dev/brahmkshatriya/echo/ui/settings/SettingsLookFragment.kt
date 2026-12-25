@@ -13,7 +13,7 @@ import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SwitchPreferenceCompat
 import dev.brahmkshatriya.echo.MainActivity
 import dev.brahmkshatriya.echo.MainActivity.Companion.AMOLED_KEY
-import dev.brahmkshatriya.echo.MainActivity.Companion.BACK_ANIM
+import dev.brahmkshatriya.echo.ui.player.PREDICTIVE_BACK_KEY
 import dev.brahmkshatriya.echo.MainActivity.Companion.BIG_COVER
 import dev.brahmkshatriya.echo.MainActivity.Companion.COLOR_KEY
 import dev.brahmkshatriya.echo.MainActivity.Companion.MONET_KEY
@@ -208,12 +208,12 @@ class SettingsLookFragment : BaseSettingsFragment() {
                 screen.addPreference(this)
 
                 SwitchPreferenceCompat(context).apply {
-                    key = BACK_ANIM
+                    key = PREDICTIVE_BACK_KEY
                     title = getString(R.string.back_animations)
-                    summary = getString(R.string.back_animations_summary)
+                    summary = getString(R.string.neptune_predictive_summary)
                     layoutResource = R.layout.preference_switch
                     isIconSpaceReserved = false
-                    setDefaultValue(false)
+                    setDefaultValue(true)
                     addPreference(this)
                 }
 
@@ -256,16 +256,7 @@ class SettingsLookFragment : BaseSettingsFragment() {
                     requireActivity().recreate()
                 }
 
-                BACK_ANIM -> {
-                    val pref = preferenceScreen.findPreference<SwitchPreferenceCompat>(key)
-                    val enabled = pref?.isChecked == true
-                    val backActivity = MainActivity.Back::class.java.name
-                    val mainActivity = MainActivity::class.java.name
-                    requireActivity().changeEnabledComponent(
-                        if (enabled) backActivity else mainActivity,
-                        if (enabled) mainActivity else backActivity
-                    )
-                }
+                PREDICTIVE_BACK_KEY -> requireActivity().recreate()
             }
         }
 

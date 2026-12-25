@@ -70,8 +70,12 @@ class HeaderAdapter(
                     notifyItemChanged(0)
                 }.show()
         }
-        binding.accountsCont.setOnClickListener {
-            SettingsBottomSheet().show(parentFragmentManager, null)
+        binding.accountsCont.setOnClickListener { anchor ->
+            if (!parentFragmentManager.isStateSaved &&
+                parentFragmentManager.findFragmentByTag("neptune_settings") == null) {
+                SettingsBottomSheet().apply { setAnchor(anchor) }
+                    .showNow(parentFragmentManager, "neptune_settings")
+            }
         }
         return holder
     }

@@ -1,1 +1,1 @@
-<resources><item name="neptune_visibility_target" type="id"/></resources>
+<resources><item name="neptune_visibility_target" type="id"/><item name="neptune_page_mask" type="id"/><item name="neptune_margin_motion" type="id"/></resources>

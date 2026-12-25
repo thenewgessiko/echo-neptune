@@ -26,7 +26,7 @@ import dev.brahmkshatriya.echo.ui.extensions.ExtensionsViewModel.Companion.confi
 import dev.brahmkshatriya.echo.ui.main.MainFragment
 import dev.brahmkshatriya.echo.ui.player.PlayerFragment
 import dev.brahmkshatriya.echo.ui.player.motionEnabled
-import dev.brahmkshatriya.echo.ui.player.motionMs
+import dev.brahmkshatriya.echo.ui.player.predictiveMotionEnabled
 import dev.brahmkshatriya.echo.ui.player.PlayerFragment.Companion.PLAYER_COLOR
 import dev.brahmkshatriya.echo.utils.ContextUtils.getSettings
 import dev.brahmkshatriya.echo.utils.PermsUtils.checkAppPermissions
@@ -76,7 +76,9 @@ open class MainActivity : AppCompatActivity() {
     private val uiViewModel by viewModel<UiViewModel>()
     private val extensionLoader by inject<ExtensionLoader>()
 
+    @OptIn(androidx.fragment.app.PredictiveBackControl::class)
     override fun onCreate(savedInstanceState: Bundle?) {
+        androidx.fragment.app.FragmentManager.enablePredictiveBack(predictiveMotionEnabled())
         super.onCreate(savedInstanceState)
         setTheme(getAppTheme())
         DynamicColors.applyToActivityIfAvailable(
@@ -89,14 +91,14 @@ open class MainActivity : AppCompatActivity() {
                     fm: androidx.fragment.app.FragmentManager, f: androidx.fragment.app.Fragment,
                     v: android.view.View, savedInstanceState: Bundle?
                 ) {
+                    dev.brahmkshatriya.echo.utils.ui.NeptunePageMotion.configure(f, v)
                     if (f !is com.google.android.material.bottomsheet.BottomSheetDialogFragment) return
-                    val style = when {
-                        !v.motionEnabled() -> 0
-                        v.context.motionMs(100) < 85 -> R.style.NeptuneSheetFast
-                        v.context.motionMs(100) > 115 -> R.style.NeptuneSheetSlow
-                        else -> R.style.NeptuneSheetNormal
+                    // Native sheet behavior owns motion and dismissal. A
+                    // simultaneous window translation leaves a stale surface.
+                    (f.dialog as? com.google.android.material.bottomsheet.BottomSheetDialog)?.apply {
+                        window?.setWindowAnimations(0)
+                        dismissWithAnimation = v.motionEnabled()
                     }
-                    f.dialog?.window?.setWindowAnimations(style)
                 }
             }, true
         )

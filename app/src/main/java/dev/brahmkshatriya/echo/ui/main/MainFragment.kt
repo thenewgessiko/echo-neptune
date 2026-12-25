@@ -13,9 +13,7 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.commitNow
 import androidx.lifecycle.Lifecycle
 import dev.brahmkshatriya.echo.ui.extensions.manage.ManageExtensionsFragment
-import dev.brahmkshatriya.echo.ui.player.FluidCurve
 import dev.brahmkshatriya.echo.ui.player.motionEnabled
-import dev.brahmkshatriya.echo.ui.player.motionMs
 import androidx.recyclerview.widget.RecyclerView
 import dev.brahmkshatriya.echo.R
 import dev.brahmkshatriya.echo.databinding.FragmentMainBinding
@@ -27,6 +25,7 @@ import dev.brahmkshatriya.echo.ui.main.search.SearchFragment
 import dev.brahmkshatriya.echo.utils.ContextUtils.getSettings
 import dev.brahmkshatriya.echo.utils.ContextUtils.observe
 import dev.brahmkshatriya.echo.utils.ui.AnimationUtils.setupTransition
+import dev.brahmkshatriya.echo.utils.ui.NeptunePageMotion
 import dev.brahmkshatriya.echo.utils.ui.AutoClearedValue.Companion.autoCleared
 import dev.brahmkshatriya.echo.utils.ui.FastScrollerHelper
 import dev.brahmkshatriya.echo.utils.ui.UiUtils.dpToPx
@@ -49,6 +48,7 @@ class MainFragment : Fragment() {
     }
 
     private var shownIndex = -1
+    private var cancelTabMotion: (() -> Unit)? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         shownIndex = -1
@@ -72,6 +72,8 @@ class MainFragment : Fragment() {
         val selected = index.coerceIn(0, 3)
         val tag = listOf("home", "search", "library", "extensions")[selected]
         if (shownIndex == selected && manager.findFragmentByTag(tag)?.isHidden == false) return
+        cancelTabMotion?.invoke()
+        cancelTabMotion = null
         val previous = shownIndex
         val existing = manager.findFragmentByTag(tag)
         val fragment = existing ?: when (selected) {
@@ -113,14 +115,14 @@ class MainFragment : Fragment() {
         if (selected != 0) root.doOnPreDraw { (activity as? MainActivity)?.onHomeReady() }
         val page = fragment.view ?: return
         if (previous != -1 && previous != selected && page.motionEnabled()) {
-            // Small geometric entry with a spring settle; the old tab is
-            // already hidden, so even translucent content cannot reveal it.
-            val direction = if (selected > previous) 1f else -1f
-            page.translationX = direction * 24.dpToPx(page.context)
-            page.animate().translationX(0f).setStartDelay(0L)
-                .setDuration(page.context.motionMs(340L))
-                .setInterpolator(FluidCurve()).start()
+            cancelTabMotion = NeptunePageMotion.revealTab(page, selected)
         }
+    }
+
+    override fun onDestroyView() {
+        cancelTabMotion?.invoke()
+        cancelTabMotion = null
+        super.onDestroyView()
     }
 
     companion object {

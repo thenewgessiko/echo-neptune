@@ -7,8 +7,11 @@ import android.os.Build.VERSION.RELEASE
 import android.os.Build.VERSION.SDK_INT
 import android.os.Bundle
 import android.view.View
+import android.view.LayoutInflater
+import android.view.ViewGroup
 import androidx.core.view.isVisible
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import dev.brahmkshatriya.echo.ui.player.NeptuneAnchoredDialogFragment
+import dev.brahmkshatriya.echo.ui.player.pressMotion
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dev.brahmkshatriya.echo.MainApplication.Companion.getCurrentLanguage
 import dev.brahmkshatriya.echo.MainApplication.Companion.languages
@@ -37,13 +40,17 @@ import dev.brahmkshatriya.echo.utils.ContextUtils.getSettings
 import dev.brahmkshatriya.echo.utils.ContextUtils.observe
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 
-class SettingsBottomSheet : BottomSheetDialogFragment(R.layout.dialog_settings) {
+class SettingsBottomSheet : NeptuneAnchoredDialogFragment() {
     private val viewModel by activityViewModel<LoginUserListViewModel>()
     private val downloadVM by activityViewModel<DownloadViewModel>()
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        val binding = DialogSettingsBinding.bind(view)
+    override fun createPanelView(inflater: LayoutInflater, parent: ViewGroup): View =
+        DialogSettingsBinding.inflate(inflater, parent, false).root
 
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        val binding = DialogSettingsBinding.bind(requireNotNull(panelContent))
+
+        binding.closeButton.pressMotion()
         binding.closeButton.setOnClickListener { dismiss() }
         binding.logoImage.apply {
             background = android.graphics.drawable.GradientDrawable().apply {
@@ -51,54 +58,45 @@ class SettingsBottomSheet : BottomSheetDialogFragment(R.layout.dialog_settings) 
                 setColor(android.graphics.Color.BLACK)
             }
             clipToOutline = true
-            setOnClickListener { icon ->
-                icon.animate().scaleX(.88f).scaleY(.88f).setDuration(100).withEndAction {
-                    icon.animate().scaleX(1f).scaleY(1f).setDuration(260)
-                        .setInterpolator(android.view.animation.OvershootInterpolator()).start()
-                }.start()
-            }
+            pressMotion()
+            setOnClickListener { }
         }
 
         binding.player.setOnClickListener {
-            dismiss()
-            requireActivity().openFragment<SettingsPlayerFragment>()
+            dismissThen { requireActivity().openFragment<SettingsPlayerFragment>() }
         }
 
         binding.lookAndFeel.setOnClickListener {
-            dismiss()
-            requireActivity().openFragment<SettingsLookFragment>()
+            dismissThen { requireActivity().openFragment<SettingsLookFragment>() }
         }
 
         binding.other.setOnClickListener {
-            dismiss()
-            requireActivity().openFragment<SettingsOtherFragment>()
+            dismissThen { requireActivity().openFragment<SettingsOtherFragment>() }
         }
 
         binding.downloads.setOnClickListener {
-            dismiss()
-            requireActivity().openFragment<DownloadFragment>()
+            dismissThen { requireActivity().openFragment<DownloadFragment>() }
         }
 
         observe(downloadVM.downloadExtensions) { extensions ->
             val extension = extensions?.firstOrNull()
             binding.downloadSettings.isEnabled = extension != null
             binding.downloadSettings.setOnClickListener {
-                dismiss()
                 extension ?: return@setOnClickListener
-                requireActivity().openFragment<ExtensionInfoFragment>(
-                    null, ExtensionInfoFragment.getBundle(extension)
-                )
+                dismissThen {
+                    requireActivity().openFragment<ExtensionInfoFragment>(
+                        null, ExtensionInfoFragment.getBundle(extension)
+                    )
+                }
             }
         }
 
         binding.manageExtension.setOnClickListener {
-            dismiss()
-            requireActivity().openFragment<ManageExtensionsFragment>()
+            dismissThen { requireActivity().openFragment<ManageExtensionsFragment>() }
         }
 
         binding.addExtension.setOnClickListener {
-            dismiss()
-            ExtensionsAddBottomSheet().show(parentFragmentManager, null)
+            dismissThen { ExtensionsAddBottomSheet().show(parentFragmentManager, null) }
         }
 
         val settings = requireContext().getSettings()
@@ -108,46 +106,42 @@ class SettingsBottomSheet : BottomSheetDialogFragment(R.layout.dialog_settings) 
         binding.language.run {
             text = getString(R.string.language_x, languages[language])
             setOnClickListener {
-                MaterialAlertDialogBuilder(context)
-                    .setSingleChoiceItems(
-                        langList.map { it.value }.toTypedArray(),
-                        langList.indexOfFirst { it.key == language }
-                    ) { dialog, which ->
-                        setCurrentLanguage(settings, langList[which].key)
-                        dialog.dismiss()
-                    }
-                    .setNegativeButton(R.string.cancel) { dialog, _ -> dialog.dismiss() }
-                    .setTitle(getString(R.string.select_language))
-                    .create()
-                    .show()
-                dismiss()
+                dismissThen {
+                    MaterialAlertDialogBuilder(context)
+                        .setSingleChoiceItems(
+                            langList.map { it.value }.toTypedArray(),
+                            langList.indexOfFirst { it.key == language }
+                        ) { dialog, which ->
+                            setCurrentLanguage(settings, langList[which].key)
+                            dialog.dismiss()
+                        }
+                        .setNegativeButton(R.string.cancel) { dialog, _ -> dialog.dismiss() }
+                        .setTitle(getString(R.string.select_language))
+                        .create()
+                        .show()
+                }
             }
         }
 
         binding.wiki.setOnClickListener {
-            dismiss()
-            requireActivity().openLink("https://wotaku.wiki/guides/music/echo")
+            dismissThen { requireActivity().openLink("https://wotaku.wiki/guides/music/echo") }
         }
 
         val repo = getString(R.string.app_github_repo)
         binding.contributors.setOnClickListener {
-            dismiss()
-            requireActivity().openLink("https://github.com/$repo/graphs/contributors")
+            dismissThen { requireActivity().openLink("https://github.com/$repo/graphs/contributors") }
         }
 
         val followProject = View.OnClickListener {
-            dismiss()
-            requireActivity().openLink(getString(R.string.neptune_telegram_url))
+            dismissThen { requireActivity().openLink(getString(R.string.neptune_telegram_url)) }
         }
 
         binding.discord.setOnClickListener {
-            dismiss()
-            requireActivity().openLink("https://discord.gg/J3WvbBUU8Z")
+            dismissThen { requireActivity().openLink("https://discord.gg/J3WvbBUU8Z") }
         }
 
         binding.github.setOnClickListener {
-            dismiss()
-            requireActivity().openLink("https://github.com/$repo")
+            dismissThen { requireActivity().openLink("https://github.com/$repo") }
         }
 
         binding.followNeptune.setOnClickListener(followProject)
@@ -174,24 +168,25 @@ class SettingsBottomSheet : BottomSheetDialogFragment(R.layout.dialog_settings) 
         }
 
         binding.shivam.setOnClickListener {
-            dismiss()
-            requireActivity().openLink("https://github.com/brahmkshatriya")
+            dismissThen { requireActivity().openLink("https://github.com/brahmkshatriya") }
         }
 
         binding.extensionsCont.setOnClickListener {
-            dismiss()
-            ExtensionsListBottomSheet.newInstance(ExtensionType.MUSIC)
-                .show(parentFragmentManager, null)
+            dismissThen {
+                ExtensionsListBottomSheet.newInstance(ExtensionType.MUSIC)
+                    .show(parentFragmentManager, null)
+            }
         }
 
         observe(viewModel.extensionLoader.current) { ext ->
             viewModel.currentExtension.value = ext
             binding.currentExtensionSettings.setOnClickListener {
                 ext ?: return@setOnClickListener
-                dismiss()
-                requireActivity().openFragment<ExtensionInfoFragment>(
-                    null, ExtensionInfoFragment.getBundle(ext)
-                )
+                dismissThen {
+                    requireActivity().openFragment<ExtensionInfoFragment>(
+                        null, ExtensionInfoFragment.getBundle(ext)
+                    )
+                }
             }
             binding.extensions.loadBigIcon(ext?.metadata?.icon, R.drawable.ic_extension_32dp)
             binding.extensionsCont.setLoopedLongClick(
@@ -203,12 +198,10 @@ class SettingsBottomSheet : BottomSheetDialogFragment(R.layout.dialog_settings) 
         }
 
         binding.currentAccountName.setOnClickListener {
-            dismiss()
-            LoginUserListBottomSheet().show(parentFragmentManager, null)
+            dismissThen { LoginUserListBottomSheet().show(parentFragmentManager, null) }
         }
         binding.accountsCont.setOnClickListener {
-            dismiss()
-            LoginUserListBottomSheet().show(parentFragmentManager, null)
+            dismissThen { LoginUserListBottomSheet().show(parentFragmentManager, null) }
         }
         observe(viewModel.allUsersWithClient) { (ext, isLoginClient, all) ->
             binding.currentExtensionName.run {

@@ -73,7 +73,8 @@ class MediaFragment : Fragment(R.layout.fragment_media), MediaDetailsFragment.Pa
         binding.toolBar.setOnMenuItemClickListener {
             val item = viewModel.itemResultFlow.value?.getOrNull()?.item ?: item
             MediaMoreBottomSheet.newInstance(
-                id, extensionId, item, !viewModel.isRefreshing
+                id, extensionId, item, !viewModel.isRefreshing,
+                anchor = binding.toolBar.findViewById<View>(R.id.menu_more)
             ).show(parentFragmentManager, null)
             true
         }

@@ -29,7 +29,6 @@ import dev.brahmkshatriya.echo.ui.feed.FeedData
 import dev.brahmkshatriya.echo.ui.feed.FeedViewModel
 import dev.brahmkshatriya.echo.ui.main.MainFragment.Companion.applyInsets
 import dev.brahmkshatriya.echo.ui.playlist.create.CreatePlaylistBottomSheet
-import dev.brahmkshatriya.echo.ui.settings.SettingsBottomSheet
 import dev.brahmkshatriya.echo.utils.ContextUtils.observe
 import dev.brahmkshatriya.echo.utils.Serializer.getSerialized
 import dev.brahmkshatriya.echo.utils.ui.AnimationUtils.setupTransition
@@ -63,10 +62,6 @@ class LibraryFragment : Fragment(R.layout.fragment_library) {
         setupTransition(view, false, MaterialSharedAxis.Y)
         val headerAdapter = HeaderAdapter(this)
         val uiViewModel by activityViewModel<UiViewModel>()
-        observe(uiViewModel.navigationReselected) {
-            if (it != 2) return@observe
-            SettingsBottomSheet().show(parentFragmentManager, null)
-        }
         observe(
             uiViewModel.navigation.combine(feedData.backgroundImageFlow) { a, b -> a to b }
         ) { (curr, bg) ->

@@ -1,5 +1,8 @@
 <resources>
-    <color name="neptune_popup_surface">#29292D</color>
+    <color name="neptune_popup_surface">#252229</color>
     <color name="neptune_popup_text">#F5F5F7</color>
     <color name="neptune_popup_action">#DCC7FF</color>
+    <color name="neptune_popup_button">#353238</color>
+    <color name="neptune_popup_button_amoled">#27262A</color>
+    <color name="neptune_popup_surface_amoled">#18171B</color>
 </resources>

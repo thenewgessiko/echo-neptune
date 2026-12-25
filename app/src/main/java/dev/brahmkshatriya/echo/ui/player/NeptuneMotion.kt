@@ -7,14 +7,19 @@ import androidx.dynamicanimation.animation.FloatValueHolder
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
 import dev.brahmkshatriya.echo.utils.ContextUtils.getSettings
+import dev.brahmkshatriya.echo.utils.ui.AnimationUtils.ANIMATIONS_KEY
 import kotlin.math.*
 
 // Physics parameters measured from the supplied Fluid APK. Neptune's geometry and
 // lifecycle are implemented independently, never by stretching an ImageView matrix.
 internal const val FLUID_DAMPING = .82f
+internal const val PREDICTIVE_BACK_KEY = "neptune_predictive_back"
+internal fun Context.predictiveMotionEnabled() =
+    getSettings().getBoolean(PREDICTIVE_BACK_KEY, true) &&
+        getSettings().getBoolean(ANIMATIONS_KEY, true)
 internal fun Context.fluidStiffness(): Float {
     val durationScale = getSettings().getInt("neptune_duration", 10).coerceIn(5, 15) / 10f
-    return 140f / (1.65f * durationScale).pow(2)
+    return 140f / durationScale.pow(2)
 }
 
 /** A spring response for Android APIs that require an Animator/Interpolator. */
@@ -47,10 +52,14 @@ internal class FluidSpring(
         spring = SpringForce(initial).setDampingRatio(damping).setStiffness(host.context.fluidStiffness())
         setMinimumVisibleChange(minChange)
         addUpdateListener { _, current, _ -> this@FluidSpring.value = current; onFrame(current) }
-        addEndListener { _, cancelled, _, _ ->
+        addEndListener { _, cancelled, current, _ ->
             val callback = completion
             completion = null
-            if (!cancelled) callback?.invoke()
+            if (!cancelled) {
+                this@FluidSpring.value = spring?.finalPosition ?: current
+                onFrame(this@FluidSpring.value)
+                callback?.invoke()
+            }
         }
     }
     fun animateTo(target: Float, after: (() -> Unit)? = null) {

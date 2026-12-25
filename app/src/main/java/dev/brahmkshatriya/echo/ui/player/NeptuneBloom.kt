@@ -5,7 +5,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RectF
 import android.os.Build
 import android.util.AttributeSet
 import android.view.View
@@ -52,17 +51,6 @@ class NeptuneBloom(context: Context, attrs: AttributeSet) : View(context, attrs)
         get() = paint.color
         set(value) { paint.color = value; invalidate() }
     private val shape = Path()
-    private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        color = com.google.android.material.color.MaterialColors.getColor(
-            this@NeptuneBloom, com.google.android.material.R.attr.colorOnPrimary, 0xff27113b.toInt()
-        )
-        strokeCap = Paint.Cap.ROUND
-    }
-    private val arcBounds = RectF()
-    var loadingInk: Int
-        get() = ink.color
-        set(value) { ink.color = value; invalidate() }
     private var buffering = false
     private var loadingAmount = 0f
     private var loadingMorph: ValueAnimator? = null
@@ -99,8 +87,8 @@ class NeptuneBloom(context: Context, attrs: AttributeSet) : View(context, attrs)
         updateSpin()
     }
 
-    /** One surface continuously morphs into a fluid buffering shape and
-     * grows a rotating arc. The icon shares its progress, not an alpha fade. */
+    /** The animated organic silhouette alone communicates buffering.
+     * The icon shares the morph progress and returns when playback is ready. */
     fun loading(value: Boolean, animate: Boolean, onFrame: (Float) -> Unit) {
         if (buffering == value) {
             onFrame(loadingAmount)
@@ -176,16 +164,6 @@ class NeptuneBloom(context: Context, attrs: AttributeSet) : View(context, attrs)
         }
         shape.close()
         canvas.drawPath(shape, paint)
-        if (loadingAmount > .001f) {
-            val centerX = width / 2f
-            val centerY = height / 2f
-            val arcRadius = radius * (.26f + .25f * loadingAmount)
-            arcBounds.set(centerX - arcRadius, centerY - arcRadius,
-                centerX + arcRadius, centerY + arcRadius)
-            ink.strokeWidth = radius * .14f * loadingAmount
-            val sweep = (150f + 84f * sin(phase * 2 * PI).toFloat()) * loadingAmount
-            canvas.drawArc(arcBounds, phase * 360f - 90f, sweep, false, ink)
-        }
     }
 }
 
