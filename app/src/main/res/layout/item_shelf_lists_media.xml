@@ -14,11 +14,13 @@
 
     <TextView
         android:id="@+id/title"
+        android:textStyle="bold"
+        android:layout_marginTop="6dp"
         android:layout_width="?itemCoverSize"
         android:layout_height="wrap_content"
         android:ellipsize="end"
         android:gravity="center_vertical"
-        android:maxLines="2"
+        android:maxLines="1"
         tools:text="@tools:sample/full_names" />
 
     <TextView
@@ -28,7 +30,7 @@
         android:alpha="0.66"
         android:ellipsize="end"
         android:gravity="center_vertical"
-        android:maxLines="2"
+        android:maxLines="1"
         android:textSize="12sp"
         tools:text="@tools:sample/full_names" />
 

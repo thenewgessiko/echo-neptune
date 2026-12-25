@@ -99,7 +99,7 @@ class PlayerMoreFragment : Fragment() {
                 ),
                 intArrayOf(
                     colors.onBackground,
-                    Color.TRANSPARENT
+                    androidx.core.graphics.ColorUtils.setAlphaComponent(colors.onBackground, 30)
                 )
             )
             binding.buttonToggleGroup.children.forEach {

@@ -159,6 +159,9 @@ class FeedAdapter(
         fragment.observe(viewModel.tabsFlow) { tabs.data = it }
         fragment.observe(viewModel.selectedTabIndexFlow) { tabs.selected = it }
         val buttons = ButtonsAdapter(viewModel, listener, ::getAllTracks)
+        if (fragment is dev.brahmkshatriya.echo.ui.main.HomeFragment) {
+            fragment.observe(onPagesUpdatedFlow) { buttons.refreshSpotlight() }
+        }
         fragment.observe(viewModel.buttonsFlow) {
             buttons.buttons = it
             isPlayButtonShown = it?.buttons?.showPlayAndShuffle == true

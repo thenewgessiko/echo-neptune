@@ -28,15 +28,40 @@ class NeptuneSplash(activity: Activity) : View(activity) {
     private var leaving = false
     private var closed = false
     private val fallback = Runnable { markHomeReady() }
-    private val intro = ValueAnimator.ofFloat(0f, 1.8f).apply {
-        duration = 1800L
-        interpolator = LinearInterpolator()
-        addUpdateListener {
-            t = it.animatedValue as Float
+    // Only count frames visible to the user. Startup work and permission
+    // dialogs must never consume the animation before the first draw.
+    private var frameAt = 0L
+    private var introElapsed = 0L
+    private var armed = false
+    private var systemReady = android.os.Build.VERSION.SDK_INT < 31
+    private val reveal = Runnable {
+        systemReady = true
+        invalidate()
+    }
+    private val frame = object : android.view.Choreographer.FrameCallback {
+        override fun doFrame(timeNanos: Long) {
+            armed = false
+            if (closed || leaving || !isShown || !hasWindowFocus() || windowVisibility != VISIBLE) {
+                frameAt = 0L
+                return
+            }
+            if (frameAt != 0L) introElapsed += (timeNanos - frameAt).coerceIn(0L, 40_000_000L)
+            frameAt = timeNanos
+            t = (introElapsed / 1_000_000_000f).coerceAtMost(1.8f)
             invalidate()
-            if (it.animatedFraction >= 1f) beginExitIfReady()
+            beginExitIfReady()
         }
     }
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        frameAt = 0L
+        if (hasWindowFocus) {
+            invalidate()
+            beginExitIfReady()
+        }
+    }
+
     private val outro = ValueAnimator.ofFloat(0f, 1.1f).apply {
         duration = 1100L
         interpolator = LinearInterpolator()
@@ -53,7 +78,7 @@ class NeptuneSplash(activity: Activity) : View(activity) {
     }
 
     private fun beginExitIfReady() {
-        if (closed || leaving || !ready || t < 1.8f || parent == null) return
+        if (!hasWindowFocus() || closed || leaving || !ready || t < 1.8f || parent == null) return
         leaving = true
         removeCallbacks(fallback)
         outro.start()
@@ -66,9 +91,17 @@ class NeptuneSplash(activity: Activity) : View(activity) {
 
     fun show() {
         val root = (context as Activity).findViewById<ViewGroup>(android.R.id.content)
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            (context as Activity).splashScreen.setOnExitAnimationListener { splash ->
+                splash.remove()
+                removeCallbacks(reveal)
+                reveal.run()
+            }
+        }
         root.addView(this, -1, -1)
+        if (!systemReady) postOnAnimation { postDelayed(reveal, 400L) }
         postDelayed(fallback, 4500L)
-        intro.start()
+        invalidate()
     }
 
     fun dismiss() {
@@ -78,8 +111,9 @@ class NeptuneSplash(activity: Activity) : View(activity) {
 
     private fun stopAnimations() {
         closed = true
+        removeCallbacks(reveal)
         removeCallbacks(fallback)
-        intro.cancel()
+        android.view.Choreographer.getInstance().removeFrameCallback(frame)
         outro.cancel()
     }
 
@@ -99,6 +133,10 @@ class NeptuneSplash(activity: Activity) : View(activity) {
     }
 
     override fun onDraw(canvas: Canvas) {
+        if (systemReady && t < 1.8f && !armed && !closed && hasWindowFocus()) {
+            armed = true
+            android.view.Choreographer.getInstance().postFrameCallback(frame)
+        }
         val scale = min(width/1080f, height/1400f)
         canvas.save()
         canvas.translate(width/2f, height/2f-170f*scale)
@@ -118,7 +156,7 @@ class NeptuneSplash(activity: Activity) : View(activity) {
             canvas.clipPath(cutout)
         }
         canvas.drawColor(Color.rgb(8,6,16))
-        layer(canvas, stars, 40f-36f*ease(t/1.65f), ease(t/.72f))
+        layer(canvas, stars, 40f-36f*ease(t/1.65f), (.24f + .76f*ease(t/.72f)))
         if (elapsed >= .35f) {
             ink.style = Paint.Style.STROKE
             val strength = 1f-ease(progressOut/.7f)
@@ -139,7 +177,7 @@ class NeptuneSplash(activity: Activity) : View(activity) {
         canvas.save()
         val shrink = 1f+.065f*sin(PI.toFloat()*min(elapsed/.21f,1f))-.96f*ease((elapsed-.085f)/.265f)
         canvas.scale(shrink,shrink)
-        layer(canvas, planet, 54f*(1f-ease(t/.72f)), ease(t/.53f))
+        layer(canvas, planet, 54f*(1f-(.24f + .76f*ease(t/.72f))), (.27f + .73f*ease(t/.53f)))
         val progress = ease((t-.05f)/.84f)
         val amplitude = 11f*(1f-ease((t-.78f)/.6f))
         orbit.rewind()

@@ -76,13 +76,14 @@ class PlayerTrackAdapter(
         private val isLandscape = context.isLandscape()
         fun updateCollapsed() = uiViewModel.run {
             val insets = if (!isLandscape) systemInsets.value else getCombined()
-            val targetPosX = collapsedPadding + if (context.isRTL()) insets.end else insets.start
+            val inset = 8.dpToPx(context)
+            val targetPosX = inset + collapsedPadding + if (context.isRTL()) insets.end else insets.start
             val targetPosY = if (playerSheetState.value != STATE_EXPANDED) 0
             else collapsedPadding + systemInsets.value.top
             targetX = targetPosX - cover.left
-            targetY = targetPosY - cover.top
+            targetY = targetPosY + inset - cover.top
             currentCoverHeight = cover.height.takeIf { it > 0 } ?: currentCoverHeight
-            targetScale = size.toFloat() / currentCoverHeight
+            targetScale = (size - inset * 2f) / currentCoverHeight
 
             val (collapsedY, offset) = if (playerSheetState.value == STATE_EXPANDED)
                 systemInsets.value.top to if (isLandscape) 0f else moreSheetOffset.value
@@ -151,6 +152,7 @@ class PlayerTrackAdapter(
 
         fun bind(item: MediaItem?) {
             binding.playerCollapsed.run {
+                collapsedTrackTitle.isSelected = true
                 collapsedTrackTitle.text = item?.track?.title
                 collapsedTrackArtist.text = item?.track?.artists?.joinToString(", ") { it.name }
             }

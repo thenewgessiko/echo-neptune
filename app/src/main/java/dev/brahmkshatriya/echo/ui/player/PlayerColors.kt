@@ -28,7 +28,13 @@ data class PlayerColors(
                 val bgSwatch = if (lightMode) lightSwatch else darkSwatch
                 val accentSwatch = if (lightMode) darkSwatch else lightSwatch
                 bgSwatch?.run {
-                    PlayerColors(rgb, accentSwatch?.rgb ?: titleTextColor, bodyTextColor)
+                    val base = if (lightMode) 0xfffcf8ff.toInt() else 0xff0a0712.toInt()
+                    val bg = androidx.core.graphics.ColorUtils.blendARGB(base, rgb, .42f)
+                    val fg = if (lightMode) 0xff191422.toInt() else 0xfffaf7ff.toInt()
+                    val accent = accentSwatch?.rgb?.takeIf {
+                        androidx.core.graphics.ColorUtils.calculateContrast(it, bg) >= 3.0
+                    } ?: if (lightMode) 0xff6330a4.toInt() else 0xffd0bcff.toInt()
+                    PlayerColors(bg, accent, fg)
                 }
             } else defaultPlayerColors().let { default ->
                 val dominantColor = palette.run {

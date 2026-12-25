@@ -68,6 +68,7 @@ sealed class ShelfViewHolder<T : ShelfType>(view: View) : ScrollAnimViewHolder(v
         ),
     ) : ShelfViewHolder<ShelfType.Media>(binding.root) {
         var shelf: ShelfType.Media? = null
+        private var trackQueue: List<Track>? = null
 
         init {
             binding.coverContainer.cover.clipToOutline = true
@@ -76,9 +77,12 @@ sealed class ShelfViewHolder<T : ShelfType>(view: View) : ScrollAnimViewHolder(v
                     is Track -> {
                         if (item.isPlayable != Track.Playable.Yes) {
                             listener.onMediaClicked(it, shelf?.extensionId, item, shelf?.context)
-                        } else listener.onTracksClicked(
-                            it, shelf?.extensionId, shelf?.context, listOf(item), 0
-                        )
+                        } else {
+                            val queue = trackQueue ?: listOf(item)
+                            val position = bindingAdapterPosition.takeIf { pos -> queue.getOrNull(pos)?.id == item.id }
+                            listener.onTracksClicked(it, shelf?.extensionId, shelf?.context,
+                                if (position == null) listOf(item) else queue, position ?: 0)
+                        }
                     }
 
                     else -> listener.onMediaClicked(it, shelf?.extensionId, item, shelf?.context)
@@ -96,6 +100,8 @@ sealed class ShelfViewHolder<T : ShelfType>(view: View) : ScrollAnimViewHolder(v
         override fun bind(index: Int, list: List<ShelfType.Media>) {
             val shelf = list[index]
             this.shelf = shelf
+            trackQueue = if (shelf.media is Track && list.all { it.media is Track })
+                list.map { it.media as Track } else null
             binding.bind(shelf.media)
         }
 

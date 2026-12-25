@@ -5,4 +5,5 @@
     <string name="neptune_afternoon">Good afternoon</string>
     <string name="neptune_evening">Good evening</string>
     <string name="neptune_greeting">%1$s, %2$s</string>
+    <string name="neptune_now">Now playing</string>
 </resources>

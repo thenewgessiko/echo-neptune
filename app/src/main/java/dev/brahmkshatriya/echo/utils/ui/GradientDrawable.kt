@@ -45,7 +45,7 @@ object GradientDrawable {
                         startY,
                         endX,
                         endY,
-                        intArrayOf(if (full) color else Color.TRANSPARENT, color, color),
+                        intArrayOf(if (full) color else androidx.core.graphics.ColorUtils.setAlphaComponent(color, 228), color, color),
                         floatArrayOf(0f, centerY, 1f),
                         Shader.TileMode.CLAMP
                     )

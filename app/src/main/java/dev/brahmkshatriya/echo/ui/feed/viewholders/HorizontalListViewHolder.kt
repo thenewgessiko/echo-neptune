@@ -39,7 +39,10 @@ class HorizontalListViewHolder(
         val endPadding = if (feed.shelf is Shelf.Lists.Tracks) 8 else 20
         binding.root.updatePaddingRelative(end = endPadding.dpToPx(binding.root.context))
         adapter.tracks = feed.shelf.list.filterIsInstance<Track>()
-        adapter.submitList(feed.shelf.toShelfType(feed.extensionId, feed.context, feed.tabId)) {
+        val items = if (feed.feedId == "home" && feed.shelf is Shelf.Lists.Tracks) {
+            adapter.tracks.map { ShelfType.Media(feed.extensionId, feed.context, feed.tabId, it) }
+        } else feed.shelf.toShelfType(feed.extensionId, feed.context, feed.tabId)
+        adapter.submitList(items) {
             binding.root.adapter = adapter
         }
     }

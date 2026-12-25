@@ -1,6 +1,7 @@
 package dev.brahmkshatriya.echo.ui.feed
 
 import android.view.LayoutInflater
+import dev.brahmkshatriya.echo.utils.image.ImageUtils.loadWithThumb
 import android.view.ViewGroup
 import androidx.core.view.isVisible
 import androidx.core.widget.addTextChangedListener
@@ -20,6 +21,15 @@ class ButtonsAdapter(
     private val listener: FeedClickListener,
     private val getAllLoaded: () -> List<Track>
 ) : ScrollAnimRecyclerAdapter<ButtonsAdapter.ViewHolder>(), GridAdapter {
+    fun refreshSpotlight() {
+        if (buttons?.feedId == "home") notifyItemChanged(0, "spotlight")
+    }
+
+    override fun onBindViewHolder(holder: ViewHolder, position: Int, payloads: MutableList<Any>) {
+        if (payloads.isNotEmpty() && payloads.all { it == "spotlight" }) holder.bindSpotlight()
+        else super.onBindViewHolder(holder, position, payloads)
+    }
+
     override fun getItemCount() = 1
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
         ViewHolder(parent, viewModel, listener, getAllLoaded)
@@ -95,9 +105,32 @@ class ButtonsAdapter(
             }
         }
 
+        fun bindSpotlight() = with(binding) {
+            val data = feed
+            val tracks = if (data?.feedId == "home" && data.item == null)
+                data.buttons.customTrackList ?: getAllLoaded() else emptyList()
+            val index = tracks.indexOfFirst { it.isPlayable == Track.Playable.Yes && it.cover != null }
+            spotlight.isVisible = index >= 0
+            if (index < 0 || data == null) {
+                spotlight.setOnClickListener(null)
+                return@with
+            }
+            val song = tracks[index]
+            spotlightTitle.text = song.title
+            spotlightArtist.text = song.artists.joinToString(" · ") { it.name }
+            spotlightImage.tag = song.id
+            song.cover.loadWithThumb(spotlightImage) { drawable ->
+                if (tag == song.id) setImageDrawable(drawable)
+            }
+            spotlight.setOnClickListener {
+                listener.onTracksClicked(it, data.extensionId, null, tracks, index)
+            }
+        }
+
         fun bind(feed: FeedData.Buttons?) {
             val buttons = feed?.buttons ?: Feed.Buttons.EMPTY
             this.feed = feed
+            bindSpotlight()
             val showButtons = buttons.run { showPlayAndShuffle || showSort || showSearch }
             binding.searchToggleButton.isChecked = viewModel.searchToggled
             binding.searchBarText.setText(viewModel.searchQuery)

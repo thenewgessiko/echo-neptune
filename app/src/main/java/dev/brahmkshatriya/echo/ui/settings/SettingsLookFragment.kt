@@ -110,7 +110,7 @@ class SettingsLookFragment : BaseSettingsFragment() {
                     summary = getString(R.string.navbar_gradient_summary)
                     layoutResource = R.layout.preference_switch
                     isIconSpaceReserved = false
-                    setDefaultValue(true)
+                    setDefaultValue(false)
                     addPreference(this)
                 }
 

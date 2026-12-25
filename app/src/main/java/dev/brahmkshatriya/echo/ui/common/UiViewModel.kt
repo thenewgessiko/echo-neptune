@@ -356,7 +356,7 @@ class UiViewModel(
             ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
                 uiViewModel.setSystemInsets(this, insets)
                 val navBarSize = uiViewModel.systemInsets.value.bottom
-                val full = getSettings().getBoolean(NAVBAR_GRADIENT, true)
+                val full = getSettings().getBoolean(NAVBAR_GRADIENT, false)
                 GradientDrawable.applyNav(navView, isRail, navBarSize, !full)
                 insets
             }

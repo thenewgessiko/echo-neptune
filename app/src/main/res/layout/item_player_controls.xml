@@ -37,7 +37,7 @@
                 android:gravity="bottom"
                 android:maxLines="1"
                 android:minHeight="32dp"
-                android:textSize="24sp"
+                android:textSize="28sp"
                 android:textStyle="bold"
                 tools:text="Bruh" />
 
@@ -68,7 +68,7 @@
     <FrameLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="-40dp"
+        android:layout_marginTop="-21dp"
         android:clipToPadding="false"
         android:paddingHorizontal="12dp"
         android:translationZ="-1dp">
@@ -76,19 +76,6 @@
         <FrameLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content">
-
-            <com.google.android.material.progressindicator.LinearProgressIndicator
-                android:id="@+id/bufferBar"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:layout_marginHorizontal="12dp"
-                android:alpha="0.5"
-                android:progress="40"
-                app:indicatorColor="?attr/colorTertiary"
-                app:indicatorTrackGapSize="0dp"
-                app:trackColor="?attr/colorOnSurface"
-                app:trackThickness="2dp" />
 
             <dev.brahmkshatriya.echo.ui.player.NeptuneProgress
                 android:id="@+id/wave"
@@ -144,7 +131,7 @@
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="-16dp"
+        android:layout_marginTop="-6dp"
         android:paddingHorizontal="4dp">
 
         <com.google.android.material.checkbox.MaterialCheckBox
@@ -166,16 +153,16 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/trackPrevious"
             style="?attr/materialIconButtonStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/ripple_60dp"
+            android:layout_width="54dp"
+            android:layout_height="54dp"
+            android:background="@drawable/neptune_transport"
             android:contentDescription="@string/previous"
             android:enabled="false"
 
             android:outlineProvider="none"
             app:elevation="1dp"
             app:icon="@drawable/ic_skip_previous_40dp"
-            app:iconSize="40dp"
+            app:iconSize="30dp"
             app:iconTint="@color/button_player"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toStartOf="@+id/playPauseContainer"
@@ -214,15 +201,15 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/trackNext"
             style="?attr/materialIconButtonStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/ripple_60dp"
+            android:layout_width="54dp"
+            android:layout_height="54dp"
+            android:background="@drawable/neptune_transport"
             android:contentDescription="@string/next"
             android:enabled="false"
             android:outlineProvider="none"
             app:elevation="1dp"
             app:icon="@drawable/ic_skip_next_40dp"
-            app:iconSize="40dp"
+            app:iconSize="30dp"
             app:iconTint="@color/button_player"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toStartOf="@id/trackRepeat"
@@ -255,14 +242,17 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
-        android:layout_marginHorizontal="48dp"
+        android:layout_marginHorizontal="24dp"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/neptune_quality"
+        android:paddingHorizontal="12dp"
         android:layout_marginBottom="8dp"
         android:ellipsize="end"
         android:gravity="center"
         android:maxLines="2"
-        android:minHeight="40sp"
+        android:minHeight="44dp"
         android:textAppearance="@style/TextAppearance.AppCompat.Small"
         android:textColor="@color/amoled_fg"
-        android:textSize="16sp"
+        android:textSize="13sp"
         tools:text="@tools:sample/lorem/random" />
 </LinearLayout>

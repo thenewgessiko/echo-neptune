@@ -21,7 +21,7 @@ class NeptuneProgress(context: Context, attrs: AttributeSet) : View(context, att
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
-        strokeWidth = 2.4f * dp
+        strokeWidth = 2.8f * dp
     }
     private val track = Path()
     private val active = Path()
@@ -29,6 +29,8 @@ class NeptuneProgress(context: Context, attrs: AttributeSet) : View(context, att
     private val point = FloatArray(2)
     private val tangent = FloatArray(2)
     private var ring = false
+    var buffered = 0f
+        set(value) { field = value.coerceIn(0f, 1f); invalidate() }
     private var energy = 0f
     private var lastTime = 0L
     private var phase = 0f
@@ -51,9 +53,9 @@ class NeptuneProgress(context: Context, attrs: AttributeSet) : View(context, att
         ring = w == h
         track.rewind()
         if (ring) {
-            val a = 3.2f * dp
+            val a = 4.5f * dp
             val b = w - a
-            val r = 8f * dp
+            val r = 10f * dp
             track.moveTo(w / 2f, a)
             track.lineTo(b-r, a)
             track.quadTo(b, a, b, a+r)
@@ -77,11 +79,22 @@ class NeptuneProgress(context: Context, attrs: AttributeSet) : View(context, att
         }
         brush.color = accent
         if (ring) {
-            brush.alpha = 70
+            brush.alpha = 85
             canvas.drawPath(track, brush)
             brush.alpha = 255
         }
         val end = measure.length * fraction
+        if (!ring) {
+            val center = height / 2f
+            val start = end + 4f * dp
+            if (start < width) {
+                brush.alpha = 62
+                canvas.drawLine(start, center, width.toFloat(), center, brush)
+                brush.alpha = 115
+                if (buffered * width > start) canvas.drawLine(start, center, buffered * width, center, brush)
+                brush.alpha = 255
+            }
+        }
         if (end <= 0f) return
         val now = SystemClock.uptimeMillis()
         val dt = (now - lastTime).coerceIn(0L, 40L)
@@ -90,7 +103,7 @@ class NeptuneProgress(context: Context, attrs: AttributeSet) : View(context, att
         val target = if (animate && playing) 1f else 0f
         energy += (target - energy).coerceIn(-dt / 220f, dt / 220f)
         val fade = ((.95f - fraction) / .05f).coerceIn(0f, 1f)
-        val amplitude = dp * (if (ring) 1.45f else 3f) * energy * fade * fade * (3 - 2 * fade)
+        val amplitude = dp * (if (ring) 1.75f else 3.6f) * energy * fade * fade * (3 - 2 * fade)
         phase = (phase + dt * .005f * energy) % 6.283185f
         active.rewind()
         if (amplitude < .01f) {

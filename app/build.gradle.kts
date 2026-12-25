@@ -26,7 +26,11 @@ android {
     }
 
     buildTypes {
-        getByName("debug") { applicationIdSuffix = ".dev" }
+        getByName("debug") {
+            val preview = providers.gradleProperty("neptunePreview").orNull == "true"
+            applicationIdSuffix = if (preview) ".preview" else ".dev"
+            if (preview) resValue("string", "app_name", "Echo Neptune Preview")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

@@ -146,7 +146,7 @@ class PlayerFragment : Fragment() {
             currHeight = collapseHeight + ((view.height - collapseHeight) * offset).toInt()
             currLeft = (leftPadding * inv).toInt()
             currRight = view.width - (rightPadding * inv).toInt()
-            currRound = max(padding * inv, padding * uiViewModel.playerBackProgress.value * 2)
+            currRound = max(3f * padding * inv, padding * uiViewModel.playerBackProgress.value * 2)
             view.invalidateOutline()
         }
         observe(uiViewModel.combined) {
@@ -163,7 +163,7 @@ class PlayerFragment : Fragment() {
         binding.playerCollapsedContainer.root.clipToOutline = true
 
         val collapsedTopPadding = 8.dpToPx(requireContext())
-        var currRound = collapsedTopPadding.toFloat()
+        var currRound = collapsedTopPadding * 2f
         var currTop = 0
         var currBottom = collapseHeight
         var currRight = 0
@@ -198,11 +198,11 @@ class PlayerFragment : Fragment() {
                 translationY = collapsedY - collapseHeight * collapsedInv * 2
                 alpha = collapsedOffset * 2
                 isVisible = collapsedOffset > 0f
-                translationZ = -1f * collapsedInv
+                translationZ = 2f * collapsedOffset
             }
             binding.bgCollapsed.run {
                 translationY = collapsedY - collapseHeight * collapsedInv * 2
-                alpha = min(1f, collapsedOffset * 2) - 0.5f
+                alpha = min(1f, collapsedOffset * 2)
             }
             val alphaInv = 1 - min(1f, offset * 3)
             binding.expandedToolbar.run {
@@ -225,7 +225,7 @@ class PlayerFragment : Fragment() {
             currBottom = bot + ((view.height - bot) * collapsedInv).toInt()
             currLeft = (leftPadding * collapsedOffset).toInt()
             currRight = view.width - (rightPadding * collapsedOffset).toInt()
-            currRound = collapsedTopPadding * collapsedOffset
+            currRound = collapsedTopPadding * 2f * collapsedOffset
             view.invalidateOutline()
         }
 
@@ -396,7 +396,7 @@ class PlayerFragment : Fragment() {
             }
             binding.playerControls.run {
                 if (!seekBar.isPressed) {
-                    bufferBar.progress = buff.toInt()
+                    wave.buffered = buff.toFloat() / seekBar.valueTo
                     seekBar.value = max(0f, min(curr.toFloat(), seekBar.valueTo))
                     trackCurrentTime.text = curr.toTimeString()
                 }
@@ -409,7 +409,6 @@ class PlayerFragment : Fragment() {
                 orbit.durationMs = duration.toLong()
             }
             binding.playerControls.run {
-                bufferBar.max = duration.toInt()
                 seekBar.apply {
                     value = max(0f, min(value, duration.toFloat()))
                     valueTo = 1f + duration
@@ -550,6 +549,10 @@ class PlayerFragment : Fragment() {
             binding.playerCollapsedContainer.run {
                 collapsedPlayingIndicator.setIndicatorColor(colors.accent)
                 orbit.accent = colors.accent
+                val foreground = ColorStateList.valueOf(colors.onBackground)
+                miniPrevious.iconTint = foreground
+                miniNext.iconTint = foreground
+                collapsedTrackPlayPause.buttonTintList = foreground
             }
 
             binding.playerControls.run {
@@ -558,8 +561,7 @@ class PlayerFragment : Fragment() {
                 trackPlayPause.buttonTintList = ColorStateList.valueOf(colors.background)
                 playingIndicator.setIndicatorColor(colors.background)
                 seekBar.thumbTintList = ColorStateList.valueOf(colors.accent)
-                bufferBar.setIndicatorColor(colors.accent)
-                bufferBar.trackColor = colors.onBackground
+                trackSubtitle.setTextColor(colors.onBackground)
                 trackCurrentTime.setTextColor(colors.onBackground)
                 trackTotalTime.setTextColor(colors.onBackground)
                 trackTitle.setTextColor(colors.onBackground)
@@ -573,7 +575,7 @@ class PlayerFragment : Fragment() {
         val extId = item.extensionId
         expandedToolbar.run {
             val itemContext = item.context
-            title = if (itemContext != null) context.getString(R.string.playing_from) else null
+            title = context.getString(if (itemContext != null) R.string.playing_from else R.string.neptune_now)
             subtitle = itemContext?.title
             setOnMenuItemClickListener {
                 if (it.itemId != R.id.menu_more) return@setOnMenuItemClickListener false

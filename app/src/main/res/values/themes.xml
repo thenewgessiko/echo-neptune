@@ -2,7 +2,7 @@
 
     <style name="Base.Theme.Echo" parent="Theme.Material3Expressive.DynamicColors.DayNight.NoActionBar">
         <item name="android:windowSplashScreenBackground" tools:targetApi="s">#080610</item>
-        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="s">@android:color/transparent</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="s">@drawable/neptune_planet</item>
 
         <item name="android:colorBackground">?echoBackground</item>
         <item name="snackbarStyle">@style/EchoSnackBar</item>
@@ -20,7 +20,7 @@
         <item name="echoBackground">?colorSurface</item>
         <item name="navBackground">?colorSurfaceContainer</item>
 
-        <item name="itemCoverSize">96dp</item>
+        <item name="itemCoverSize">136dp</item>
         <item name="itemCorner">16dp</item>
     </style>
 
@@ -35,10 +35,10 @@
     </style>
 
     <style name="BigCover" parent="Default">
-        <item name="itemCoverSize">128dp</item>
+        <item name="itemCoverSize">164dp</item>
     </style>
 
     <style name="AmoledBigCover" parent="Amoled">
-        <item name="itemCoverSize">128dp</item>
+        <item name="itemCoverSize">164dp</item>
     </style>
 </resources>
