@@ -30,13 +30,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="?navBackground"
-        android:paddingTop="12dp">
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="?colorOutlineVariant" />
-    </FrameLayout>
+        android:paddingTop="12dp" />
 
     <com.google.android.material.search.SearchView
         android:id="@+id/quickSearchView"

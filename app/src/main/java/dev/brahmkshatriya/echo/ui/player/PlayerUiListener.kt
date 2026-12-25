@@ -68,16 +68,7 @@ class PlayerUiListener(
     }
 
     override fun onPlaybackStateChanged(playbackState: Int) {
-        when (playbackState) {
-            Player.STATE_BUFFERING ->
-                viewModel.buffering.value = true
-
-            Player.STATE_READY -> {
-                viewModel.buffering.value = false
-            }
-
-            else -> Unit
-        }
+        viewModel.buffering.value = playbackState == Player.STATE_BUFFERING
         updateProgress()
     }
 

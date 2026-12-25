@@ -57,8 +57,17 @@ class MediaFragment : Fragment(R.layout.fragment_media), MediaDetailsFragment.Pa
         val binding = FragmentMediaBinding.bind(view)
         setupTransition(view)
         applyBackPressCallback()
+        binding.collapsingToolbar.setCollapsedTitleTextColor(android.graphics.Color.TRANSPARENT)
+        binding.toolBar.run {
+            for (i in 0 until childCount) {
+                val child = getChildAt(i)
+                if (child is android.widget.ImageButton) child.setBackgroundResource(R.drawable.neptune_transport)
+            }
+            findViewById<View>(R.id.menu_more)?.setBackgroundResource(R.drawable.neptune_transport)
+        }
         binding.appBarLayout.configureAppBar { offset ->
-            binding.appbarOutline.alpha = offset
+            binding.compactTitle.alpha = ((offset - .86f) / .14f).coerceIn(0f, 1f)
+            binding.compactTitle.isSelected = offset > .95f
             binding.coverContainer.alpha = 1 - offset
             binding.endIcon.alpha = 1 - offset
         }
@@ -78,7 +87,8 @@ class MediaFragment : Fragment(R.layout.fragment_media), MediaDetailsFragment.Pa
 
         observe(viewModel.itemResultFlow) { result ->
             val item = result?.getOrNull()?.item ?: item
-            binding.toolBar.title = item.title.trim()
+            binding.collapsingToolbar.title = item.title.trim()
+            binding.compactTitle.text = item.title.trim()
             binding.endIcon.setImageResource(item.icon)
             if (item is Artist) binding.coverContainer.run {
                 val maxWidth = 240.dpToPx(context)

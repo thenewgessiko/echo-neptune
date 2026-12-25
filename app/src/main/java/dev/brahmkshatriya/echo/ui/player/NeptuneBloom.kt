@@ -117,3 +117,23 @@ class NeptuneBloom(context: Context, attrs: AttributeSet) : View(context, attrs)
         canvas.drawPath(shape, paint)
     }
 }
+
+// Use a wrapper so the reveal never fights the button's press animator.
+internal fun View.swapLoading(indicator: View, loading: Boolean) {
+    if ((indicator.visibility == View.VISIBLE) == loading) return
+    animate().cancel()
+    if (loading) {
+        visibility = View.INVISIBLE
+        indicator.visibility = View.VISIBLE
+        return
+    }
+    indicator.visibility = View.INVISIBLE
+    val reveal = motionEnabled() && isAttachedToWindow && parent is View && (parent as View).isShown
+    scaleX = if (reveal) .56f else 1f
+    scaleY = scaleX
+    alpha = if (reveal) 0f else 1f
+    visibility = View.VISIBLE
+    if (reveal) animate().scaleX(1f).scaleY(1f).alpha(1f)
+        .setDuration(context.motionMs(340))
+        .setInterpolator(OvershootInterpolator(1.45f)).start()
+}

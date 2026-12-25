@@ -39,24 +39,30 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center">
 
-            <com.google.android.material.progressindicator.CircularProgressIndicator
+            <com.google.android.material.loadingindicator.LoadingIndicator
                 android:id="@+id/collapsedPlayingIndicator"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:layout_gravity="center"
                 android:clickable="false"
-                android:indeterminate="true"
-                app:indicatorSize="36dp" />
+                android:visibility="invisible"
+                android:contentDescription="@string/loading"
+                app:indicatorSize="30dp" />
 
-            <com.google.android.material.checkbox.MaterialCheckBox
-                android:id="@+id/collapsedTrackPlayPause"
+            <FrameLayout
+                android:id="@+id/miniReveal"
                 android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="@drawable/ripple_44dp"
-                android:button="@drawable/anim_play_pause"
-                android:contentDescription="@string/play"
-                app:buttonTint="@color/button_player" />
+                android:layout_height="48dp">
+                <com.google.android.material.checkbox.MaterialCheckBox
+                    android:id="@+id/collapsedTrackPlayPause"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="@drawable/ripple_44dp"
+                    android:button="@drawable/anim_play_pause"
+                    android:contentDescription="@string/play"
+                    app:buttonTint="@color/button_player" />
 
+            </FrameLayout>
         </FrameLayout>
 
         <com.google.android.material.button.MaterialButton

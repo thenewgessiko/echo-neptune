@@ -59,6 +59,11 @@ object FormatUtils {
         return trackGroups to select
     }
 
+    fun Tracks.sampleRateLabel() = groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+        .getSelectedFormat()?.sampleRate?.takeIf { it > 0 }?.let {
+            java.text.NumberFormat.getNumberInstance().format(it / 1000.0) + " kHz"
+        }
+
     fun Tracks.selectedAudioLabel() = groups.filter { it.type == C.TRACK_TYPE_AUDIO }
         .getSelectedFormat()?.getMimeType()
 

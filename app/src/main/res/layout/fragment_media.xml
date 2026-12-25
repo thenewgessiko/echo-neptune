@@ -62,14 +62,29 @@
                 style="@style/Toolbar"
                 android:background="@android:color/transparent"
                 app:menu="@menu/more_menu"
-                tools:title="@tools:sample/full_names" />
+                tools:title="@tools:sample/full_names">
+                <TextView
+                    android:id="@+id/compactTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:alpha="0"
+                    android:background="@drawable/neptune_pill"
+                    android:ellipsize="marquee"
+                    android:singleLine="true"
+                    android:paddingHorizontal="14dp"
+                    android:paddingVertical="10dp"
+                    android:textColor="?attr/colorOnSecondaryContainer"
+                    android:textSize="17sp"
+                    android:textStyle="bold" />
+            </com.google.android.material.appbar.MaterialToolbar>
 
         </com.google.android.material.appbar.CollapsingToolbarLayout>
 
     </com.google.android.material.appbar.AppBarLayout>
 
     <View
-        android:id="@+id/appbarOutline"
+        android:id="@+id/appbarOutline" android:visibility="gone"
         style="@style/AppBarOutline"
         app:layout_anchor="@id/appBarLayout"
         app:layout_anchorGravity="bottom" />

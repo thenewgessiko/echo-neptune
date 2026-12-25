@@ -99,7 +99,6 @@ class HeaderAdapter(
             ?.takeIf { it.isNotBlank() } ?: triple.third.firstOrNull { it.second }?.first?.name
         title.text = if (name.isNullOrBlank()) context.getString(greeting)
         else context.getString(R.string.neptune_greeting, context.getString(greeting), name)
-        initial.text = name?.trim()?.firstOrNull()?.uppercase() ?: "E"
         extensionsCont.setLoopedLongClick(
             viewModel.extensionLoader.music.value.filter { it.isEnabled },
             { viewModel.extensionLoader.current.value }
@@ -108,8 +107,6 @@ class HeaderAdapter(
         }
 
         val (ext, _, all) = triple
-        accounts.setImageDrawable(null)
-        viewModel.currentUser.value?.cover.loadAsCircle(accounts) { accounts.setImageDrawable(it) }
         accountsCont.setLoopedLongClick(all, { all.find { it.second } }) {
             ext ?: return@setLoopedLongClick
             viewModel.setLoginUser(it.first.toEntity(ext.type, ext.id))

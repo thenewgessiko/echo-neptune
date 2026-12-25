@@ -19,4 +19,7 @@
     <string name="neptune_timing">Shorter to the left, longer to the right. 1× uses the default duration.</string>
     <string name="neptune_reset">Reset</string>
     <string name="neptune_motion">Motion and feedback</string>
+    <string name="follow_neptune" translatable="false">Follow Neptune Project</string>
+    <string name="neptune_telegram_url" translatable="false">https://t.me/NeptuneProjectModdedApps</string>
+    <string name="neptune_from">Playing from</string>
 </resources>

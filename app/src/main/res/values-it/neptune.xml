@@ -19,4 +19,5 @@
     <string name="neptune_timing">Più rapide a sinistra, più lente a destra. 1× è la durata predefinita.</string>
     <string name="neptune_reset">Ripristina</string>
     <string name="neptune_motion">Movimento e feedback</string>
+    <string name="neptune_from">In riproduzione da</string>
 </resources>

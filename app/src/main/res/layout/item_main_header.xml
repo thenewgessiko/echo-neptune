@@ -22,11 +22,10 @@
             android:background="?attr/selectableItemBackgroundBorderless" />
         <FrameLayout android:id="@+id/accountsCont" android:layout_width="48dp" android:layout_height="48dp"
             android:contentDescription="@string/settings" android:foreground="?attr/selectableItemBackgroundBorderless">
-            <TextView android:id="@+id/initial" android:layout_width="34dp" android:layout_height="34dp"
-                android:layout_gravity="center" android:gravity="center" android:background="@drawable/neptune_avatar"
-                android:textColor="?attr/colorOnPrimary" android:textStyle="bold" android:textSize="17sp"/>
-            <ImageView android:id="@+id/accounts" android:layout_width="34dp" android:layout_height="34dp"
-                android:layout_gravity="center" android:importantForAccessibility="no" />
+            <ImageView android:layout_width="40dp" android:layout_height="40dp"
+                android:layout_gravity="center" android:importantForAccessibility="no"
+                android:src="@drawable/neptune_art" android:scaleType="centerCrop"
+                android:background="@drawable/neptune_avatar" android:clipToOutline="true" />
         </FrameLayout>
     </LinearLayout>
     <TextView android:id="@+id/title" android:layout_width="match_parent"

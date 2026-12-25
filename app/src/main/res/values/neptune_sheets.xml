@@ -1,0 +1,14 @@
+<resources>
+    <style name="NeptuneSheetFast" parent="@android:style/Animation.Dialog">
+        <item name="android:windowEnterAnimation">@anim/neptune_sheet_fast_enter</item>
+        <item name="android:windowExitAnimation">@anim/neptune_sheet_fast_exit</item>
+    </style>
+    <style name="NeptuneSheetNormal" parent="@android:style/Animation.Dialog">
+        <item name="android:windowEnterAnimation">@anim/neptune_sheet_normal_enter</item>
+        <item name="android:windowExitAnimation">@anim/neptune_sheet_normal_exit</item>
+    </style>
+    <style name="NeptuneSheetSlow" parent="@android:style/Animation.Dialog">
+        <item name="android:windowEnterAnimation">@anim/neptune_sheet_slow_enter</item>
+        <item name="android:windowExitAnimation">@anim/neptune_sheet_slow_exit</item>
+    </style>
+</resources>

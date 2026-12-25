@@ -59,6 +59,8 @@ abstract class BaseSettingsFragment : Fragment() {
 
     companion object {
         fun PreferenceFragmentCompat.configure() {
+            setDivider(null)
+            setDividerHeight(0)
             listView?.apply {
                 clipToPadding = false
                 applyInsets { applyContentInsets(it) }

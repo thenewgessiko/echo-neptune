@@ -1,6 +1,8 @@
 package dev.brahmkshatriya.echo.ui.feed.viewholders
 
 import android.content.Context
+import dev.brahmkshatriya.echo.utils.ui.UiUtils.dpToPx
+import com.google.android.material.color.MaterialColors
 import android.graphics.drawable.Animatable
 import android.view.LayoutInflater
 import android.view.View
@@ -31,11 +33,32 @@ class MediaViewHolder(
     private val binding: ItemShelfMediaBinding = ItemShelfMediaBinding.inflate(
         LayoutInflater.from(parent.context), parent, false
     ),
+    fluid: Boolean = false,
 ) : FeedViewHolder<FeedType.Media>(binding.root) {
     var feed: FeedType.Media? = null
 
     init {
         binding.coverContainer.cover.clipToOutline = true
+        if (fluid) with(binding) {
+            val ctx = root.context
+            root.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                marginStart = 2.dpToPx(ctx)
+                marginEnd = marginStart
+                topMargin = 5.dpToPx(ctx)
+                bottomMargin = topMargin
+            }
+            root.setBackgroundResource(R.drawable.neptune_card)
+            root.clipToOutline = true
+            val pad = 8.dpToPx(ctx)
+            root.setPadding(2.dpToPx(ctx), pad, pad, pad)
+            title.setTypeface(title.typeface, android.graphics.Typeface.BOLD)
+            subtitle.alpha = .82f
+            (more.parent as View).updateLayoutParams<ViewGroup.MarginLayoutParams> { marginEnd = 0 }
+            more.backgroundTintList = android.content.res.ColorStateList.valueOf(
+                MaterialColors.getColor(root, com.google.android.material.R.attr.colorSecondaryContainer))
+            more.iconTint = android.content.res.ColorStateList.valueOf(
+                MaterialColors.getColor(root, com.google.android.material.R.attr.colorOnSecondaryContainer))
+        }
         binding.root.setOnClickListener {
             when (val item = feed?.item) {
                 is Track -> {

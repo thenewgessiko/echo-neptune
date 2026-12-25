@@ -2,6 +2,8 @@ package dev.brahmkshatriya.echo.ui.feed
 
 import dev.brahmkshatriya.echo.ui.player.pressMotion
 import android.view.LayoutInflater
+import android.widget.LinearLayout
+import dev.brahmkshatriya.echo.utils.ui.UiUtils.dpToPx
 import dev.brahmkshatriya.echo.utils.image.ImageUtils.loadWithThumb
 import android.view.ViewGroup
 import androidx.core.view.isVisible
@@ -20,7 +22,8 @@ import dev.brahmkshatriya.echo.utils.ui.scrolling.ScrollAnimViewHolder
 class ButtonsAdapter(
     private val viewModel: FeedData,
     private val listener: FeedClickListener,
-    private val getAllLoaded: () -> List<Track>
+    private val getAllLoaded: () -> List<Track>,
+    private val fluid: Boolean = false
 ) : ScrollAnimRecyclerAdapter<ButtonsAdapter.ViewHolder>(), GridAdapter {
     fun refreshSpotlight() {
         if (buttons?.feedId == "home") notifyItemChanged(0, "spotlight")
@@ -33,7 +36,7 @@ class ButtonsAdapter(
 
     override fun getItemCount() = 1
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
-        ViewHolder(parent, viewModel, listener, getAllLoaded)
+        ViewHolder(parent, viewModel, listener, getAllLoaded, fluid)
 
     var buttons: FeedData.Buttons? = null
         set(value) {
@@ -58,12 +61,33 @@ class ButtonsAdapter(
         private val viewModel: FeedData,
         private val listener: FeedClickListener,
         private val getAllLoaded: () -> List<Track>,
+        private val fluid: Boolean,
         private val binding: ItemFeedButtonsBinding = ItemFeedButtonsBinding.inflate(
             LayoutInflater.from(parent.context), parent, false
         )
     ) : ScrollAnimViewHolder(binding.root) {
 
         private var feed: FeedData.Buttons? = null
+
+        private val tools = if (fluid) with(binding) {
+            val ctx = root.context
+            val row = LinearLayout(ctx)
+            root.addView(row, root.indexOfChild(buttonGroup) + 1,
+                LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12.dpToPx(ctx) })
+            listOf(searchToggleButton, sortToggleButton).forEach { button ->
+                buttonGroup.removeView(button)
+                button.scaleX = 1f
+                button.text = button.contentDescription
+                button.iconPadding = 8.dpToPx(ctx)
+                button.cornerRadius = 18.dpToPx(ctx)
+                button.setPaddingRelative(10.dpToPx(ctx), 0, 10.dpToPx(ctx), 0)
+                row.addView(button, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                    marginStart = 3.dpToPx(ctx)
+                    marginEnd = marginStart
+                })
+            }
+            row
+        } else null
 
         init {
             binding.searchToggleButton.addOnCheckedChangeListener { _, isChecked ->
@@ -145,6 +169,8 @@ class ButtonsAdapter(
             binding.searchToggleButton.isChecked = viewModel.searchToggled
             binding.searchBarText.setText(viewModel.searchQuery)
             binding.chipGroup.configure(feed?.sortState)
+            tools?.isVisible = buttons.showSearch || buttons.showSort
+            if (fluid) binding.buttonGroup.isVisible = buttons.showPlayAndShuffle
             if (!showButtons) return
             binding.playButton.isVisible = buttons.showPlayAndShuffle
             binding.shuffleButton.isVisible = buttons.showPlayAndShuffle

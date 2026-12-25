@@ -27,7 +27,7 @@
             android:clickable="false"
             android:visibility="gone"
             app:use_controller="false"
-            app:show_buffering="always" />
+            app:show_buffering="never" />
 
         <include
             android:id="@+id/bgPanel"

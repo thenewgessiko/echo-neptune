@@ -7,10 +7,7 @@ import android.os.Build.VERSION.RELEASE
 import android.os.Build.VERSION.SDK_INT
 import android.os.Bundle
 import android.view.View
-import android.view.ViewGroup.LayoutParams.MATCH_PARENT
-import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import androidx.core.view.isVisible
-import androidx.core.view.updateLayoutParams
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dev.brahmkshatriya.echo.MainApplication.Companion.getCurrentLanguage
@@ -38,7 +35,6 @@ import dev.brahmkshatriya.echo.utils.ContextUtils.copyToClipboard
 import dev.brahmkshatriya.echo.utils.ContextUtils.getArch
 import dev.brahmkshatriya.echo.utils.ContextUtils.getSettings
 import dev.brahmkshatriya.echo.utils.ContextUtils.observe
-import dev.brahmkshatriya.echo.utils.ui.UiUtils.configureBottomBar
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 
 class SettingsBottomSheet : BottomSheetDialogFragment(R.layout.dialog_settings) {
@@ -139,9 +135,9 @@ class SettingsBottomSheet : BottomSheetDialogFragment(R.layout.dialog_settings) 
             requireActivity().openLink("https://github.com/$repo/graphs/contributors")
         }
 
-        binding.donate.setOnClickListener {
+        val followProject = View.OnClickListener {
             dismiss()
-            requireActivity().openLink("https://ko-fi.com/brahmkshatriya")
+            requireActivity().openLink(getString(R.string.neptune_telegram_url))
         }
 
         binding.discord.setOnClickListener {
@@ -154,10 +150,8 @@ class SettingsBottomSheet : BottomSheetDialogFragment(R.layout.dialog_settings) 
             requireActivity().openLink("https://github.com/$repo")
         }
 
-        binding.telegram.setOnClickListener {
-            dismiss()
-            requireActivity().openLink("https://t.me/echo_extension")
-        }
+        binding.followNeptune.setOnClickListener(followProject)
+        binding.telegram.setOnClickListener(followProject)
 
         binding.version.run {
             val version = appVersion()
@@ -184,7 +178,6 @@ class SettingsBottomSheet : BottomSheetDialogFragment(R.layout.dialog_settings) 
             requireActivity().openLink("https://github.com/brahmkshatriya")
         }
 
-        configureBottomBar(binding.extensionBar)
         binding.extensionsCont.setOnClickListener {
             dismiss()
             ExtensionsListBottomSheet.newInstance(ExtensionType.MUSIC)
@@ -218,8 +211,10 @@ class SettingsBottomSheet : BottomSheetDialogFragment(R.layout.dialog_settings) 
             LoginUserListBottomSheet().show(parentFragmentManager, null)
         }
         observe(viewModel.allUsersWithClient) { (ext, isLoginClient, all) ->
-            binding.extensionBar.updateLayoutParams {
-                width = if (isLoginClient) MATCH_PARENT else WRAP_CONTENT
+            binding.currentExtensionName.run {
+                isVisible = !isLoginClient
+                text = ext?.metadata?.name ?: getString(R.string.extensions)
+                setOnClickListener { binding.extensionsCont.performClick() }
             }
             binding.currentAccountName.run {
                 isVisible = isLoginClient

@@ -25,6 +25,8 @@ import dev.brahmkshatriya.echo.ui.common.UiViewModel.Companion.setupPlayerBehavi
 import dev.brahmkshatriya.echo.ui.extensions.ExtensionsViewModel.Companion.configureExtensionsUpdater
 import dev.brahmkshatriya.echo.ui.main.MainFragment
 import dev.brahmkshatriya.echo.ui.player.PlayerFragment
+import dev.brahmkshatriya.echo.ui.player.motionEnabled
+import dev.brahmkshatriya.echo.ui.player.motionMs
 import dev.brahmkshatriya.echo.ui.player.PlayerFragment.Companion.PLAYER_COLOR
 import dev.brahmkshatriya.echo.utils.ContextUtils.getSettings
 import dev.brahmkshatriya.echo.utils.PermsUtils.checkAppPermissions
@@ -81,6 +83,23 @@ open class MainActivity : AppCompatActivity() {
             this, applyUiChanges(this, uiViewModel)
         )
 
+        supportFragmentManager.registerFragmentLifecycleCallbacks(
+            object : androidx.fragment.app.FragmentManager.FragmentLifecycleCallbacks() {
+                override fun onFragmentViewCreated(
+                    fm: androidx.fragment.app.FragmentManager, f: androidx.fragment.app.Fragment,
+                    v: android.view.View, savedInstanceState: Bundle?
+                ) {
+                    if (f !is com.google.android.material.bottomsheet.BottomSheetDialogFragment) return
+                    val style = when {
+                        !v.motionEnabled() -> 0
+                        v.context.motionMs(100) < 85 -> R.style.NeptuneSheetFast
+                        v.context.motionMs(100) > 115 -> R.style.NeptuneSheetSlow
+                        else -> R.style.NeptuneSheetNormal
+                    }
+                    f.dialog?.window?.setWindowAnimations(style)
+                }
+            }, true
+        )
         setContentView(binding.root)
         if (savedInstanceState == null && getSettings().getBoolean(dev.brahmkshatriya.echo.utils.ui.AnimationUtils.ANIMATIONS_KEY, true) &&
             intent.action == android.content.Intent.ACTION_MAIN &&

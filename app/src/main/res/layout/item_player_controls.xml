@@ -37,7 +37,7 @@
                 android:gravity="bottom"
                 android:maxLines="1"
                 android:minHeight="32dp"
-                android:textSize="31sp"
+                android:textSize="26sp"
                 android:letterSpacing="-0.035"
                 android:fontFamily="sans-serif-black"
                 android:textStyle="bold"
@@ -48,19 +48,19 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
-                android:maxLines="1"
-                android:paddingBottom="8dp"
+                android:maxLines="2"
+                android:paddingBottom="6dp"
                 android:textColorLink="@color/button_player"
-                android:textSize="18sp"
+                android:textSize="16sp"
                 tools:text="@tools:sample/lorem/random" />
         </LinearLayout>
 
         <com.google.android.material.checkbox.MaterialCheckBox
             android:id="@+id/trackHeart"
-            android:layout_width="64dp"
-            android:layout_height="64dp"
-            android:layout_marginEnd="-10dp"
-            android:background="@drawable/ripple_60dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/neptune_favorite"
             android:button="@drawable/anim_heart_40dp"
             android:contentDescription="@string/like"
             app:buttonTint="@color/button_player" />
@@ -84,15 +84,16 @@
         tools:text="Neptune • FLAC" />
 
     <FrameLayout
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="-5dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginHorizontal="14dp"
+        android:background="@drawable/neptune_timeline"
         android:clipToPadding="false"
-        android:paddingHorizontal="12dp"
-        android:translationZ="-1dp">
+        android:paddingHorizontal="6dp">
 
         <FrameLayout
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content">
 
             <dev.brahmkshatriya.echo.ui.player.NeptuneProgress
@@ -110,13 +111,13 @@
                 android:layout_marginStart="-3dp"
                 android:layout_marginEnd="-3dp"
                 android:contentDescription="@string/seekbar"
-                android:paddingVertical="24dp"
+                android:paddingVertical="0dp"
                 android:value="0.5"
                 app:labelBehavior="gone"
-                app:minTouchTargetSize="72dp"
+                app:minTouchTargetSize="48dp"
                 app:thumbColor="?attr/colorTertiary"
-                app:thumbHeight="20dp"
-                app:thumbWidth="6dp"
+                app:thumbHeight="16dp"
+                app:thumbWidth="16dp"
                 app:trackColorActive="@android:color/transparent"
                 app:trackColorInactive="@android:color/transparent"
                 app:trackHeight="2dp"
@@ -153,14 +154,14 @@
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="0dp"
-        android:paddingHorizontal="4dp">
+        android:layout_marginTop="10dp"
+        android:paddingHorizontal="16dp">
 
         <com.google.android.material.checkbox.MaterialCheckBox
             android:id="@+id/trackShuffle"
-            android:layout_width="64dp"
-            android:layout_height="64dp"
-            android:background="@drawable/ripple_60dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/neptune_transport"
             android:button="@drawable/anim_shuffle"
             android:contentDescription="@string/shuffle"
             android:elevation="2dp"
@@ -200,27 +201,33 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent">
 
-            <dev.brahmkshatriya.echo.ui.player.NeptuneBloom android:id="@+id/bloom"
-                android:layout_width="match_parent" android:layout_height="match_parent"
-                android:importantForAccessibility="no" />
-            <com.google.android.material.progressindicator.CircularProgressIndicator
+            <com.google.android.material.loadingindicator.LoadingIndicator
                 android:id="@+id/playingIndicator"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clickable="false"
-                android:indeterminate="true"
-                app:indicatorSize="64dp" />
+                android:visibility="invisible"
+                android:contentDescription="@string/loading"
+                app:indicatorSize="48dp" />
 
-            <com.google.android.material.checkbox.MaterialCheckBox
-                android:id="@+id/trackPlayPause"
+            <FrameLayout
+                android:id="@+id/playReveal"
                 android:layout_width="72dp"
-                android:layout_height="72dp"
-                android:background="@null"
-                android:button="@drawable/anim_play_pause_48dp"
-                android:checked="true"
-                android:contentDescription="@string/play"
-                app:buttonTint="@color/button_player"
-                tools:ignore="DuplicateSpeakableTextCheck" />
+                android:layout_height="72dp">
+                <dev.brahmkshatriya.echo.ui.player.NeptuneBloom android:id="@+id/bloom"
+                    android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:importantForAccessibility="no" />
+                <com.google.android.material.checkbox.MaterialCheckBox
+                    android:id="@+id/trackPlayPause"
+                    android:layout_width="72dp"
+                    android:layout_height="72dp"
+                    android:background="@null"
+                    android:button="@drawable/anim_play_pause_48dp"
+                    android:checked="true"
+                    android:contentDescription="@string/play"
+                    app:buttonTint="@color/button_player"
+                    tools:ignore="DuplicateSpeakableTextCheck" />
+            </FrameLayout>
         </FrameLayout>
 
         <com.google.android.material.button.MaterialButton
@@ -244,9 +251,9 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/trackRepeat"
             style="?attr/materialIconButtonStyle"
-            android:layout_width="64dp"
-            android:layout_height="64dp"
-            android:background="@drawable/ripple_60dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/neptune_transport"
             android:contentDescription="@string/repeat"
             android:elevation="2dp"
             android:outlineProvider="none"

@@ -25,7 +25,7 @@
             android:layout_height="match_parent"
             android:clickable="false"
             android:visibility="gone"
-            app:show_buffering="always"
+            app:show_buffering="never"
             app:use_controller="false" />
 
         <include
@@ -91,7 +91,7 @@
 
                 <com.google.android.material.appbar.MaterialToolbar
                     android:id="@+id/expanded_toolbar"
-                    style="@style/PlayerToolbarStyle" />
+                    style="@style/PlayerToolbarStyle" app:menu="@menu/neptune_player" />
 
                 <include
                     android:id="@+id/player_controls"

@@ -1,6 +1,7 @@
 package dev.brahmkshatriya.echo.utils.ui
 
 import android.animation.ValueAnimator
+import dev.brahmkshatriya.echo.ui.player.motionEnabled
 import dev.brahmkshatriya.echo.ui.player.motionMs
 import android.content.Context
 import android.content.Context.MODE_PRIVATE
@@ -174,22 +175,25 @@ object AnimationUtils {
             view.setBackgroundColor(color)
         }
 
-        if (view.animations) {
-//        val transitionName = arguments?.getString("transitionName")
-//        if (transitionName != null) {
-//            view.transitionName = transitionName
-//            val transition = MaterialContainerTransform().apply {
-//                drawingViewId = id
-//                setAllContainerColors(color)
-//                duration = view.animationDuration
-//            }
-//            sharedElementEnterTransition = transition
-//        }
+        if (view.motionEnabled()) {
             (view as? ViewGroup)?.isTransitionGroup = true
-            exitTransition = MaterialSharedAxis(axis, true)
-            reenterTransition = MaterialSharedAxis(axis, false)
-            enterTransition = MaterialSharedAxis(axis, true)
-            returnTransition = MaterialSharedAxis(axis, false)
+            fun motion(forward: Boolean) = MaterialSharedAxis(axis, forward).apply {
+                duration = view.context.motionMs(if (forward) 410L else 320L)
+                interpolator = MotionUtils.resolveThemeInterpolator(view.context,
+                    com.google.android.material.R.attr.motionEasingEmphasizedInterpolator,
+                    FastOutSlowInInterpolator())
+                if (axis == MaterialSharedAxis.Z) {
+                    val edge = if (forward) android.view.Gravity.BOTTOM else android.view.Gravity.TOP
+                    addAdditionalAnimatorProvider(
+                        com.google.android.material.transition.SlideDistanceProvider(edge).apply {
+                            slideDistance = (18 * view.resources.displayMetrics.density).toInt()
+                        })
+                }
+            }
+            exitTransition = motion(true)
+            reenterTransition = motion(false)
+            enterTransition = motion(true)
+            returnTransition = motion(false)
 
             postponeEnterTransition()
             view.doOnPreDraw { startPostponedEnterTransition() }

@@ -15,7 +15,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
-import android.widget.ProgressBar
 import androidx.annotation.OptIn
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.graphics.drawable.toBitmap
@@ -275,9 +274,12 @@ class PlayerFragment : Fragment() {
             else if (it == STATE_COLLAPSED) emit(uiViewModel.playerBgVisible, false)
         }
 
-        binding.playerControls.root.doOnLayout {
-            uiViewModel.playerControlsHeight.value = it.height
-            adapter.playerControlsHeightUpdated()
+        binding.playerControls.root.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+            val height = bottom - top
+            if (height > 0 && height != uiViewModel.playerControlsHeight.value) {
+                uiViewModel.playerControlsHeight.value = height
+                adapter.playerControlsHeightUpdated()
+            }
         }
         observe(uiViewModel.playerBgVisible) {
             binding.fgContainer.animateVisibility(!it)
@@ -412,10 +414,12 @@ class PlayerFragment : Fragment() {
                 playPauseListener.enabled = true
             }
         }
-        observe(viewModel.buffering) {
-            binding.playerControls.playingIndicator.alpha = if (it) 1f else 0f
-            binding.playerCollapsedContainer.collapsedPlayingIndicator.alpha = if (it) 1f else 0f
+        fun renderBuffering(loading: Boolean) {
+            binding.playerControls.run { playReveal.swapLoading(playingIndicator, loading) }
+            binding.playerCollapsedContainer.run { miniReveal.swapLoading(collapsedPlayingIndicator, loading) }
         }
+        renderBuffering(viewModel.buffering.value)
+        observe(viewModel.buffering) { renderBuffering(it) }
 
         observe(viewModel.progress) { (curr, buff) ->
             binding.playerCollapsedContainer.run {
@@ -526,7 +530,7 @@ class PlayerFragment : Fragment() {
                     else sources.getOrNull(index ?: 0)?.title
                 }?.takeIf { it.isNotBlank() }
                 val format = tracks?.selectedAudioLabel()
-                trackSubtitle.text = listOfNotNull(source, format).distinct().joinToString(" • ")
+                trackSubtitle.text = listOfNotNull(source, format, tracks?.let { with(dev.brahmkshatriya.echo.ui.player.quality.FormatUtils) { it.sampleRateLabel() } }).distinct().joinToString(" · ")
                     .ifBlank { details.firstOrNull() ?: getString(R.string.unknown_quality) }
                 trackSubtitle.contentDescription = details.joinToString(", ").ifBlank { trackSubtitle.text.toString() }
             }
@@ -558,8 +562,6 @@ class PlayerFragment : Fragment() {
                 else binding?.bgImage?.setImageDrawable(null)
             }
         }
-        val bufferView =
-            binding?.playerView?.findViewById<ProgressBar>(androidx.media3.ui.R.id.exo_buffering)
         observe(uiViewModel.playerColors) {
             val context = requireContext()
             if (context.isPlayerColor() && context.isDynamic()) {
@@ -594,7 +596,6 @@ class PlayerFragment : Fragment() {
                         start()
                     }
                 } else tint(1f)
-                bufferView?.indeterminateDrawable?.setTint(colors.accent)
                 expandedToolbar.run {
                     setTitleTextColor(colors.onBackground)
                     setSubtitleTextColor(colors.onBackground)
@@ -614,13 +615,17 @@ class PlayerFragment : Fragment() {
                 wave.accent = colors.accent
                 bloom.accent = colors.accent
                 trackPlayPause.buttonTintList = ColorStateList.valueOf(colors.background)
-                playingIndicator.setIndicatorColor(colors.background)
+                playingIndicator.setIndicatorColor(colors.accent)
                 seekBar.thumbTintList = ColorStateList.valueOf(colors.accent)
                 trackSubtitle.setTextColor(colors.onBackground)
                 trackSubtitle.compoundDrawableTintList = ColorStateList.valueOf(colors.onBackground)
+                trackHeart.backgroundTintList = ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                    intArrayOf(colors.accent, androidx.core.graphics.ColorUtils.setAlphaComponent(colors.onBackground, 32))
+                )
                 trackHeart.buttonTintList = ColorStateList(
                     arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                    intArrayOf(colors.accent, colors.onBackground)
+                    intArrayOf(colors.background, colors.onBackground)
                 )
                 trackCurrentTime.setTextColor(colors.onBackground)
                 trackTotalTime.setTextColor(colors.onBackground)
@@ -634,8 +639,32 @@ class PlayerFragment : Fragment() {
         val track = item.track
         val extId = item.extensionId
         expandedToolbar.run {
-            title = context.getString(R.string.neptune_now)
-            subtitle = null
+            // Queue context takes precedence over album metadata and the like flag.
+            val origin = item.context
+            val label = when (origin) {
+                null, is dev.brahmkshatriya.echo.common.models.Track -> context.getString(R.string.single)
+                else -> origin.title
+            }
+            title = context.getString(if (label.isBlank()) R.string.neptune_now else R.string.neptune_from)
+            subtitle = label.takeIf { it.isNotBlank() }
+            for (index in 0 until childCount) {
+                when (val child = getChildAt(index)) {
+                    is android.widget.TextView -> if (child.text == title) {
+                        child.setBackgroundResource(R.drawable.neptune_source)
+                        val x = 12.dpToPx(context)
+                        val y = 4.dpToPx(context)
+                        child.setPadding(x, y, x, y)
+                    } else {
+                        child.ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
+                        child.isSelected = true
+                    }
+                    is android.widget.ImageButton -> child.setBackgroundResource(R.drawable.neptune_transport)
+                }
+            }
+            doOnLayout {
+                it.findViewById<View>(R.id.neptuneVolume)?.setBackgroundResource(R.drawable.neptune_transport)
+                it.findViewById<View>(R.id.menu_more)?.setBackgroundResource(R.drawable.neptune_transport)
+            }
             setOnMenuItemClickListener {
                 if (it.itemId == R.id.neptuneVolume) {
                     (activity as? dev.brahmkshatriya.echo.MainActivity)?.volumePanel?.show()

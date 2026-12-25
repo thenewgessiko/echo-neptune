@@ -87,7 +87,7 @@ class FeedAdapter(
             HorizontalList -> HorizontalListViewHolder(parent, listener, viewPool)
             Category -> CategoryViewHolder(parent, listener)
             CategoryGrid -> CategoryViewHolder(parent, listener)
-            Media -> MediaViewHolder(parent, listener, ::getAllTracks)
+            Media -> MediaViewHolder(parent, listener, ::getAllTracks, fluid = takeFullScreen)
             MediaGrid -> MediaGridViewHolder(parent, listener, ::getAllTracks)
             Video -> VideoViewHolder(parent, listener, ::getAllTracks)
             VideoHorizontal -> VideoHorizontalViewHolder(parent, listener, ::getAllTracks)
@@ -159,7 +159,7 @@ class FeedAdapter(
         }
         fragment.observe(viewModel.tabsFlow) { tabs.data = it }
         fragment.observe(viewModel.selectedTabIndexFlow) { tabs.selected = it }
-        val buttons = ButtonsAdapter(viewModel, listener, ::getAllTracks)
+        val buttons = ButtonsAdapter(viewModel, listener, ::getAllTracks, takeFullScreen)
         if (fragment is dev.brahmkshatriya.echo.ui.main.HomeFragment) {
             fragment.observe(onPagesUpdatedFlow) { buttons.refreshSpotlight() }
         }

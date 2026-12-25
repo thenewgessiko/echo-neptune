@@ -6,10 +6,14 @@ import android.media.AudioManager
 import android.media.AudioManager.STREAM_MUSIC
 import android.view.Gravity
 import android.view.View
-import android.view.animation.OvershootInterpolator
+import android.animation.ValueAnimator
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.view.animation.PathInterpolator
+import androidx.core.graphics.ColorUtils
 import android.widget.*
 import com.google.android.material.color.MaterialColors
-import com.google.android.material.slider.Slider
 import dev.brahmkshatriya.echo.MainActivity
 import dev.brahmkshatriya.echo.R
 import dev.brahmkshatriya.echo.ui.player.motionEnabled
@@ -21,7 +25,11 @@ class NeptuneVolume(private val host: MainActivity) {
     private val audio = host.getSystemService(AudioManager::class.java)
     private val container get() = host.findViewById<FrameLayout>(android.R.id.content)
     private var panel: LinearLayout? = null
-    private lateinit var slider: Slider
+    private lateinit var slider: VolumeTrack
+    private var levelMotion: ValueAnimator? = null
+    private var exiting = false
+    private var sideOffset = 0f
+    private var shownPercent = -1
     private lateinit var percent: TextView
     private lateinit var mute: ImageButton
     private var previous = 0
@@ -30,14 +38,47 @@ class NeptuneVolume(private val host: MainActivity) {
     private val available get() = !audio.isVolumeFixed && audio.mode == AudioManager.MODE_NORMAL
     private fun dp(value: Int) = (value * host.resources.displayMetrics.density).roundToInt()
     private val hide = Runnable {
-        panel?.run {
-            if (motionEnabled()) animate().alpha(0f).scaleY(.9f).setDuration(host.motionMs(180))
-                .withEndAction { dismiss() }.start()
-            else dismiss()
+        panel?.let { box ->
+            if (dragging) return@let
+            if (!box.motionEnabled()) dismiss()
+            else {
+                exiting = true
+                box.animate().cancel()
+                box.animate().translationX(sideOffset).alpha(0f).scaleY(.88f).scaleX(.91f)
+                    .setInterpolator(PathInterpolator(.4f, 0f, .8f, .45f))
+                    .setDuration(host.motionMs(215))
+                    .withEndAction { if (panel === box && exiting) dismiss() }.start()
+            }
         }
     }
 
+    private fun reveal(box: View, fresh: Boolean) {
+        box.removeCallbacks(hide)
+        if (!fresh && !exiting) return
+        exiting = false
+        box.animate().cancel()
+        if (!box.motionEnabled()) {
+            box.alpha = 1f
+            box.scaleY = 1f
+            box.scaleX = 1f
+            box.translationX = 0f
+            return
+        }
+        if (fresh) {
+            box.translationX = sideOffset
+            box.scaleY = .8f
+            box.scaleX = .9f
+            box.alpha = 0f
+        }
+        box.animate().translationX(0f).alpha(1f).scaleY(1f).scaleX(1f)
+            .setInterpolator(PathInterpolator(.18f, .86f, .24f, 1f))
+            .setDuration(host.motionMs(340)).start()
+    }
+
     fun dismiss() {
+        exiting = false
+        levelMotion?.cancel()
+        levelMotion = null
         panel?.let {
             it.removeCallbacks(hide)
             it.animate().cancel()
@@ -45,14 +86,25 @@ class NeptuneVolume(private val host: MainActivity) {
         }
         panel = null
         dragging = false
+        shownPercent = -1
+    }
+
+    private fun paintLevel(fraction: Float) {
+        slider.fill = fraction.coerceIn(0f, 1f)
+        val n = (slider.fill * 100).roundToInt()
+        if (n != shownPercent) {
+            shownPercent = n
+            percent.text = "$n%"
+        }
     }
 
     fun adjust(up: Boolean): Boolean {
         if (!available) return false
+        val before = audio.getStreamVolume(STREAM_MUSIC)
         val direction = if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER
         try { audio.adjustStreamVolume(STREAM_MUSIC, direction, 0) }
         catch (_: SecurityException) { return false }
-        show()
+        show(before)
         return true
     }
 
@@ -62,26 +114,30 @@ class NeptuneVolume(private val host: MainActivity) {
         show()
     }
 
-    fun show() {
+    fun show(before: Int? = null) {
         if (!available) {
             audio.adjustStreamVolume(STREAM_MUSIC, AudioManager.ADJUST_SAME, AudioManager.FLAG_SHOW_UI)
             return
         }
         val fresh = panel == null
         val box = panel ?: create().also { panel = it }
-        box.removeCallbacks(hide)
-        box.animate().cancel()
-        if (fresh && box.motionEnabled()) {
-            box.scaleY = .77f
-            box.alpha = 0f
-            box.animate().alpha(1f).scaleY(1f).setInterpolator(OvershootInterpolator(1.1f))
-                .setDuration(host.motionMs(260)).start()
-        } else { box.alpha = 1f; box.scaleY = 1f }
-        val level = audio.getStreamVolume(STREAM_MUSIC)
+        reveal(box, fresh)
         val limit = max
-        slider.valueTo = limit.toFloat()
-        slider.value = level.coerceIn(0, limit).toFloat()
-        percent.text = java.text.NumberFormat.getPercentInstance().format(level.toDouble() / limit)
+        val level = audio.getStreamVolume(STREAM_MUSIC).coerceIn(0, limit)
+        val target = level.toFloat() / limit
+        slider.max = limit
+        slider.progress = level
+        levelMotion?.cancel()
+        val from = if (fresh) (before ?: level).coerceIn(0, limit).toFloat() / limit else slider.fill
+        if (!dragging && box.motionEnabled() && from != target) {
+            paintLevel(from)
+            levelMotion = ValueAnimator.ofFloat(from, target).apply {
+                duration = host.motionMs(185)
+                interpolator = PathInterpolator(.15f, .65f, .25f, 1f)
+                addUpdateListener { paintLevel(it.animatedValue as Float) }
+                start()
+            }
+        } else paintLevel(target)
         mute.setImageResource(if (level == 0) R.drawable.neptune_mute else R.drawable.neptune_volume)
         val timeout = if (android.os.Build.VERSION.SDK_INT >= 29)
             host.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
@@ -98,35 +154,38 @@ class NeptuneVolume(private val host: MainActivity) {
         box.elevation = dp(14).toFloat()
         box.isClickable = true
         box.background = GradientDrawable().apply {
-            cornerRadius = dp(32).toFloat()
+            cornerRadius = dp(34).toFloat()
             setColor(surface)
         }
+        val foreground = MaterialColors.getColor(container, com.google.android.material.R.attr.colorOnSurface)
         percent = TextView(host).apply {
             gravity = Gravity.CENTER
             textSize = 14f
-            setTextColor(accent)
+            setTextColor(foreground)
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
         }
-        box.addView(percent, dp(64), dp(44))
-        val length = (container.height - dp(180)).coerceIn(dp(80), dp(188))
-        slider = Slider(host).apply {
+        val length = (container.height - dp(180)).coerceIn(dp(80), dp(202))
+        slider = VolumeTrack(host, accent, ColorUtils.blendARGB(surface, foreground, .11f)).apply {
             contentDescription = host.getString(R.string.neptune_volume)
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             rotation = -90f
-            valueTo = max.toFloat()
-            stepSize = 1f
-            labelBehavior = com.google.android.material.slider.LabelFormatter.LABEL_GONE
-            addOnChangeListener { _, level, user -> if (user) set(level.roundToInt()) }
-            addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
-                override fun onStartTrackingTouch(slider: Slider) {
-                    dragging = true
-                    box.removeCallbacks(hide)
+            setPadding(0, 0, 0, 0)
+            thumb = null
+            background = null
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(view: SeekBar, value: Int, user: Boolean) {
+                    if (user) this@NeptuneVolume.set(value)
                 }
-                override fun onStopTrackingTouch(slider: Slider) { dragging = false; show() }
+                override fun onStartTrackingTouch(view: SeekBar) {
+                    dragging = true
+                    levelMotion?.cancel()
+                    reveal(box, false)
+                }
+                override fun onStopTrackingTouch(view: SeekBar) { dragging = false; show() }
             })
         }
         val track = FrameLayout(host)
         track.addView(slider, FrameLayout.LayoutParams(length, dp(56), Gravity.CENTER))
-        box.addView(track, dp(64), length)
         mute = ImageButton(host).apply {
             setBackgroundColor(0)
             imageTintList = ColorStateList.valueOf(accent)
@@ -137,16 +196,48 @@ class NeptuneVolume(private val host: MainActivity) {
                 else set(previous.coerceAtLeast(1))
             }
         }
-        box.addView(mute, dp(56), dp(52))
+        box.addView(mute, dp(56), dp(48))
+        box.addView(track, dp(74), length)
+        box.addView(percent, dp(74), dp(44))
         val left = host.getSettings().getBoolean("neptune_left", false)
         val side = if (left) Gravity.LEFT else Gravity.RIGHT
-        val params = FrameLayout.LayoutParams(dp(64), -2, Gravity.CENTER_VERTICAL or side)
+        val params = FrameLayout.LayoutParams(dp(74), -2, Gravity.CENTER_VERTICAL or side)
         val insets = androidx.core.view.ViewCompat.getRootWindowInsets(container)?.getInsets(
             androidx.core.view.WindowInsetsCompat.Type.systemBars() or
                 androidx.core.view.WindowInsetsCompat.Type.displayCutout())
         params.leftMargin = dp(12) + (insets?.left ?: 0)
         params.rightMargin = dp(12) + (insets?.right ?: 0)
+        sideOffset = if (left) -(dp(74) + params.leftMargin).toFloat()
+            else (dp(74) + params.rightMargin).toFloat()
+        params.topMargin = -minOf(dp(118), ((container.height - length - dp(200)) / 3).coerceAtLeast(0))
         container.addView(box, params)
         return box
+    }
+
+    // The SeekBar supplies touch, keyboard and accessibility. Only its fill is animated.
+    private class VolumeTrack(host: MainActivity, val accent: Int, val trough: Int) :
+        androidx.appcompat.widget.AppCompatSeekBar(host) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val outlinePath = Path()
+        var fill = 0f
+            set(value) { field = value; invalidate() }
+
+        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+            super.onSizeChanged(w, h, oldw, oldh)
+            val radius = 14f * resources.displayMetrics.density
+            outlinePath.rewind()
+            outlinePath.addRoundRect(0f, h / 2f - radius, w.toFloat(), h / 2f + radius,
+                radius, radius, Path.Direction.CW)
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            paint.color = trough
+            canvas.drawPath(outlinePath, paint)
+            val saved = canvas.save()
+            canvas.clipRect(0f, 0f, width * fill, height.toFloat())
+            paint.color = accent
+            canvas.drawPath(outlinePath, paint)
+            canvas.restoreToCount(saved)
+        }
     }
 }
