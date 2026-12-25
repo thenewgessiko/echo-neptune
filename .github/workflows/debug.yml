@@ -21,37 +21,13 @@ jobs:
           distribution: zulu
           java-version: '17'
           cache: gradle
-      - name: Build universal and standalone ABI APKs
-        run: bash gradlew :app:assembleDebug -PneptuneAbiSplits=true --stacktrace
-      - name: Validate and name APKs
+      - name: Build single universal APK
+        run: bash gradlew :app:assembleDebug --stacktrace
+      - name: Verify the universal APK
         run: python3 .github/scripts/package-dev-apks.py app/build/outputs/apk/debug dist "Echo-Neptune-dev-${{ github.run_number }}"
       - name: Upload universal
         uses: actions/upload-artifact@v4
         with:
           name: Echo-Neptune-dev-${{ github.run_number }}
           path: dist/*-universal.apk
-          if-no-files-found: error
-      - name: Upload arm64-v8a
-        uses: actions/upload-artifact@v4
-        with:
-          name: Echo-Neptune-dev-${{ github.run_number }}-arm64-v8a
-          path: dist/*-arm64-v8a.apk
-          if-no-files-found: error
-      - name: Upload armeabi-v7a
-        uses: actions/upload-artifact@v4
-        with:
-          name: Echo-Neptune-dev-${{ github.run_number }}-armeabi-v7a
-          path: dist/*-armeabi-v7a.apk
-          if-no-files-found: error
-      - name: Upload x86
-        uses: actions/upload-artifact@v4
-        with:
-          name: Echo-Neptune-dev-${{ github.run_number }}-x86
-          path: dist/*-x86.apk
-          if-no-files-found: error
-      - name: Upload x86_64
-        uses: actions/upload-artifact@v4
-        with:
-          name: Echo-Neptune-dev-${{ github.run_number }}-x86_64
-          path: dist/*-x86_64.apk
           if-no-files-found: error
