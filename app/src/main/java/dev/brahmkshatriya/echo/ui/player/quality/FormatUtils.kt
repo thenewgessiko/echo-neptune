@@ -40,7 +40,7 @@ object FormatUtils {
         return firstNotNullOfOrNull { trackGroup ->
             val index = (0 until trackGroup.length).firstNotNullOfOrNull { i ->
                 if (trackGroup.isTrackSelected(i)) i else null
-            } ?: return null
+            } ?: return@firstNotNullOfOrNull null
             trackGroup.getTrackFormat(index)
         }
     }
@@ -58,6 +58,9 @@ object FormatUtils {
         val select = trackGroups.indexOf(selected).takeIf { it != -1 }
         return trackGroups to select
     }
+
+    fun Tracks.selectedAudioLabel() = groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+        .getSelectedFormat()?.getMimeType()
 
     fun Tracks.getDetails(
         context: Context, server: Streamable.Media.Server?, index: Int?,

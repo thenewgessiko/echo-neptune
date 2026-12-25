@@ -9,7 +9,7 @@
     <string name="blacklist_folders">Cartelle escluse</string>
     <string name="repeat_off">Ripetizione disattivata</string>
     <string name="repeat_all">Ripeti tutto</string>
-    <string name="home">Principale</string>
+    <string name="home">Home</string>
     <string name="search">Cerca</string>
     <string name="library">Libreria</string>
     <string name="extension_x_not_found">Estensione %1$s non trovata</string>

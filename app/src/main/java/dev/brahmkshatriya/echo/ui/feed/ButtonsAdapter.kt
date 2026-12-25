@@ -111,6 +111,13 @@ class ButtonsAdapter(
                 data.buttons.customTrackList ?: getAllLoaded() else emptyList()
             val index = tracks.indexOfFirst { it.isPlayable == Track.Playable.Yes && it.cover != null }
             spotlight.isVisible = index >= 0
+            val controls = data?.buttons?.run { showPlayAndShuffle || showSort || showSearch } == true
+            spotlightMore.isVisible = controls
+            buttonGroup.isVisible = controls && (!spotlight.isVisible || spotlightMore.isSelected)
+            spotlightMore.setOnClickListener {
+                it.isSelected = !it.isSelected
+                buttonGroup.isVisible = it.isSelected
+            }
             if (index < 0 || data == null) {
                 spotlight.setOnClickListener(null)
                 return@with
@@ -135,7 +142,6 @@ class ButtonsAdapter(
             binding.searchToggleButton.isChecked = viewModel.searchToggled
             binding.searchBarText.setText(viewModel.searchQuery)
             binding.chipGroup.configure(feed?.sortState)
-            binding.buttonGroup.isVisible = showButtons
             if (!showButtons) return
             binding.playButton.isVisible = buttons.showPlayAndShuffle
             binding.shuffleButton.isVisible = buttons.showPlayAndShuffle

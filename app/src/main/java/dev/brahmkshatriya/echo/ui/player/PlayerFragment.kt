@@ -67,6 +67,7 @@ import dev.brahmkshatriya.echo.ui.player.PlayerColors.Companion.defaultPlayerCol
 import dev.brahmkshatriya.echo.ui.player.PlayerColors.Companion.getColorsFrom
 import dev.brahmkshatriya.echo.ui.player.PlayerTrackAdapter.Companion.configureClicking
 import dev.brahmkshatriya.echo.ui.player.quality.FormatUtils.getDetails
+import dev.brahmkshatriya.echo.ui.player.quality.FormatUtils.selectedAudioLabel
 import dev.brahmkshatriya.echo.ui.player.quality.QualitySelectionBottomSheet
 import dev.brahmkshatriya.echo.utils.ContextUtils.emit
 import dev.brahmkshatriya.echo.utils.ContextUtils.getSettings
@@ -493,8 +494,15 @@ class PlayerFragment : Fragment() {
                 QualitySelectionBottomSheet().show(parentFragmentManager, null)
             }
             observe(viewModel.serverAndTracks) { (tracks, server, index) ->
-                trackSubtitle.text = tracks?.getDetails(requireContext(), server, index)
-                    ?.joinToString(" ⦿ ")?.takeIf { it.isNotBlank() }
+                val details = tracks?.getDetails(requireContext(), server, index).orEmpty()
+                val source = server?.run {
+                    if (merged) sources.singleOrNull()?.title
+                    else sources.getOrNull(index ?: 0)?.title
+                }?.takeIf { it.isNotBlank() }
+                val format = tracks?.selectedAudioLabel()
+                trackSubtitle.text = listOfNotNull(source, format).distinct().joinToString(" • ")
+                    .ifBlank { details.firstOrNull() ?: getString(R.string.unknown_quality) }
+                trackSubtitle.contentDescription = details.joinToString(", ").ifBlank { trackSubtitle.text.toString() }
             }
         }
     }
@@ -562,6 +570,11 @@ class PlayerFragment : Fragment() {
                 playingIndicator.setIndicatorColor(colors.background)
                 seekBar.thumbTintList = ColorStateList.valueOf(colors.accent)
                 trackSubtitle.setTextColor(colors.onBackground)
+                trackSubtitle.compoundDrawableTintList = ColorStateList.valueOf(colors.onBackground)
+                trackHeart.buttonTintList = ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                    intArrayOf(colors.accent, colors.onBackground)
+                )
                 trackCurrentTime.setTextColor(colors.onBackground)
                 trackTotalTime.setTextColor(colors.onBackground)
                 trackTitle.setTextColor(colors.onBackground)
@@ -574,9 +587,8 @@ class PlayerFragment : Fragment() {
         val track = item.track
         val extId = item.extensionId
         expandedToolbar.run {
-            val itemContext = item.context
-            title = context.getString(if (itemContext != null) R.string.playing_from else R.string.neptune_now)
-            subtitle = itemContext?.title
+            title = context.getString(R.string.neptune_now)
+            subtitle = null
             setOnMenuItemClickListener {
                 if (it.itemId != R.id.menu_more) return@setOnMenuItemClickListener false
                 onMoreClicked(item)

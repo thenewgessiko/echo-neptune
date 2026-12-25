@@ -10,7 +10,7 @@
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginHorizontal="8dp"
+        android:layout_marginHorizontal="16dp"
         android:layout_marginTop="@dimen/player_more_top_margin"
         android:layout_marginBottom="-2dp">
 
@@ -32,19 +32,23 @@
             app:singleSelection="true">
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/queue"
-                style="@style/PlayerMoreSelected"
-                android:text="@string/up_next" />
-
-            <com.google.android.material.button.MaterialButton
                 android:id="@+id/lyrics"
                 style="@style/PlayerMoreSelected"
                 android:text="@string/lyrics"
-                app:backgroundTint="@color/button_player_more" />
+                app:icon="@drawable/neptune_lines"
+                app:iconGravity="textStart" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/queue"
+                style="@style/PlayerMoreSelected"
+                android:text="@string/up_next"
+                app:icon="@drawable/ic_queue_music"
+                app:iconGravity="textStart" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/info"
                 style="@style/PlayerMoreSelected"
+                android:visibility="gone"
                 android:text="@string/info" />
         </com.google.android.material.button.MaterialButtonToggleGroup>
     </FrameLayout>

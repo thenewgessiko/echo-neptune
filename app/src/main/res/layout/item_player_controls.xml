@@ -4,7 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/shape_rounded_item_corner"
+    android:background="@android:color/transparent"
     android:clipToPadding="false"
     android:orientation="vertical">
 
@@ -13,7 +13,7 @@
         android:layout_height="wrap_content"
         android:clipToPadding="false"
         android:gravity="center"
-        android:paddingHorizontal="24dp"
+        android:paddingHorizontal="20dp"
         android:translationZ="1dp">
 
         <View
@@ -37,7 +37,9 @@
                 android:gravity="bottom"
                 android:maxLines="1"
                 android:minHeight="32dp"
-                android:textSize="28sp"
+                android:textSize="31sp"
+                android:letterSpacing="-0.035"
+                android:fontFamily="sans-serif-black"
                 android:textStyle="bold"
                 tools:text="Bruh" />
 
@@ -46,10 +48,10 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
-                android:maxLines="2"
+                android:maxLines="1"
                 android:paddingBottom="8dp"
                 android:textColorLink="@color/button_player"
-                android:textSize="16sp"
+                android:textSize="18sp"
                 tools:text="@tools:sample/lorem/random" />
         </LinearLayout>
 
@@ -57,7 +59,7 @@
             android:id="@+id/trackHeart"
             android:layout_width="64dp"
             android:layout_height="64dp"
-            android:layout_marginEnd="-20dp"
+            android:layout_marginEnd="-10dp"
             android:background="@drawable/ripple_60dp"
             android:button="@drawable/anim_heart_40dp"
             android:contentDescription="@string/like"
@@ -65,10 +67,26 @@
 
     </LinearLayout>
 
+    <TextView
+        android:id="@+id/trackSubtitle"
+        android:layout_width="wrap_content"
+        android:layout_height="34dp"
+        android:layout_gravity="start"
+        android:layout_marginHorizontal="20dp"
+        android:background="@drawable/neptune_quality"
+        android:drawableStart="@drawable/neptune_echo"
+        android:drawablePadding="6dp"
+        android:paddingHorizontal="12dp"
+        android:gravity="center_vertical"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textSize="13sp"
+        tools:text="Neptune • FLAC" />
+
     <FrameLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="-21dp"
+        android:layout_marginTop="-5dp"
         android:clipToPadding="false"
         android:paddingHorizontal="12dp"
         android:translationZ="-1dp">
@@ -92,10 +110,10 @@
                 android:layout_marginStart="-3dp"
                 android:layout_marginEnd="-3dp"
                 android:contentDescription="@string/seekbar"
-                android:paddingVertical="38dp"
+                android:paddingVertical="24dp"
                 android:value="0.5"
                 app:labelBehavior="gone"
-                app:minTouchTargetSize="90dp"
+                app:minTouchTargetSize="72dp"
                 app:thumbColor="?attr/colorTertiary"
                 app:thumbHeight="20dp"
                 app:thumbWidth="6dp"
@@ -110,10 +128,12 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="34dp"
             android:elevation="1dp"
             android:maxLines="1"
-            android:padding="12dp"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="5dp"
+            android:textSize="13sp"
             tools:text="00:00" />
 
         <TextView
@@ -124,14 +144,16 @@
             android:alpha="0.66"
             android:elevation="1dp"
             android:maxLines="1"
-            android:padding="12dp"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="5dp"
+            android:textSize="13sp"
             tools:text="00:00" />
     </FrameLayout>
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="-6dp"
+        android:layout_marginTop="0dp"
         android:paddingHorizontal="4dp">
 
         <com.google.android.material.checkbox.MaterialCheckBox
@@ -237,22 +259,4 @@
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 
-    <TextView
-        android:id="@+id/trackSubtitle"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:layout_marginHorizontal="24dp"
-        android:layout_marginTop="10dp"
-        android:background="@drawable/neptune_quality"
-        android:paddingHorizontal="12dp"
-        android:layout_marginBottom="8dp"
-        android:ellipsize="end"
-        android:gravity="center"
-        android:maxLines="2"
-        android:minHeight="44dp"
-        android:textAppearance="@style/TextAppearance.AppCompat.Small"
-        android:textColor="@color/amoled_fg"
-        android:textSize="13sp"
-        tools:text="@tools:sample/lorem/random" />
 </LinearLayout>

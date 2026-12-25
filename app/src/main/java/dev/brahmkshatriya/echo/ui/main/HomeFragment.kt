@@ -1,6 +1,8 @@
 package dev.brahmkshatriya.echo.ui.main
 
 import android.os.Bundle
+import dev.brahmkshatriya.echo.utils.ContextUtils.getSettings
+import dev.brahmkshatriya.echo.utils.ui.UiUtils.isNightMode
 import androidx.core.view.doOnPreDraw
 import dev.brahmkshatriya.echo.MainActivity
 import android.view.View
@@ -56,6 +58,10 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val binding = FragmentHomeBinding.bind(view)
+        val settings = requireContext().getSettings()
+        if (requireContext().isNightMode() && !settings.getBoolean("neptune_monet", false) &&
+            !settings.getBoolean("amoled", false) && !settings.contains("color")
+        ) view.setBackgroundColor(0xff160919.toInt())
         setupTransition(view, false, MaterialSharedAxis.Y)
         applyInsets(binding.recyclerView, binding.appBarOutline) {
             binding.swipeRefresh.configure(it)

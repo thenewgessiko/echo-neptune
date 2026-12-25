@@ -12,7 +12,7 @@
 
     <item
         android:id="@+id/libraryFragment"
-        android:icon="@drawable/anim_bookmark"
+        android:icon="@drawable/neptune_books"
         android:title="@string/library" />
 
     <item

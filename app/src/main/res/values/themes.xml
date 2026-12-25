@@ -20,7 +20,7 @@
         <item name="echoBackground">?colorSurface</item>
         <item name="navBackground">?colorSurfaceContainer</item>
 
-        <item name="itemCoverSize">136dp</item>
+        <item name="itemCoverSize">156dp</item>
         <item name="itemCorner">16dp</item>
     </style>
 
@@ -35,10 +35,10 @@
     </style>
 
     <style name="BigCover" parent="Default">
-        <item name="itemCoverSize">164dp</item>
+        <item name="itemCoverSize">180dp</item>
     </style>
 
     <style name="AmoledBigCover" parent="Amoled">
-        <item name="itemCoverSize">164dp</item>
+        <item name="itemCoverSize">180dp</item>
     </style>
 </resources>

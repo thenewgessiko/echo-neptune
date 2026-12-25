@@ -181,6 +181,10 @@ class FeedAdapter(
             header.loadState = loadStates.refresh
             footer.loadState = loadStates.append
         }
+        if (fragment is dev.brahmkshatriya.echo.ui.main.HomeFragment) {
+            val picks = HomePicks(fragment, listener, this, viewModel)
+            return GridAdapter.Concat(*before, tabs, buttons, picks, header, empty, this, footer)
+        }
         return GridAdapter.Concat(*before, tabs, buttons, header, empty, this, footer)
     }
 

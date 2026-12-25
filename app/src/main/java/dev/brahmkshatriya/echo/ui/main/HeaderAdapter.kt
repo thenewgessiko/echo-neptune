@@ -1,6 +1,9 @@
 package dev.brahmkshatriya.echo.ui.main
 
 import android.content.res.ColorStateList
+import androidx.core.view.isVisible
+import dev.brahmkshatriya.echo.ui.common.UiViewModel
+import dev.brahmkshatriya.echo.utils.ContextUtils.getSettings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -42,6 +45,28 @@ class HeaderAdapter(
                 .show(parentFragmentManager, null)
         }
 
+        binding.headerSearch.isVisible = fragment is HomeFragment
+        binding.headerSearch.setOnClickListener {
+            val ui by fragment.activityViewModel<UiViewModel>()
+            ui.navigation.value = 1
+        }
+        binding.title.isVisible = fragment is HomeFragment
+        binding.title.setOnClickListener {
+            val ctx = it.context
+            val input = android.widget.EditText(ctx).apply {
+                setSingleLine()
+                setText(ctx.getSettings().getString("neptune_display_name", ""))
+                hint = ctx.getString(R.string.neptune_name_hint)
+                filters = arrayOf(android.text.InputFilter.LengthFilter(32))
+            }
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                .setTitle(R.string.neptune_name).setView(input)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok) { _, _ ->
+                    ctx.getSettings().edit().putString("neptune_display_name", input.text.toString().trim()).apply()
+                    notifyItemChanged(0)
+                }.show()
+        }
         binding.accountsCont.setOnClickListener {
             SettingsBottomSheet().show(parentFragmentManager, null)
         }
@@ -64,16 +89,17 @@ class HeaderAdapter(
     override fun onBindViewHolder(holder: ViewHolder, position: Int) = with(holder.binding) {
         super.onBindViewHolder(holder, position)
         val context = root.context
-        brand.text = extension?.name?.let { "Echo Neptune  ·  $it" } ?: context.getString(R.string.app_name)
+        extensionsCont.contentDescription = extension?.name ?: context.getString(R.string.extensions)
         val greeting = when (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) {
             in 5..11 -> R.string.neptune_morning
             in 12..17 -> R.string.neptune_afternoon
             else -> R.string.neptune_evening
         }
-        val name = triple.third.firstOrNull { it.second }?.first?.name
+        val name = context.getSettings().getString("neptune_display_name", null)
+            ?.takeIf { it.isNotBlank() } ?: triple.third.firstOrNull { it.second }?.first?.name
         title.text = if (name.isNullOrBlank()) context.getString(greeting)
         else context.getString(R.string.neptune_greeting, context.getString(greeting), name)
-        extensions.loadBigIcon(extension?.metadata?.icon, R.drawable.ic_extension_32dp)
+        initial.text = name?.trim()?.firstOrNull()?.uppercase() ?: "E"
         extensionsCont.setLoopedLongClick(
             viewModel.extensionLoader.music.value.filter { it.isEnabled },
             { viewModel.extensionLoader.current.value }
@@ -81,11 +107,9 @@ class HeaderAdapter(
             viewModel.extensionLoader.setupMusicExtension(it, true)
         }
 
-        val (ext, isLoginClient, all) = triple
-        accounts.loadBigIcon(
-            viewModel.currentUser.value?.cover,
-            if (isLoginClient) R.drawable.ic_account_circle_32dp else R.drawable.ic_settings_outline_32dp
-        )
+        val (ext, _, all) = triple
+        accounts.setImageDrawable(null)
+        viewModel.currentUser.value?.cover.loadAsCircle(accounts) { accounts.setImageDrawable(it) }
         accountsCont.setLoopedLongClick(all, { all.find { it.second } }) {
             ext ?: return@setLoopedLongClick
             viewModel.setLoginUser(it.first.toEntity(ext.type, ext.id))

@@ -68,6 +68,9 @@ class PlayerMoreFragment : Fragment() {
         observe(uiViewModel.moreSheetOffset) {
             updateTranslateY()
             binding.buttonToggleGroupBg.alpha = it
+            val showInfo = it > .15f
+            binding.info.visibility = if (showInfo) View.VISIBLE else View.GONE
+            binding.buttonToggleGroupBg.getChildAt(2).visibility = binding.info.visibility
         }
 
         observe(uiViewModel.moreSheetState) {
@@ -105,6 +108,7 @@ class PlayerMoreFragment : Fragment() {
             binding.buttonToggleGroup.children.forEach {
                 it as MaterialButton
                 it.setTextColor(textColorStateList)
+                it.iconTint = textColorStateList
                 it.backgroundTintList = foregroundColorStateList
             }
         }

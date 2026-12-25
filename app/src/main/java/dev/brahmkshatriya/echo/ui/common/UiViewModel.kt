@@ -1,6 +1,8 @@
 package dev.brahmkshatriya.echo.ui.common
 
 import android.content.Context
+import dev.brahmkshatriya.echo.playback.MediaItemUtils.extensionId
+import dev.brahmkshatriya.echo.common.models.Track
 import android.graphics.drawable.Drawable
 import android.view.View
 import android.view.ViewGroup.MarginLayoutParams
@@ -78,6 +80,18 @@ class UiViewModel(
                 acc.start + it.start,
                 acc.end + it.end
             )
+        }
+    }
+
+    val recentPlays = MutableStateFlow<List<Pair<String, Track>>>(emptyList())
+    init {
+        viewModelScope.launch {
+            playerState.current.collect { current ->
+                if (current == null || !current.isPlaying || !current.isLoaded) return@collect
+                val id = current.mediaItem.extensionId
+                recentPlays.value = listOf(id to current.track) + recentPlays.value
+                    .filterNot { it.first == id && it.second.id == current.track.id }.take(19)
+            }
         }
     }
 

@@ -28,8 +28,8 @@ data class PlayerColors(
                 val bgSwatch = if (lightMode) lightSwatch else darkSwatch
                 val accentSwatch = if (lightMode) darkSwatch else lightSwatch
                 bgSwatch?.run {
-                    val base = if (lightMode) 0xfffcf8ff.toInt() else 0xff0a0712.toInt()
-                    val bg = androidx.core.graphics.ColorUtils.blendARGB(base, rgb, .42f)
+                    val base = if (lightMode) 0xfffcf8ff.toInt() else 0xff0d0610.toInt()
+                    val bg = androidx.core.graphics.ColorUtils.blendARGB(base, rgb, if (lightMode) .35f else .31f)
                     val fg = if (lightMode) 0xff191422.toInt() else 0xfffaf7ff.toInt()
                     val accent = accentSwatch?.rgb?.takeIf {
                         androidx.core.graphics.ColorUtils.calculateContrast(it, bg) >= 3.0

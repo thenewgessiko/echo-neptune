@@ -6,4 +6,8 @@
     <string name="neptune_evening">Good evening</string>
     <string name="neptune_greeting">%1$s, %2$s</string>
     <string name="neptune_now">Now playing</string>
+    <string name="neptune_name">Display name</string>
+    <string name="neptune_name_hint">Leave blank to use account name</string>
+    <string name="neptune_replay">Play again</string>
+    <string name="neptune_picks">For you</string>
 </resources>

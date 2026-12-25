@@ -73,7 +73,9 @@
 
     <style name="NavView" parent="Widget.Material3.BottomNavigationView">
         <item name="backgroundTint">?attr/navBackground</item>
-        <item name="itemActiveIndicatorStyle">@style/BottomNavbarActiveIndicator</item>
+        <item name="itemActiveIndicatorStyle">@null</item>
+        <item name="itemBackground">@drawable/neptune_navigation</item>
+        <item name="itemTextColor">@color/nav_bar_icon</item>
         <item name="itemTextAppearanceActiveBoldEnabled">true</item>
         <item name="itemTextAppearanceActive">@style/TextAppearance.Material3.BodySmall</item>
         <item name="itemTextAppearanceInactive">@style/TextAppearance.Material3.BodySmall</item>
@@ -160,10 +162,10 @@
 
     <style name="PlayerMoreTopShape" parent="ShapeAppearance.Material3.Corner.None">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSizeTopRight">8dp</item>
-        <item name="cornerSizeTopLeft">8dp</item>
-        <item name="cornerSizeBottomRight">8dp</item>
-        <item name="cornerSizeBottomLeft">8dp</item>
+        <item name="cornerSizeTopRight">26dp</item>
+        <item name="cornerSizeTopLeft">26dp</item>
+        <item name="cornerSizeBottomRight">26dp</item>
+        <item name="cornerSizeBottomLeft">26dp</item>
     </style>
 
     <style name="PlayerMoreBottomShape" parent="ShapeAppearance.Material3.Corner.None">
@@ -181,6 +183,7 @@
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
         <item name="android:minHeight">48dp</item>
+        <item name="android:paddingHorizontal">8dp</item>
         <item name="strokeWidth">0dp</item>
         <item name="backgroundTint">@color/button_player_more</item>
     </style>
@@ -196,8 +199,8 @@
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:clickable">false</item>
-        <item name="android:spacing">6dp</item>
-        <item name="innerCornerSize">8dp</item>
+        <item name="android:spacing">10dp</item>
+        <item name="innerCornerSize">26dp</item>
         <item name="shapeAppearance">@style/PlayerMoreTopShape</item>
     </style>
 
@@ -241,8 +244,8 @@
     </style>
 
     <style name="PlayerTrackCoverContainer" parent="BasePlayerTrackCoverContainer">
-        <item name="android:layout_marginStart">24dp</item>
-        <item name="android:layout_marginEnd">24dp</item>
+        <item name="android:layout_marginStart">15dp</item>
+        <item name="android:layout_marginEnd">15dp</item>
         <item name="android:layout_marginTop">8dp</item>
         <item name="android:layout_marginBottom">8dp</item>
     </style>

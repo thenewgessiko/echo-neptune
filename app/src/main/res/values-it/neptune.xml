@@ -6,4 +6,8 @@
     <string name="neptune_evening">Buonasera</string>
     <string name="neptune_greeting">%1$s, %2$s</string>
     <string name="neptune_now">In riproduzione</string>
+    <string name="neptune_name">Nome nel saluto</string>
+    <string name="neptune_name_hint">Vuoto per usare il nome account</string>
+    <string name="neptune_replay">Riascolta</string>
+    <string name="neptune_picks">Per te</string>
 </resources>
