@@ -84,10 +84,6 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             binding.swipeRefresh.configure(it)
         }
         val uiViewModel by activityViewModel<UiViewModel>()
-        observe(uiViewModel.navigationReselected) {
-            if (it != 1) return@observe
-            binding.quickSearchView.show()
-        }
         observe(uiViewModel.navigation) {
             binding.quickSearchView.hide()
         }
