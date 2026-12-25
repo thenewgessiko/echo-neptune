@@ -3,6 +3,9 @@ package dev.brahmkshatriya.echo.utils.ui
 import android.animation.ValueAnimator
 import dev.brahmkshatriya.echo.ui.player.motionEnabled
 import dev.brahmkshatriya.echo.ui.player.motionMs
+import dev.brahmkshatriya.echo.ui.player.FluidCurve
+import dev.brahmkshatriya.echo.ui.player.NeptunePageTransition
+import dev.brahmkshatriya.echo.ui.player.PageOrigins
 import android.content.Context
 import android.content.Context.MODE_PRIVATE
 import android.view.View
@@ -11,7 +14,6 @@ import android.view.ViewPropertyAnimator
 import android.view.animation.Animation
 import android.view.animation.AnimationSet
 import android.view.animation.Interpolator
-import android.view.animation.RotateAnimation
 import android.view.animation.ScaleAnimation
 import android.view.animation.TranslateAnimation
 import androidx.core.animation.doOnEnd
@@ -28,7 +30,6 @@ import com.google.android.material.navigation.NavigationBarView
 import com.google.android.material.transition.MaterialSharedAxis
 import dev.brahmkshatriya.echo.R
 import dev.brahmkshatriya.echo.utils.ContextUtils.SETTINGS_NAME
-import kotlin.math.absoluteValue
 import kotlin.math.sign
 
 object AnimationUtils {
@@ -37,7 +38,7 @@ object AnimationUtils {
         view: View, animation: ViewPropertyAnimator, durationMultiplier: Float = 1f
     ) = view.run {
         clearAnimation()
-        val interpolator = getInterpolator(context)
+        val interpolator = FluidCurve()
         val duration = animationDuration * durationMultiplier
         animation.setInterpolator(interpolator).setDuration(duration.toLong()).start()
     }
@@ -136,7 +137,7 @@ object AnimationUtils {
                 Animation.RELATIVE_TO_SELF, if (visible) distance else 0f,
                 Animation.RELATIVE_TO_SELF, if (visible) 0f else -distance))
             duration = context.motionMs(if (visible) 260 else 200)
-            interpolator = getInterpolator(context) as Interpolator
+            interpolator = FluidCurve()
             setAnimationListener(object : Animation.AnimationListener {
                 override fun onAnimationStart(animation: Animation) = Unit
                 override fun onAnimationRepeat(animation: Animation) = Unit
@@ -196,9 +197,7 @@ object AnimationUtils {
             (view as? ViewGroup)?.isTransitionGroup = true
             fun motion(forward: Boolean) = MaterialSharedAxis(axis, forward).apply {
                 duration = view.context.motionMs(if (forward) 410L else 320L)
-                interpolator = MotionUtils.resolveThemeInterpolator(view.context,
-                    com.google.android.material.R.attr.motionEasingEmphasizedInterpolator,
-                    FastOutSlowInInterpolator())
+                interpolator = FluidCurve()
                 // Geometry is the transition; the default fade-through provider is not needed.
                 setSecondaryAnimatorProvider(null)
                 if (axis == MaterialSharedAxis.Z) {
@@ -211,8 +210,16 @@ object AnimationUtils {
             }
             exitTransition = motion(true)
             reenterTransition = motion(false)
-            enterTransition = motion(true)
-            returnTransition = motion(false)
+            enterTransition = NeptunePageTransition(true) { PageOrigins.resolve(this) }.apply {
+                addTarget(view)
+                duration = view.context.motionMs(620L)
+                interpolator = FluidCurve()
+            }
+            returnTransition = NeptunePageTransition(false) { PageOrigins.resolve(this) }.apply {
+                addTarget(view)
+                duration = view.context.motionMs(620L)
+                interpolator = FluidCurve()
+            }
 
             postponeEnterTransition()
             view.doOnPreDraw { startPostponedEnterTransition() }
@@ -222,7 +229,7 @@ object AnimationUtils {
     fun View.animatedWithAlpha(delay: Long = 0, vararg anim: Animation) {
         if (!animations) return
         val set = AnimationSet(true)
-        set.interpolator = getInterpolator(context) as Interpolator
+        set.interpolator = FluidCurve()
         if (anim.isEmpty()) {
             val scale = ScaleAnimation(.96f, 1f, .96f, 1f,
                 Animation.RELATIVE_TO_SELF, .5f, Animation.RELATIVE_TO_SELF, .5f)
@@ -233,46 +240,25 @@ object AnimationUtils {
         startAnimation(set)
     }
 
-    fun View.applyTranslationAndScaleAnimation(
-        amount: Int, delay: Long = 0
-    ) {
-        if (!animations) return
-        if (!scrollAnimations) return
-        val multiplier = amount.sign
-        val rotateAnimation = RotateAnimation(
-            5f * multiplier, 0f,
-            width.toFloat() / 2, height.toFloat() / 2
-        )
-        rotateAnimation.duration = animationDuration
-        val translate = TranslateAnimation(
-            Animation.RELATIVE_TO_SELF, multiplier * 0.5f,
-            Animation.RELATIVE_TO_SELF, 0f,
-            Animation.RELATIVE_TO_SELF, 0f,
-            Animation.RELATIVE_TO_SELF, 0f,
-        )
-        translate.duration = animationDuration
-        val from = 1f - 0.5f * multiplier.absoluteValue
-        val scale = ScaleAnimation(
-            from, 1f, from, 1f,
-            Animation.RELATIVE_TO_SELF, 0.5f,
-            Animation.RELATIVE_TO_SELF, 0.5f
-        )
-        scale.duration = animationDuration
-        animatedWithAlpha(delay, rotateAnimation, translate, scale)
+    // Fluid's scroll-entry motion is small and geometric; avoid the former 50%
+    // translation, huge zoom and rotation that made artwork flash or get cropped.
+    fun View.applyTranslationAndScaleAnimation(amount: Int, delay: Long = 0) {
+        if (!animations || !scrollAnimations) return
+        val distance = 8f * resources.displayMetrics.density * amount.sign
+        val travel = TranslateAnimation(distance, 0f, 0f, 0f).apply {
+            duration = context.motionMs(550)
+            startOffset = delay
+        }
+        animatedWithAlpha(delay, travel)
     }
 
     fun View.applyTranslationYAnimation(amount: Int, delay: Long = 0) {
-        if (!animations) return
-        if (!scrollAnimations) return
-        val multiplier = amount.sign
-        val translate = TranslateAnimation(
-            Animation.RELATIVE_TO_SELF, 0f,
-            Animation.RELATIVE_TO_SELF, 0f,
-            Animation.RELATIVE_TO_SELF, multiplier * 1.5f,
-            Animation.RELATIVE_TO_SELF, 0f,
-        )
-        translate.duration = animationDuration
-        translate.startOffset = delay
-        animatedWithAlpha(delay, translate)
+        if (!animations || !scrollAnimations) return
+        val distance = 8f * resources.displayMetrics.density * amount.sign
+        val travel = TranslateAnimation(0f, 0f, distance, 0f).apply {
+            duration = context.motionMs(550)
+            startOffset = delay
+        }
+        animatedWithAlpha(delay, travel)
     }
 }

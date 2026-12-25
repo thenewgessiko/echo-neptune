@@ -2,15 +2,12 @@ package dev.brahmkshatriya.echo.ui.player
 
 import android.animation.ValueAnimator
 import android.content.Context
-import android.graphics.Canvas
-import android.graphics.Paint
 import android.os.Bundle
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
-import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import dev.brahmkshatriya.echo.R
 import kotlin.math.abs
@@ -20,6 +17,9 @@ class NeptuneMiniPlayer(context: Context, attrs: AttributeSet) : FrameLayout(con
     var onSwipe: ((Boolean) -> Boolean)? = null
     var canSwipe: ((Boolean) -> Boolean)? = null
     var onExpand: (() -> Unit)? = null
+    var onSlide: ((Float) -> Unit)? = null
+    private var slideAnimator: ValueAnimator? = null
+    private val returnSpring by lazy { FluidSpring(this, 0f, .5f, .74f, ::slide) }
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private var startX = 0f
     private var startY = 0f
@@ -58,7 +58,7 @@ class NeptuneMiniPlayer(context: Context, attrs: AttributeSet) : FrameLayout(con
                 }
                 if (dragging && motionEnabled()) {
                     val dx = event.x - startX
-                    content.translationX = dx * .52f / (1f + abs(dx) / width.coerceAtLeast(1))
+                    slide(dx * .52f / (1f + abs(dx) / width.coerceAtLeast(1)))
                 }
                 return true
             }
@@ -72,15 +72,13 @@ class NeptuneMiniPlayer(context: Context, attrs: AttributeSet) : FrameLayout(con
                         if (motionEnabled()) {
                             settling = true
                             val direction = sign(dx)
-                            content.animate().translationX(direction * width * .30f)
-                                .setDuration(context.motionMs(100))
-                                .setInterpolator(android.view.animation.AccelerateInterpolator())
-                                .withEndAction {
-                                    if (isShown && onSwipe?.invoke(dx > 0) == true) {
-                                        content.translationX = -direction * width * .20f
-                                    }
-                                    settle()
-                                }.start()
+                            animateSlide(direction * width * .30f, context.motionMs(100),
+                                android.view.animation.AccelerateInterpolator()) {
+                                if (isShown && onSwipe?.invoke(dx > 0) == true) {
+                                    slide(-direction * width * .20f)
+                                }
+                                settle()
+                            }
                         } else {
                             onSwipe?.invoke(dx > 0)
                             settle()
@@ -97,17 +95,42 @@ class NeptuneMiniPlayer(context: Context, attrs: AttributeSet) : FrameLayout(con
         return true
     }
 
-    private fun settle() {
-        content.animate().cancel()
-        if (!motionEnabled()) {
-            content.translationX = 0f
-            settling = false
-            return
+    private fun slide(x: Float) {
+        content.translationX = x
+        onSlide?.invoke(x)
+    }
+
+    private fun animateSlide(target: Float, time: Long, curve: android.animation.TimeInterpolator,
+        onEnd: () -> Unit) {
+        slideAnimator?.cancel()
+        var cancelled = false
+        slideAnimator = ValueAnimator.ofFloat(content.translationX, target).apply {
+            duration = time
+            interpolator = curve
+            addUpdateListener { slide(it.animatedValue as Float) }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationCancel(animation: android.animation.Animator) { cancelled = true }
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (!cancelled) { slideAnimator = null; onEnd() }
+                }
+            })
+            start()
         }
+    }
+
+    private fun settle() {
+        if (!motionEnabled()) { resetSlide(); return }
         settling = true
-        content.animate().translationX(0f).setDuration(context.motionMs(390))
-            .setInterpolator(OvershootInterpolator(1.15f))
-            .withEndAction { settling = false }.start()
+        returnSpring.snap(content.translationX)
+        returnSpring.animateTo(0f) { settling = false }
+    }
+
+    fun resetSlide() {
+        slideAnimator?.cancel()
+        slideAnimator = null
+        returnSpring.snap(0f)
+        settling = false
+        dragging = false
     }
 
     override fun performClick(): Boolean {
@@ -133,56 +156,7 @@ class NeptuneMiniPlayer(context: Context, attrs: AttributeSet) : FrameLayout(con
     }
 
     override fun onDetachedFromWindow() {
-        content.animate().cancel()
-        content.translationX = 0f
-        settling = false
-        dragging = false
-        super.onDetachedFromWindow()
-    }
-}
-
-class NeptuneMiniProgress(context: Context, attrs: AttributeSet) : View(context, attrs) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private var displayed = 0f
-    private var animator: ValueAnimator? = null
-    var accent = 0xffd0bcff.toInt()
-        set(value) { field = value; invalidate() }
-    var playing = false
-    var positionMs = 0L
-        set(value) { field = value; refresh() }
-    var durationMs = 0L
-        set(value) { field = value; refresh() }
-    private fun refresh() {
-        val target = if (durationMs <= 0) 0f else (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
-        animator?.cancel()
-        if (!motionEnabled() || !playing || abs(target - displayed) > .035f ||
-            target < displayed || !isShown) {
-            displayed = target
-            invalidate()
-        } else {
-            animator = ValueAnimator.ofFloat(displayed, target).apply {
-                duration = 450L
-                interpolator = android.view.animation.LinearInterpolator()
-                addUpdateListener { displayed = it.animatedValue as Float; invalidate() }
-                start()
-            }
-        }
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        val radius = height / 2f
-        paint.color = accent
-        paint.alpha = 55
-        canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), radius, radius, paint)
-        paint.alpha = 255
-        val end = width * displayed
-        if (end > 0f) {
-            val left = if (layoutDirection == LAYOUT_DIRECTION_RTL) width - end else 0f
-            canvas.drawRoundRect(left, 0f, left + end, height.toFloat(), radius, radius, paint)
-        }
-    }
-    override fun onDetachedFromWindow() {
-        animator?.cancel()
+        resetSlide()
         super.onDetachedFromWindow()
     }
 }

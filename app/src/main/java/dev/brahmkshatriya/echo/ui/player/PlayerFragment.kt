@@ -196,6 +196,7 @@ class PlayerFragment : Fragment() {
             val collapsedInv = 1 - collapsedOffset
             binding.viewPager.isUserInputEnabled = offset < .01f
             binding.playerCollapsedContainer.root.run {
+                if (collapsedOffset < .99f) resetSlide()
                 translationY = collapsedY - collapseHeight * collapsedInv * 2
                 alpha = collapsedOffset * 2
                 isVisible = collapsedOffset > 0f
@@ -292,6 +293,7 @@ class PlayerFragment : Fragment() {
         binding.bgPanel.configureClicking(adapterListener, uiViewModel)
         binding.playerCollapsedContainer.run {
             root.onExpand = { adapterListener.onClick() }
+            root.onSlide = { binding.viewPager.translationX = it }
             miniInfo.setOnClickListener { adapterListener.onClick() }
             root.canSwipe = { forward ->
                 if (forward) viewModel.nextEnabled.value else viewModel.previousEnabled.value
@@ -579,9 +581,6 @@ class PlayerFragment : Fragment() {
                 last = drawable
                 val context = requireContext()
                 uiViewModel.playerDrawable.value = drawable
-                binding?.playerCollapsedContainer?.miniArtwork?.setImageDrawable(
-                    drawable?.constantState?.newDrawable()?.mutate() ?: drawable ?: AppCompatResources.getDrawable(context, R.drawable.art_music)
-                )
                 val colors =
                     if (context.isDynamic()) context.getColorsFrom(drawable?.toBitmap()) else null
                 uiViewModel.playerColors.value = colors
@@ -635,9 +634,6 @@ class PlayerFragment : Fragment() {
                 collapsedPlayingIndicator.setIndicatorColor(colors.accent)
                 orbit.accent = colors.accent
                 val foreground = ColorStateList.valueOf(colors.onBackground)
-                root.backgroundTintList = ColorStateList.valueOf(colors.background)
-                miniTitle.setTextColor(colors.onBackground)
-                miniArtist.setTextColor(colors.onBackground)
                 miniClose.iconTint = foreground
                 miniClose.backgroundTintList = ColorStateList.valueOf(
                     androidx.core.graphics.ColorUtils.setAlphaComponent(colors.onBackground, 28))
@@ -692,17 +688,13 @@ class PlayerFragment : Fragment() {
         val track = item.track
         val extId = item.extensionId
         playerCollapsedContainer.run {
-            if (miniTitle.tag != item.mediaId) {
+            if (orbit.tag != item.mediaId) {
                 orbit.positionMs = 0L
-                miniTitle.tag = item.mediaId
+                orbit.tag = item.mediaId
             }
-            miniTitle.text = track.title
-            miniTitle.isSelected = true
-            miniArtist.text = track.artists.joinToString(", ") { it.name }
             miniLikeListener.enabled = false
             miniHeart.isChecked = item.isLiked
             miniLikeListener.enabled = true
-            if (miniArtwork.drawable == null) miniArtwork.setImageResource(R.drawable.art_music)
         }
         expandedToolbar.run {
             // Queue context takes precedence over album metadata and the like flag.

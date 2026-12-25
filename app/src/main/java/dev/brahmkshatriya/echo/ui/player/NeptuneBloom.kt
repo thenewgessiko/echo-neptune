@@ -9,7 +9,6 @@ import android.os.Build
 import android.util.AttributeSet
 import android.view.View
 import android.view.animation.LinearInterpolator
-import android.view.animation.OvershootInterpolator
 import dev.brahmkshatriya.echo.utils.ContextUtils.getSettings
 import dev.brahmkshatriya.echo.utils.ui.AnimationUtils.ANIMATIONS_KEY
 import kotlin.math.*
@@ -34,10 +33,10 @@ internal fun View.pressMotion() {
                         context.motionMs(time) else 0L
                 }
             })
-            if (spring) interpolator = OvershootInterpolator(1.15f)
+            if (spring) interpolator = FluidCurve()
         }
     state.addState(intArrayOf(android.R.attr.state_pressed), scale(.92f, 90, false))
-    state.addState(intArrayOf(), scale(1f, 480, true))
+    state.addState(intArrayOf(), scale(1f, 580, true))
     stateListAnimator = state
 }
 
@@ -68,7 +67,8 @@ class NeptuneBloom(context: Context, attrs: AttributeSet) : View(context, attrs)
         val target = if (active) 1f else 0f
         if (animate && visible) {
             morph = ValueAnimator.ofFloat(amount, target).apply {
-                duration = context.motionMs(360)
+                duration = context.motionMs(520)
+                interpolator = FluidCurve()
                 addUpdateListener { amount = it.animatedValue as Float; invalidate() }
                 start()
             }
@@ -138,5 +138,5 @@ internal fun View.swapLoading(indicator: View, loading: Boolean) {
     visibility = View.VISIBLE
     if (reveal) animate().scaleX(1f).scaleY(1f)
         .setDuration(context.motionMs(340))
-        .setInterpolator(OvershootInterpolator(1.45f)).start()
+        .setInterpolator(FluidCurve()).start()
 }

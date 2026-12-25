@@ -11,6 +11,7 @@ import android.widget.ImageView
 import androidx.fragment.app.Fragment
 import com.google.android.material.color.MaterialColors
 import dev.brahmkshatriya.echo.R
+import dev.brahmkshatriya.echo.ui.player.pressMotion
 import dev.brahmkshatriya.echo.common.Extension
 import dev.brahmkshatriya.echo.common.MusicExtension
 import dev.brahmkshatriya.echo.common.models.ExtensionType
@@ -40,6 +41,8 @@ class HeaderAdapter(
         val holder = ViewHolder(parent)
         val binding = holder.binding
         val parentFragmentManager = fragment.parentFragmentManager
+        binding.accountsCont.pressMotion()
+        binding.headerSearch.pressMotion()
         binding.extensionsCont.setOnClickListener {
             ExtensionsListBottomSheet.newInstance(ExtensionType.MUSIC)
                 .show(parentFragmentManager, null)

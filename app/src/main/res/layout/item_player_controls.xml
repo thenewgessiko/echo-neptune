@@ -58,6 +58,7 @@
         <com.google.android.material.checkbox.MaterialCheckBox
             android:id="@+id/trackHeart"
             android:layout_width="48dp"
+            android:gravity="center"
             android:layout_height="48dp"
             android:layout_marginStart="8dp"
             android:background="@drawable/neptune_favorite"
@@ -161,6 +162,7 @@
         <com.google.android.material.checkbox.MaterialCheckBox
             android:id="@+id/trackShuffle"
             android:layout_width="48dp"
+            android:gravity="center"
             android:layout_height="48dp"
             android:background="@drawable/neptune_avatar"
             android:foreground="@drawable/neptune_press_circle"
@@ -234,6 +236,7 @@
                 <com.google.android.material.checkbox.MaterialCheckBox
                     android:id="@+id/trackPlayPause"
                     android:layout_width="72dp"
+                    android:gravity="center"
                     android:layout_height="72dp"
                     android:background="@null"
                     android:foreground="@null"

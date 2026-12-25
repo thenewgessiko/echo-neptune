@@ -73,6 +73,8 @@ dependencies {
     implementation(libs.kotlin.reflect)
     implementation(libs.bundles.androidx)
     implementation(libs.material)
+    implementation("androidx.dynamicanimation:dynamicanimation:1.1.0")
+    implementation("androidx.transition:transition:1.6.0")
     implementation(libs.bundles.paging)
     implementation(libs.filekache)
     implementation(libs.bundles.room)

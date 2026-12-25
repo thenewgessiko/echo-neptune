@@ -59,7 +59,7 @@ class NeptuneProgress(context: Context, attrs: AttributeSet) : View(context, att
             val radius = resources.getDimension(R.dimen.mini_cover_radius)
             coverClip.rewind()
             coverClip.addRoundRect(inset, inset, w - inset, h - inset, radius, radius, Path.Direction.CW)
-            val clearance = brush.strokeWidth / 2f + waveHeight
+            val clearance = brush.strokeWidth / 2f
             val a = inset + clearance
             val b = w - a
             val r = radius - clearance
@@ -118,8 +118,11 @@ class NeptuneProgress(context: Context, attrs: AttributeSet) : View(context, att
                 val d = end * i / count
                 measure.getPosTan(d, point, tangent)
                 val envelope = minOf(1f, d / (6*dp), (end-d) / (6*dp))
-                val wave = amplitude * envelope * sin(d * 2f * PI.toFloat() /
+                val ripple = sin(d * 2f * PI.toFloat() /
                     (dp * if (ring) 15f else 24f) - phase)
+                // On the cover, bend inward from the exact perimeter instead of
+                // clipping half the wave outside it. The expanded bar stays symmetric.
+                val wave = amplitude * envelope * (if (ring) 1f + ripple else ripple)
                 val x = point[0] - tangent[1] * wave
                 val y = point[1] + tangent[0] * wave
                 if (i == 0) active.moveTo(x, y) else active.lineTo(x, y)

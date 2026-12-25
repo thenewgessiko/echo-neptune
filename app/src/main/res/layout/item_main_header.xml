@@ -19,9 +19,9 @@
         <ImageButton android:id="@+id/headerSearch" android:layout_width="48dp"
             android:layout_height="48dp" android:contentDescription="@string/search"
             android:src="@drawable/ic_search_outline" app:tint="?attr/colorOnSurface"
-            android:background="?attr/selectableItemBackgroundBorderless" />
+            android:background="@drawable/neptune_press_circle" />
         <FrameLayout android:id="@+id/accountsCont" android:layout_width="48dp" android:layout_height="48dp"
-            android:contentDescription="@string/settings" android:foreground="?attr/selectableItemBackgroundBorderless">
+            android:contentDescription="@string/settings" android:foreground="@drawable/neptune_press_circle">
             <ImageView android:layout_width="40dp" android:layout_height="40dp"
                 android:layout_gravity="center" android:importantForAccessibility="no"
                 android:src="@drawable/neptune_art" android:scaleType="centerCrop"

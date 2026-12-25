@@ -3,12 +3,12 @@ package dev.brahmkshatriya.echo.ui.player.quality
 import android.annotation.SuppressLint
 import android.app.Dialog
 import android.graphics.Rect
-import android.view.animation.PathInterpolator
 import androidx.core.view.doOnPreDraw
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import dev.brahmkshatriya.echo.ui.player.motionEnabled
-import dev.brahmkshatriya.echo.ui.player.motionMs
+import dev.brahmkshatriya.echo.ui.player.FluidSpring
+import dev.brahmkshatriya.echo.ui.player.SurfaceMorph
 import dev.brahmkshatriya.echo.ui.player.pressMotion
 import java.lang.ref.WeakReference
 import android.os.Bundle
@@ -53,6 +53,8 @@ class QualitySelectionBottomSheet : BottomSheetDialogFragment() {
     private var anchorView: WeakReference<View>? = null
     private var panel: View? = null
     private var closing = false
+    private var surface: SurfaceMorph? = null
+    private var spring: FluidSpring? = null
 
     companion object {
         private const val ANCHOR = "neptune_quality_anchor"
@@ -100,31 +102,24 @@ class QualitySelectionBottomSheet : BottomSheetDialogFragment() {
         // Disabling native swipe avoids a conflicting second close animation; Back, X and outside tap are supported.
         sheetDialog.behavior.isDraggable = false
         (sheet.parent as? ViewGroup)?.clipChildren = false
+        (sheet.parent as? ViewGroup)?.clipToPadding = false
         sheet.doOnPreDraw {
-            if (closing || !applyAnchor(sheet)) return@doOnPreDraw
-            sheet.animate().scaleX(1f).scaleY(1f).translationX(0f).translationY(0f)
-                .setDuration(sheet.context.motionMs(420))
-                .setInterpolator(PathInterpolator(.18f, .8f, .25f, 1f)).start()
+            if (closing) return@doOnPreDraw
+            val origin = anchorBounds() ?: return@doOnPreDraw
+            val morph = SurfaceMorph(sheet, origin)
+            if (!morph.valid) return@doOnPreDraw
+            surface = morph
+            morph.setProgress(0f)
+            spring = FluidSpring(sheet, 0f, onFrame = morph::setProgress).also { driver ->
+                driver.animateTo(1f) {
+                    if (!closing) {
+                        morph.restore()
+                        surface = null
+                        spring = null
+                    }
+                }
+            }
         }
-    }
-
-    private fun applyAnchor(sheet: View): Boolean {
-        val anchor = anchorBounds() ?: return false
-        if (sheet.width <= 0 || sheet.height <= 0) return false
-        // getLocationOnScreen includes current translation: temporarily reset our transform.
-        sheet.pivotX = 0f
-        sheet.pivotY = 0f
-        sheet.translationX = 0f
-        sheet.translationY = 0f
-        sheet.scaleX = 1f
-        sheet.scaleY = 1f
-        val origin = IntArray(2)
-        sheet.getLocationOnScreen(origin)
-        sheet.translationX = (anchor.left - origin[0]).toFloat()
-        sheet.translationY = (anchor.top - origin[1]).toFloat()
-        sheet.scaleX = (anchor.width().toFloat() / sheet.width).coerceIn(.03f, 1f)
-        sheet.scaleY = (anchor.height().toFloat() / sheet.height).coerceIn(.03f, 1f)
-        return true
     }
 
     override fun dismiss() = close()
@@ -138,37 +133,27 @@ class QualitySelectionBottomSheet : BottomSheetDialogFragment() {
         if (closing) return
         closing = true
         val sheet = panel
-        if (sheet == null || !sheet.isAttachedToWindow || !sheet.motionEnabled()) {
+        val origin = anchorBounds()
+        if (sheet == null || origin == null || !sheet.isAttachedToWindow || !sheet.motionEnabled()) {
             finishClose(after)
             return
         }
-        sheet.animate().cancel()
-        val x = sheet.translationX
-        val y = sheet.translationY
-        val sx = sheet.scaleX
-        val sy = sheet.scaleY
-        if (!applyAnchor(sheet)) {
-            finishClose(after)
-            return
+        val driver = spring ?: run {
+            val morph = SurfaceMorph(sheet, origin)
+            if (!morph.valid) { finishClose(after); return }
+            surface = morph
+            FluidSpring(sheet, 1f, onFrame = morph::setProgress).also { spring = it }
         }
-        val endX = sheet.translationX
-        val endY = sheet.translationY
-        val endSX = sheet.scaleX
-        val endSY = sheet.scaleY
-        sheet.translationX = x
-        sheet.translationY = y
-        sheet.scaleX = sx
-        sheet.scaleY = sy
-        sheet.animate().translationX(endX).translationY(endY).scaleX(endSX).scaleY(endSY)
-            .setDuration(sheet.context.motionMs(300))
-            .setInterpolator(PathInterpolator(.4f, 0f, .65f, 1f))
-            .withEndAction {
-                finishClose(after)
-            }.start()
+        // If Close is pressed before opening is complete, the same spring reverses
+        // from the live rendered geometry instead of restarting at a guessed scale.
+        driver.animateTo(0f) { finishClose(after) }
     }
 
     override fun onDestroyView() {
-        panel?.animate()?.cancel()
+        spring?.cancel()
+        surface?.restore()
+        spring = null
+        surface = null
         panel = null
         super.onDestroyView()
     }

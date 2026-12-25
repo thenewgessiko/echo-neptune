@@ -28,7 +28,6 @@ import org.koin.core.parameter.parametersOf
 
 class MediaFragment : Fragment(R.layout.fragment_media), MediaDetailsFragment.Parent {
     companion object {
-        const val ARTWORK_TRANSITION = "neptune_artwork_transition"
         fun getBundle(extensionId: String, item: EchoMediaItem, loaded: Boolean) = Bundle().apply {
             putString("extensionId", extensionId)
             putSerialized("item", item)
@@ -50,7 +49,6 @@ class MediaFragment : Fragment(R.layout.fragment_media), MediaDetailsFragment.Pa
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val binding = FragmentMediaBinding.bind(view)
-        binding.cover.transitionName = arguments?.getString(ARTWORK_TRANSITION)
         setupTransition(view)
         applyBackPressCallback()
         binding.collapsingToolbar.isTitleEnabled = false
@@ -64,8 +62,8 @@ class MediaFragment : Fragment(R.layout.fragment_media), MediaDetailsFragment.Pa
         binding.appBarLayout.configureAppBar { offset ->
             binding.compactTitle.alpha = ((offset - .86f) / .14f).coerceIn(0f, 1f)
             binding.compactTitle.isSelected = offset > .95f
-            binding.coverContainer.scaleX = 1f - .16f * offset
-            binding.coverContainer.scaleY = 1f - .16f * offset
+            // Keep the correct image bounds. The app bar itself handles scrolling.
+            binding.coverContainer.alpha = (1f - offset).coerceIn(0f, 1f)
             binding.mediaTitle.translationY = -12.dpToPx(requireContext()) * offset
             binding.mediaTitle.alpha = (1f - offset).coerceIn(0f, 1f)
         }
@@ -90,7 +88,7 @@ class MediaFragment : Fragment(R.layout.fragment_media), MediaDetailsFragment.Pa
                     matchConstraintMaxWidth = maxWidth
                 }
             }
-            item.cover.loadInto(binding.cover, null, item.placeHolder)
+            item.cover.loadInto(binding.cover, item.placeHolder, item.placeHolder)
             item.background.loadWithThumb(view) { applyGradient(view, it) }
         }
         parentFragmentManager.setFragmentResultListener("reload", this) { _, data ->

@@ -143,6 +143,14 @@ class PlayerTrackAdapter(
         }
 
         private var coverDrawable: Drawable? = null
+        private var coverGeneration = 0L
+        private var coverRequest: coil3.request.Disposable? = null
+
+        fun releaseCover() {
+            coverGeneration++
+            coverRequest?.dispose()
+            coverRequest = null
+        }
         fun applyDrawable() {
             val index = bindingAdapterPosition.takeIf { it != RecyclerView.NO_POSITION } ?: return
             val item = getItem(index) ?: return
@@ -158,8 +166,11 @@ class PlayerTrackAdapter(
                 collapsedTrackTitle.text = item?.track?.title
                 collapsedTrackArtist.text = item?.track?.artists?.joinToString(", ") { it.name }
             }
+            releaseCover()
+            val generation = coverGeneration
             val old = item?.unloadedCover?.getCachedDrawable(binding.root.context)
-            item?.track?.cover.loadWithThumb(binding.playerTrackCover, old) {
+            coverRequest = item?.track?.cover.loadWithThumb(binding.playerTrackCover, old) {
+                if (generation != coverGeneration) return@loadWithThumb
                 val image = it
                     ?: ResourcesCompat.getDrawable(resources, R.drawable.art_music, context.theme)
                 setImageDrawable(image)
@@ -201,6 +212,11 @@ class PlayerTrackAdapter(
 
     override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
         this.recyclerView = null
+    }
+
+    override fun onViewRecycled(holder: ViewHolder) {
+        holder.releaseCover()
+        super.onViewRecycled(holder)
     }
 
     override fun onViewAttachedToWindow(holder: ViewHolder) {

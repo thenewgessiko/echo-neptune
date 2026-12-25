@@ -1,97 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
 <dev.brahmkshatriya.echo.ui.player.NeptuneMiniPlayer xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/player_collapsed_container"
     android:layout_width="match_parent"
     android:layout_height="@dimen/collapsed_cover_size"
     android:layout_margin="@dimen/mini_controls_margin"
-    android:background="@drawable/neptune_mini_surface"
+    android:background="@drawable/shape_rounded_item_corner"
     android:clipChildren="true">
 
+    <!-- The actual artwork and metadata stay in the original player pager. Only the
+         control overlay is drawn here, so expanding never duplicates an image. -->
     <LinearLayout
         android:id="@+id/miniContent"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:gravity="center_vertical"
-        android:paddingStart="4dp"
-        android:paddingEnd="4dp"
-        android:paddingBottom="4dp">
+        android:paddingEnd="4dp">
 
         <FrameLayout
-            android:id="@+id/miniArtFrame"
-            android:layout_width="56dp"
-            android:layout_height="56dp"
-            android:background="@drawable/neptune_mini_art"
-            android:clipToOutline="true">
-
-            <ImageView
-                android:id="@+id/miniArtwork"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:scaleType="centerCrop"
-                android:importantForAccessibility="no" />
-
-            <com.google.android.material.loadingindicator.LoadingIndicator
-                android:id="@+id/collapsedPlayingIndicator"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:visibility="invisible"
-                android:clickable="false"
-                android:contentDescription="@string/loading"
-                app:indicatorSize="26dp" />
+            android:layout_width="@dimen/collapsed_cover_size"
+            android:layout_height="@dimen/collapsed_cover_size">
 
             <FrameLayout
-                android:id="@+id/miniReveal"
+                android:id="@+id/miniArtFrame"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent">
-                <ImageButton
-                    android:id="@+id/collapsedTrackPlayPause"
+                android:layout_height="match_parent"
+                android:layout_margin="@dimen/mini_cover_inset"
+                android:background="@drawable/neptune_mini_overlay"
+                android:clipToOutline="true">
+
+                <com.google.android.material.loadingindicator.LoadingIndicator
+                    android:id="@+id/collapsedPlayingIndicator"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:background="@drawable/neptune_mini_overlay"
-                    android:foreground="@drawable/neptune_press_circle"
-                    android:padding="15dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_play"
-                    android:contentDescription="@string/play"
-                    app:tint="@android:color/white" />
+                    android:layout_gravity="center"
+                    android:visibility="invisible"
+                    android:clickable="false"
+                    android:contentDescription="@string/loading"
+                    app:indicatorSize="26dp" />
+
+                <FrameLayout
+                    android:id="@+id/miniReveal"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent">
+                    <ImageButton
+                        android:id="@+id/collapsedTrackPlayPause"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@android:color/transparent"
+                        android:foreground="@drawable/neptune_press_circle"
+                        android:padding="16dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_play"
+                        android:contentDescription="@string/play"
+                        app:tint="@android:color/white" />
+                </FrameLayout>
             </FrameLayout>
+
+            <!-- The same 64dp view, inset and radius as Dev.6's artwork. -->
+            <dev.brahmkshatriya.echo.ui.player.NeptuneProgress
+                android:id="@+id/orbit"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:clickable="false"
+                android:focusable="false" />
         </FrameLayout>
 
-        <LinearLayout
+        <View
             android:id="@+id/miniInfo"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:layout_marginStart="10dp"
-            android:layout_marginEnd="4dp"
-            android:gravity="center_vertical"
-            android:orientation="vertical"
             android:clickable="true"
-            android:focusable="true">
-            <TextView
-                android:id="@+id/miniTitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="marquee"
-                android:singleLine="true"
-                android:textSize="15sp"
-                android:textStyle="bold" />
-            <TextView
-                android:id="@+id/miniArtist"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:singleLine="true"
-                android:textSize="13sp" />
-        </LinearLayout>
+            android:focusable="false"
+            android:importantForAccessibility="no" />
 
         <com.google.android.material.checkbox.MaterialCheckBox
             android:id="@+id/miniHeart"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:background="@drawable/neptune_avatar"
-            android:foreground="@drawable/neptune_press_circle"
-            android:button="@drawable/anim_heart_40dp"
+            android:gravity="center"
+            android:background="@drawable/neptune_mini_control_bg"
+            android:foreground="@drawable/neptune_mini_control_press"
+            android:button="@drawable/neptune_mini_heart"
             android:contentDescription="@string/like"
             app:buttonTint="@color/button_player" />
 
@@ -102,27 +94,18 @@
             android:layout_height="48dp"
             android:padding="0dp"
             android:gravity="center"
-            android:insetLeft="0dp"
-            android:insetRight="0dp"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:foreground="@drawable/neptune_press_circle"
+            android:insetLeft="6dp"
+            android:insetRight="6dp"
+            android:insetTop="6dp"
+            android:insetBottom="6dp"
+            android:foreground="@drawable/neptune_mini_control_press"
             android:contentDescription="@string/stop_player"
-            app:cornerRadius="24dp"
+            app:cornerRadius="18dp"
             app:strokeWidth="0dp"
             app:icon="@drawable/ic_close"
-            app:iconSize="22dp"
+            app:iconSize="18dp"
             app:iconGravity="textStart"
             app:iconPadding="0dp"
             app:rippleColor="@android:color/transparent" />
     </LinearLayout>
-
-    <dev.brahmkshatriya.echo.ui.player.NeptuneMiniProgress
-        android:id="@+id/orbit"
-        android:layout_width="match_parent"
-        android:layout_height="3dp"
-        android:layout_gravity="bottom"
-        android:layout_marginStart="4dp"
-        android:layout_marginEnd="4dp"
-        android:importantForAccessibility="no" />
 </dev.brahmkshatriya.echo.ui.player.NeptuneMiniPlayer>
