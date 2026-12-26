@@ -386,4 +386,9 @@
     <string name="currently_playing">In riproduzione</string>
     <string name="auto_browse">Sfoglia</string>
     <string name="auto_combine_unavailable">Attiva Combine Extension e configura i provider di metadati e audio sul telefono.</string>
+    <string name="auto_retry">Tocca per riprovare. Controlla Combine sul telefono.</string>
+    <string name="auto_feed_timeout">Combine non ha risposto</string>
+    <string name="auto_feed_empty">Combine non ha restituito contenuti</string>
+    <string name="auto_combine_missing">Combine Extension non disponibile</string>
+    <string name="auto_feed_error">Errore Combine: %1$s</string>
 </resources>

@@ -451,4 +451,9 @@
     <string name="import_settings_summary">Import settings from a file</string>
     <string name="auto_browse">Browse</string>
     <string name="auto_combine_unavailable">Enable Combine Extension and configure its metadata and audio providers on your phone.</string>
+    <string name="auto_retry">Tap to retry. Check Combine settings on your phone.</string>
+    <string name="auto_feed_timeout">Combine did not respond</string>
+    <string name="auto_feed_empty">Combine returned no content</string>
+    <string name="auto_combine_missing">Combine Extension unavailable</string>
+    <string name="auto_feed_error">Combine error: %1$s</string>
 </resources>

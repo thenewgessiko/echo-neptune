@@ -34,10 +34,17 @@ android {
     buildTypes {
         getByName("debug") {
             val preview = providers.gradleProperty("neptunePreview").orNull == "true"
-            applicationIdSuffix = if (preview) ".preview" else ".dev"
+            // Normal Dev builds upgrade the installed Stable package, retaining its data.
+            // Ship unsigned so the owner can sign with the same Neptune release keystore.
+            // The explicitly requested, separately installed preview remains isolated.
+            if (preview) {
+                applicationIdSuffix = ".preview"
+                resValue("string", "app_name", "Echo Neptune Preview")
+            } else {
+                signingConfig = null
+            }
             // Development iteration resets for each new release series; bump for each dev build.
-            versionNameSuffix = "-dev.3"
-            if (preview) resValue("string", "app_name", "Echo Neptune Preview")
+            versionNameSuffix = "-dev.4"
         }
         release {
             isMinifyEnabled = true

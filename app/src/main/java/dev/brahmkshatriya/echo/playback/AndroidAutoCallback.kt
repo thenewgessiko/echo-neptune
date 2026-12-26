@@ -36,6 +36,7 @@ import dev.brahmkshatriya.echo.common.models.ImageHolder
 import dev.brahmkshatriya.echo.common.models.Playlist
 import dev.brahmkshatriya.echo.common.models.Radio
 import dev.brahmkshatriya.echo.common.models.Shelf
+import dev.brahmkshatriya.echo.common.models.Tab
 import dev.brahmkshatriya.echo.common.models.Track
 import dev.brahmkshatriya.echo.di.App
 import dev.brahmkshatriya.echo.download.Downloader
@@ -186,18 +187,55 @@ abstract class AndroidAutoCallback(
             MediaMetadata.MEDIA_TYPE_FOLDER_MIXED, true))
         .build()
 
+    private fun retryRoot(
+        parent: String, title: String, loader: suspend () -> List<MediaItem>
+    ): List<MediaItem> {
+        val id = childId(parent, "retry")
+        return listOf(folder(id, title, context.getString(R.string.auto_retry)) {
+            loadRoot(id, loader)
+        })
+    }
+
+    private suspend fun loadRoot(
+        parent: String, loader: suspend () -> List<MediaItem>
+    ): List<MediaItem> {
+        return try {
+            val items = withTimeoutOrNull(ROOT_TIMEOUT_MS) { loader() }
+            when {
+                items == null -> retryRoot(parent, context.getString(R.string.auto_feed_timeout), loader)
+                items.isEmpty() -> retryRoot(parent, context.getString(R.string.auto_feed_empty), loader)
+                else -> items
+            }
+        } catch (_: CombineUnavailable) {
+            retryRoot(parent, context.getString(R.string.auto_combine_missing), loader)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            // No provider credentials, URLs, or raw exception messages in the car UI.
+            val kind = error.javaClass.simpleName.ifBlank { "Error" }
+            android.util.Log.w("NeptuneAuto", "Root catalogue request failed: $kind")
+            retryRoot(parent, context.getString(R.string.auto_feed_error, kind), loader)
+        }
+    }
+
     private fun rootChildren(): List<MediaItem> = listOf(
         folder(HOME, context.getString(R.string.home),
             art = ImageHolder.ResourceIdImageHolder(R.drawable.neptune_auto_home, false)) {
-            feedItems(HOME, (combine() as HomeFeedClient).loadHomeFeed(), home = true)
+            loadRoot(HOME) {
+                feedItems(HOME, (combine() as HomeFeedClient).loadHomeFeed(), home = true)
+            }
         },
         folder(BROWSE, context.getString(R.string.auto_browse),
             art = ImageHolder.ResourceIdImageHolder(R.drawable.neptune_auto_browse, false)) {
-            feedItems(BROWSE, (combine() as SearchFeedClient).loadSearchFeed(""))
+            loadRoot(BROWSE) {
+                feedItems(BROWSE, (combine() as SearchFeedClient).loadSearchFeed(""))
+            }
         },
         folder(LIBRARY, context.getString(R.string.library),
             art = ImageHolder.ResourceIdImageHolder(R.drawable.neptune_auto_library, false)) {
-            feedItems(LIBRARY, (combine() as LibraryFeedClient).loadLibraryFeed(), tabFolders = true)
+            loadRoot(LIBRARY) {
+                feedItems(LIBRARY, (combine() as LibraryFeedClient).loadLibraryFeed(), tabFolders = true)
+            }
         }
     )
 
@@ -257,24 +295,56 @@ abstract class AndroidAutoCallback(
             normalized == "recentlyplayed" || normalized == "recent played"
     }
 
+    private fun isDefaultTab(tab: Tab): Boolean =
+        tab.id.isBlank() || tab.id.equals("all", true) ||
+            tab.title.trim().lowercase(Locale.ROOT) in setOf("all", "tutto", "tutti", "alle", "tout", "todo")
+
+    private suspend fun <R> withDefaultTab(
+        tabs: List<Tab>, load: suspend (Tab?) -> List<R>
+    ): List<R> {
+        val first = tabs.firstOrNull()
+        val default = try {
+            // FeedData on the phone uses null for its initially unfiltered feed.
+            load(null)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            if (first == null) throw error
+            return load(first)
+        }
+        // Some providers implement only explicit tabs. Avoid repeating a known
+        // equivalent empty-ID/default filter, but allow a real alternative.
+        return if (default.isEmpty() && first != null && !isDefaultTab(first))
+            load(first)
+        else default
+    }
+
     private suspend fun feedItems(
         parent: String, feed: Feed<Shelf>, home: Boolean = false, tabFolders: Boolean = false
     ): List<MediaItem> {
-        val tabs = feed.notSortTabs.filterNot { isRecent(it.title) || isRecent(it.id) }
-        fun tabItem(index: Int): MediaItem {
-            val tab = tabs[index]
-            val id = childId(parent, "tab:$index:${tab.id}")
+        val tabs = feed.notSortTabs.filterNot {
+            isRecent(it.title) || isRecent(it.id) ||
+                // Spotify's You library tab includes listening history.
+                (tabFolders && it.id.equals("You", true))
+        }
+        fun tabItem(tab: Tab): MediaItem {
+            val id = childId(parent, "tab:${tab.id}")
             return folder(id, tab.title) {
                 shelfPage(id, feed.getPagedData(tab).pagedData, null, 0, home)
             }
         }
-        if (tabFolders && tabs.size > 1) return tabs.indices.take(MAX_PAGE_ITEMS).map(::tabItem)
+        val specificTabs = tabs.filterNot(::isDefaultTab)
+        if (tabFolders && specificTabs.isNotEmpty())
+            return specificTabs.take(MAX_PAGE_ITEMS).map(::tabItem)
         if (tabs.isEmpty() && feed.notSortTabs.isNotEmpty()) return emptyList()
-        val data = feed.getPagedData(tabs.firstOrNull()).pagedData
-        if (tabFolders) return libraryPage(parent, data, null, 0)
-        val content = shelfPage(parent, data, null, 0, home)
-        // The default Home/Sfoglia stays directly visible; optional provider filters follow it.
-        return content + tabs.indices.drop(1).take(4).map(::tabItem)
+        val content = withDefaultTab(tabs) { tab ->
+            val data = feed.getPagedData(tab).pagedData
+            if (tabFolders) libraryPage(parent, data, null, 0)
+            else shelfPage(parent, data, null, 0, home)
+        }
+        if (tabFolders) return content
+        // Show the actual unfiltered feed before the optional explicit filters.
+        return content + specificTabs.take(4).map(::tabItem)
     }
 
     private suspend fun <T : Any> nextNonEmpty(data: PagedData<T>, continuation: String?): Pair<List<T>, String?> {
@@ -438,8 +508,10 @@ abstract class AndroidAutoCallback(
     }
 
     private suspend fun tracks(parent: String, source: EchoMediaItem, feed: Feed<Track>?): List<MediaItem> {
-        val data = feed?.getPagedData(feed.notSortTabs.firstOrNull())?.pagedData ?: return emptyList()
-        return trackPage(parent, source, data, null, 0)
+        feed ?: return emptyList()
+        return withDefaultTab(feed.notSortTabs) { tab ->
+            trackPage(parent, source, feed.getPagedData(tab).pagedData, null, 0)
+        }
     }
 
     private suspend fun trackPage(
@@ -573,7 +645,8 @@ abstract class AndroidAutoCallback(
         private const val MAX_PAGE_ITEMS = 48
         private const val SHELVES_PER_PAGE = 6
         private const val PREVIEW_ITEMS = 6
-        private const val STARTUP_TIMEOUT_MS = 5_000L
+        private const val STARTUP_TIMEOUT_MS = 6_000L
+        private const val ROOT_TIMEOUT_MS = 18_000L
         private const val REQUEST_TIMEOUT_MS = 25_000L
         private const val SEARCH_TTL_MS = 45_000L
     }
