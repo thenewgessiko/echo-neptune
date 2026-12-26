@@ -81,7 +81,8 @@ object InstallationUtils {
     }
 
     suspend fun FragmentActivity.openFileSelector(
-        fileType: String = "application/octet-stream"
+        fileType: String = "application/octet-stream",
+        forExtensionImport: Boolean = false
     ): File {
         val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
             type = fileType
@@ -89,7 +90,38 @@ object InstallationUtils {
         }
         val result = waitForResult(intent)
         val uri = result.data?.data ?: throw IllegalStateException("No file selected")
-        return getTempFile(uri)
+        return if (forExtensionImport) stageExtensionImport(uri) else getTempFile(uri)
+    }
+
+    // Manual imports live outside the automatic updater's disposable APK cache.
+    private fun Context.extensionImportDir() = File(cacheDir, "neptune-extension-imports").apply {
+        check(isDirectory || mkdirs() || isDirectory) { "Cannot prepare extension import directory" }
+    }
+
+    fun Context.stageExtensionImport(uri: Uri): File {
+        val target = File.createTempFile("extension-", ".apk", extensionImportDir())
+        try {
+            val stream = contentResolver.openInputStream(uri) ?: error("Cannot open extension file")
+            stream.use { input -> target.outputStream().use { input.copyTo(it) } }
+            return target
+        } catch (e: Exception) {
+            target.delete()
+            throw e
+        }
+    }
+
+    fun Context.stageExtensionImport(file: File): File {
+        val dir = extensionImportDir()
+        require(file.isFile) { "Extension file is missing" }
+        if (file.canonicalFile.parentFile == dir.canonicalFile) return file
+        val target = File.createTempFile("extension-", ".apk", dir)
+        try {
+            file.copyTo(target, overwrite = true)
+            return target
+        } catch (e: Exception) {
+            target.delete()
+            throw e
+        }
     }
 
     fun Context.getTempFile(uri: Uri): File {

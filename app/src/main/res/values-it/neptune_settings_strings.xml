@@ -24,4 +24,6 @@
     <string name="neptune_crossfade">Dissolvenza incrociata</string>
     <string name="neptune_crossfade_summary">Sovrapponi la fine di un brano con l’inizio del successivo (0–10 secondi). Zero disattiva il crossfade. Solo tracce audio compatibili in riproduzione locale; offload audio disattivato quando attivo.</string>
     <string name="neptune_extension_pick_file">Seleziona un file di estensione dal dispositivo.</string>
+    <string name="neptune_import_details_error">Impossibile leggere i dettagli dell’estensione. Nessuna installazione è stata eseguita.</string>
+    <string name="neptune_import_reopen">Riapri il file dell’estensione per confermare l’installazione.</string>
 </resources>

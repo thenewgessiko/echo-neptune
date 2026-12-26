@@ -124,7 +124,7 @@ class ExtensionsAddBottomSheet : NeptuneAnchoredDialogFragment() {
                     // The Fragment is destroyed after the spring closes;
                     // retain only the Activity scope for the system picker.
                     activity.lifecycleScope.launch {
-                        val file = runCatching { activity.openFileSelector() }.getOrNull()
+                        val file = runCatching { activity.openFileSelector(forExtensionImport = true) }.getOrNull()
                         if (file != null) extensions.installWithPrompt(listOf(file))
                     }
                 }

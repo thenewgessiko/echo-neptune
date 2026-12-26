@@ -121,7 +121,9 @@ open class MainActivity : AppCompatActivity() {
         setupPlayerBehavior(uiViewModel, binding.playerFragmentContainer)
         setupExceptionHandler(setupSnackBar(uiViewModel, binding.root))
         checkAppPermissions { extensionLoader.setPermGranted() }
-        configureExtensionsUpdater()
+        // An external extension file must reach its confirmation before
+        // a normal startup update can replace the same installed extension.
+        configureExtensionsUpdater(checkOnStart = intent?.data?.scheme != "file")
         NeptuneDefaultExtensionsWorker.enqueueIfNeeded(applicationContext)
         supportFragmentManager.commit {
             if (savedInstanceState != null) return@commit

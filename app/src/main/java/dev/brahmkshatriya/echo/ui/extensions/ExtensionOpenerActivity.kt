@@ -7,19 +7,20 @@ import android.widget.Toast
 import androidx.core.net.toFile
 import dev.brahmkshatriya.echo.MainActivity.Companion.getMainActivity
 import dev.brahmkshatriya.echo.R
-import dev.brahmkshatriya.echo.extensions.InstallationUtils.getTempFile
-import dev.brahmkshatriya.echo.utils.ContextUtils.getTempFile
-import java.io.File
+import dev.brahmkshatriya.echo.extensions.InstallationUtils.stageExtensionImport
 
 class ExtensionOpenerActivity : Activity() {
+    private var handled = false
     override fun onStart() {
         super.onStart()
+        if (handled) return
+        handled = true
         val uri = intent.data
 
         val file = runCatching {
             when (uri?.scheme) {
-                "content" -> getTempFile(uri)
-                "file" -> getTempFile(uri.toFile())
+                "content" -> stageExtensionImport(uri)
+                "file" -> stageExtensionImport(uri.toFile())
                 else -> null
             }
         }.getOrNull()
@@ -35,9 +36,4 @@ class ExtensionOpenerActivity : Activity() {
         startActivity(startIntent)
     }
 
-    private fun getTempFile(file: File): File {
-        val tempFile = getTempFile()
-        file.copyTo(tempFile)
-        return tempFile
-    }
 }

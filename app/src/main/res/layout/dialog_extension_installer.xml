@@ -1,135 +1,166 @@
 <?xml version="1.0" encoding="utf-8"?>
-
-<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/scrollView"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content">
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="20dp"
+    android:paddingEnd="20dp"
+    android:paddingTop="12dp"
+    android:paddingBottom="18dp">
 
-    <LinearLayout
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/topAppBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:clipToPadding="false"
-        android:orientation="vertical"
-        android:padding="24dp">
+        android:minHeight="56dp"
+        android:background="@null"
+        app:navigationIcon="@drawable/ic_close"
+        app:navigationContentDescription="@string/close"
+        app:title="@string/extension_installer"
+        app:titleCentered="true" />
 
-        <com.google.android.material.appbar.MaterialToolbar
-            android:id="@+id/topAppBar"
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/scrollView"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:fillViewport="false"
+        android:overScrollMode="ifContentScrolls">
+
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="-20dp"
-            android:layout_marginTop="-24dp"
-            android:layout_marginEnd="-20dp"
-            android:background="@null"
-            android:paddingStart="0dp"
-            android:paddingEnd="4dp"
-            app:navigationIcon="@drawable/ic_close"
-            app:title="@string/extension_installer"
-            app:titleCentered="true" />
+            android:orientation="vertical"
+            android:paddingTop="16dp"
+            android:paddingBottom="8dp">
 
-        <ImageView
-            android:id="@+id/extensionIcon"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginTop="16dp"
-            android:contentDescription="@string/extension"
-            app:srcCompat="@drawable/ic_extension_32dp" />
-
-        <TextView
-            android:id="@+id/extensionTitle"
-            style="@style/TextAppearance.Material3.TitleLarge"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:textSize="28sp"
-            tools:text="@string/extension" />
-
-        <TextView
-            android:id="@+id/extensionDetails"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
-            tools:text="Tracker Extension [APK]\nid • version • author" />
-
-        <TextView
-            android:id="@+id/extensionDescription"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:alpha="0.66"
-            android:ellipsize="end"
-            tools:text="@tools:sample/lorem" />
-
-        <TextView
-            android:id="@+id/installationTypeTitle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/installation_type"
-            android:textAppearance="?attr/textAppearanceHeadlineSmall" />
-
-        <TextView
-            android:id="@+id/installationTypeSummary"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:alpha="0.66"
-            android:text="@string/installation_type_summary" />
-
-        <TextView
-            android:id="@+id/installationTypeLinks"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:layout_marginHorizontal="16dp"
-            tools:text="https://bruh.com\nhttps://lmfoa.com" />
-
-        <TextView
-            android:id="@+id/installationTypeWarning"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/installation_type_warning"
-            android:textColor="?colorError" />
-
-        <com.google.android.material.button.MaterialButtonToggleGroup
-            android:id="@+id/installationTypeGroup"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            app:checkedButton="@+id/appInstall"
-            app:selectionRequired="true"
-            app:singleSelection="true">
-
-            <Button
-                android:id="@+id/appInstall"
-                style="?attr/materialButtonOutlinedStyle"
-                android:layout_width="0dp"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:minHeight="64dp"
-                android:text="@string/app" />
+                android:layout_marginBottom="18dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
 
-            <Button
-                android:id="@+id/fileInstall"
-                style="?attr/materialButtonOutlinedStyle"
-                android:layout_width="0dp"
+                <ImageView
+                    android:id="@+id/extensionIcon"
+                    android:layout_width="60dp"
+                    android:layout_height="60dp"
+                    android:layout_marginEnd="16dp"
+                    android:contentDescription="@string/extension"
+                    app:srcCompat="@drawable/ic_extension_32dp" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/extensionTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="@style/TextAppearance.Material3.TitleLarge"
+                        android:textStyle="bold"
+                        android:textColor="@color/neptune_popup_text"
+                        tools:text="@string/extension" />
+
+                    <TextView
+                        android:id="@+id/extensionDetails"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                        android:textColor="@color/neptune_popup_text"
+                        tools:text="v1.0.0" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/extensionDescription"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:minHeight="64dp"
-                android:text="@string/file" />
-        </com.google.android.material.button.MaterialButtonToggleGroup>
+                android:layout_marginBottom="16dp"
+                android:textColor="@color/neptune_popup_text"
+                tools:text="@tools:sample/lorem" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/installButton"
-            style="@style/Widget.Material3.Button.UnelevatedButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:minHeight="64dp"
-            android:text="@string/install" />
+            <TextView
+                android:id="@+id/installationTypeTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/installation_type"
+                android:textAppearance="?attr/textAppearanceHeadlineSmall" />
 
-    </LinearLayout>
-</androidx.core.widget.NestedScrollView>
+            <TextView
+                android:id="@+id/installationTypeSummary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:textColor="@color/neptune_popup_text"
+                android:text="@string/installation_type_summary" />
+
+            <TextView
+                android:id="@+id/installationTypeLinks"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:layout_marginHorizontal="16dp"
+                tools:text="https://bruh.com\nhttps://lmfoa.com" />
+
+            <TextView
+                android:id="@+id/installationTypeWarning"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/installation_type_warning"
+                android:textColor="?colorError" />
+
+            <com.google.android.material.button.MaterialButtonToggleGroup
+                android:id="@+id/installationTypeGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                app:checkedButton="@+id/appInstall"
+                app:selectionRequired="true"
+                app:singleSelection="true">
+
+                <Button
+                    android:id="@+id/appInstall"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minHeight="54dp"
+                    android:text="@string/app" />
+
+                <Button
+                    android:id="@+id/fileInstall"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minHeight="54dp"
+                    android:text="@string/file" />
+            </com.google.android.material.button.MaterialButtonToggleGroup>
+
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/installButton"
+        style="@style/Widget.Material3.Button.UnelevatedButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:minHeight="56dp"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:textAllCaps="false"
+        android:text="@string/install"
+        android:textColor="?attr/colorOnPrimary"
+        app:backgroundTint="?attr/colorPrimary"
+        app:cornerRadius="28dp" />
+
+</LinearLayout>

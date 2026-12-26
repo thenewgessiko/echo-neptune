@@ -3,6 +3,9 @@ package dev.brahmkshatriya.echo.ui.extensions
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewModelScope
 import dev.brahmkshatriya.echo.R
 import dev.brahmkshatriya.echo.common.Extension
@@ -16,6 +19,7 @@ import dev.brahmkshatriya.echo.extensions.ExtensionUtils.getExtensionOrThrow
 import dev.brahmkshatriya.echo.extensions.ExtensionUtils.getOrThrow
 import dev.brahmkshatriya.echo.extensions.InstallationUtils.installApp
 import dev.brahmkshatriya.echo.extensions.InstallationUtils.installFile
+import dev.brahmkshatriya.echo.extensions.InstallationUtils.stageExtensionImport
 import dev.brahmkshatriya.echo.extensions.InstallationUtils.uninstallApp
 import dev.brahmkshatriya.echo.extensions.InstallationUtils.uninstallFile
 import dev.brahmkshatriya.echo.extensions.db.models.ExtensionEntity
@@ -30,10 +34,20 @@ import dev.brahmkshatriya.echo.utils.CacheUtils.saveToCache
 import dev.brahmkshatriya.echo.utils.ContextUtils.cleanupTempApks
 import dev.brahmkshatriya.echo.utils.ContextUtils.collect
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.asStateFlow
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
@@ -94,6 +108,7 @@ class ExtensionsViewModel(
     }
 
     fun update(activity: FragmentActivity, force: Boolean) = viewModelScope.launch {
+        if (installPromptFlow.value != null || manualImportMutex.isLocked) return@launch
         if (!force && !shouldCheckForExtensionUpdates()) return@launch
         activity.saveToCache("last_update_check", System.currentTimeMillis())
         activity.cleanupTempApks()
@@ -115,8 +130,14 @@ class ExtensionsViewModel(
         val supportedLinks: List<String>
     )
 
-    val installPromptFlow = MutableSharedFlow<File>()
-    private val promptResultFlow = MutableSharedFlow<PromptResult>()
+    data class InstallPrompt(val requestId: String, val file: File)
+
+    // One outstanding confirmation at a time. State is retained until an
+    // explicit answer, even when the activity has not reached RESUMED yet.
+    private val manualImportMutex = Mutex()
+    private val pendingPrompt = MutableStateFlow<InstallPrompt?>(null)
+    val installPromptFlow = pendingPrompt.asStateFlow()
+    private var promptReply: CompletableDeferred<PromptResult>? = null
     val installFileFlow = MutableSharedFlow<File>()
     val installedFlow = MutableSharedFlow<Pair<File, Result<Unit>>>()
     val linksDialogFlow = MutableSharedFlow<Pair<File, List<String>>>()
@@ -126,15 +147,22 @@ class ExtensionsViewModel(
         else runCatching { installFile(app.context, extensionLoader.fileIgnoreFlow, id, file) }
     }
 
-    private suspend fun awaitInstallation(file: File): Result<Unit> {
+    private suspend fun awaitInstallation(file: File): Result<Unit> = coroutineScope {
+        val result = async(start = CoroutineStart.UNDISPATCHED) {
+            installedFlow.first { it.first == file }.second
+        }
         installFileFlow.emit(file)
-        return installedFlow.first { it.first == file }.second
+        result.await()
     }
 
     fun promptDismissed(
-        file: File, install: Boolean, type: ImportType, id: String, supportedLinks: List<String>
-    ) = viewModelScope.launch {
-        promptResultFlow.emit(PromptResult(file, install, type, id, supportedLinks))
+        requestId: String, file: File, accepted: Boolean, type: ImportType,
+        id: String, supportedLinks: List<String>
+    ) {
+        val pending = pendingPrompt.value ?: return
+        if (pending.requestId != requestId || pending.file != file) return
+        // Only a valid, explicit Install action may approve this request.
+        promptReply?.complete(PromptResult(file, accepted && id.isNotBlank(), type, id, supportedLinks))
     }
 
     private suspend fun updateExt(ext: Extension<*>, show: Boolean = false) {
@@ -149,17 +177,47 @@ class ExtensionsViewModel(
     fun update(extension: Extension<*>) = viewModelScope.launch { updateExt(extension, true) }
 
     fun installWithPrompt(files: List<File>) = viewModelScope.launch {
-        files.forEach { file ->
-            installPromptFlow.emit(file)
-            val result = promptResultFlow.first { it.file == file }
-            if (!result.accepted) return@forEach
-            install(result.id, result.type, result.file).onFailure {
-                app.throwFlow.emit(it)
-                return@forEach
+        // Copy the chosen files away from the cache cleared by update checks.
+        val protectedFiles = mutableListOf<File>()
+        for (file in files.distinct()) {
+            try {
+                protectedFiles.add(withContext(Dispatchers.IO) { app.context.stageExtensionImport(file) })
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                app.throwFlow.emit(failure)
             }
-            message(app.context.getString(R.string.extension_installed_successfully))
-            if (result.type == ImportType.App)
-                linksDialogFlow.emit(file to result.supportedLinks)
+        }
+
+        manualImportMutex.withLock {
+            for (file in protectedFiles) {
+                val request = InstallPrompt(UUID.randomUUID().toString(), file)
+                val response = CompletableDeferred<PromptResult>()
+                promptReply = response
+                pendingPrompt.value = request
+                val result = try {
+                    response.await()
+                } finally {
+                    pendingPrompt.value = null
+                    promptReply = null
+                }
+
+                if (!result.accepted) {
+                    withContext(Dispatchers.IO) { file.delete() }
+                    continue
+                }
+                // Neither a dismissal, invalid manifest, nor a missing dialog
+                // can reach this path. The installer answers after its exit.
+                val installed = install(result.id, result.type, result.file)
+                if (installed.isFailure) {
+                    app.throwFlow.emit(installed.exceptionOrNull()!!)
+                    withContext(Dispatchers.IO) { file.delete() }
+                    continue
+                }
+                message(app.context.getString(R.string.extension_installed_successfully))
+                if (result.type == ImportType.App)
+                    linksDialogFlow.emit(file to result.supportedLinks)
+            }
         }
     }
 
@@ -176,16 +234,25 @@ class ExtensionsViewModel(
     }
 
     companion object {
-        fun FragmentActivity.configureExtensionsUpdater() {
+        fun FragmentActivity.configureExtensionsUpdater(checkOnStart: Boolean = true) {
             val viewModel by viewModel<ExtensionsViewModel>()
-            collect(viewModel.installPromptFlow) {
-                ExtensionInstallerBottomSheet.newInstance(it).show(supportFragmentManager, null)
+            lifecycleScope.launch {
+                repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                    viewModel.installPromptFlow.collect { prompt ->
+                        if (prompt != null && !supportFragmentManager.isStateSaved) {
+                            val tag = ExtensionInstallerBottomSheet.tag(prompt.requestId)
+                            if (supportFragmentManager.findFragmentByTag(tag) == null)
+                                ExtensionInstallerBottomSheet.newInstance(prompt)
+                                    .show(supportFragmentManager, tag)
+                        }
+                    }
+                }
             }
             collect(viewModel.linksDialogFlow) {
                 createLinksDialog(it.first, it.second)
             }
 
-            viewModel.update(this, false)
+            if (checkOnStart && viewModel.installPromptFlow.value == null) viewModel.update(this, false)
             var currentFile: File? = null
             collect(viewModel.installFileFlow) {
                 currentFile = it
