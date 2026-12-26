@@ -12,6 +12,7 @@
     android:paddingHorizontal="18dp"
     android:paddingVertical="12dp"
     android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
+    android:textColor="@color/neptune_popup_text"
     android:textStyle="bold"
     android:textAllCaps="false"
     android:maxLines="2"
