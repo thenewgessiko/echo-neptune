@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="neptune_advanced">Advanced</string>
+    <string name="neptune_pause_mute">Pause at zero volume</string>
+    <string name="neptune_pause_mute_summary">Pause local playback when media volume is muted or reaches zero.</string>
+    <string name="neptune_resume_mute">Resume when volume returns</string>
+    <string name="neptune_resume_mute_summary">Resume only playback paused by the zero-volume option.</string>
+    <string name="neptune_float_nav">Floating navigation</string>
+    <string name="neptune_float_nav_summary">Use a rounded floating surface in portrait.</string>
+    <string name="neptune_volume_config">Volume panel</string>
+    <string name="neptune_volume_config_summary">Set position, height and hardware-button animation origins.</string>
+    <string name="neptune_timeline_style">Timeline style</string>
+    <string name="neptune_timeline_style_summary">Choose the expanded player timeline. The mini-player keeps its animated artwork border.</string>
+    <string name="neptune_timeline_default">Default</string>
+    <string name="neptune_timeline_thin">Thin</string>
+    <string name="neptune_timeline_wave">Wavy</string>
+    <string name="neptune_carousel">Carousel edge compression</string>
+    <string name="neptune_carousel_summary">Gently compress partially visible artwork at carousel edges.</string>
+    <string name="neptune_haptics">Haptic feedback</string>
+    <string name="neptune_haptics_summary">Enable tactile feedback on Neptune motion buttons and track gestures.</string>
+    <string name="neptune_gpu">Hardware bitmaps (GPU)</string>
+    <string name="neptune_gpu_summary">Allow GPU-backed bitmaps for ordinary image views. Artwork analysis and blur remain software-safe.</string>
+    <string name="neptune_updates">Updates</string>
+    <string name="neptune_transfer">Import and export</string>
+    <string name="neptune_preview">Interactive preview</string>
+    <string name="neptune_preview_hint">Drag the panel or the plus and minus markers. Sliders below can also adjust them.</string>
+    <string name="neptune_orientation">Screen orientation</string>
+    <string name="neptune_portrait">Portrait</string>
+    <string name="neptune_landscape">Landscape</string>
+    <string name="neptune_volume_side">Panel side</string>
+    <string name="neptune_side_left">Left</string>
+    <string name="neptune_side_right">Right</string>
+    <string name="neptune_volume_position">Vertical position · %1$d%%</string>
+    <string name="neptune_volume_height">Panel height · %1$d dp</string>
+    <string name="neptune_volume_up_origin">Vol+ origin · %1$d%%</string>
+    <string name="neptune_volume_down_origin">Vol− origin · %1$d%%</string>
+    <string name="neptune_test_up">Preview Vol+</string>
+    <string name="neptune_test_down">Preview Vol−</string>
+    <string name="neptune_reset_orientation">Reset this orientation</string>
+    <string name="neptune_cache_restart">Audio and video cache size in MB. Takes effect after restarting the app process.</string>
+</resources>

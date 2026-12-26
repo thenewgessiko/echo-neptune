@@ -13,6 +13,8 @@ import coil3.load
 import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
 import coil3.request.ImageRequest
+import coil3.request.allowHardware
+import dev.brahmkshatriya.echo.utils.ContextUtils.getSettings
 import coil3.request.error
 import coil3.request.placeholder
 import coil3.request.target
@@ -48,6 +50,7 @@ object ImageUtils {
         imageView: ImageView, placeholder: Int? = null, errorDrawable: Int? = null
     ) = tryWith {
         val request = createRequest(imageView.context, placeholder, errorDrawable)
+        request.allowHardware(imageView.context.getSettings().getBoolean("neptune_gpu_bitmaps", false))
         request.target(imageView)
         imageView.enqueue(request)
     }

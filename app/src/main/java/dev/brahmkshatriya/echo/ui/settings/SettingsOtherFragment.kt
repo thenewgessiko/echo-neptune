@@ -1,6 +1,7 @@
 package dev.brahmkshatriya.echo.ui.settings
 
 import android.content.Context
+import androidx.preference.PreferenceCategory
 import android.os.Bundle
 import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
@@ -35,6 +36,20 @@ class SettingsOtherFragment : BaseSettingsFragment() {
             val screen = preferenceManager.createPreferenceScreen(context)
             preferenceScreen = screen
 
+            val updates = PreferenceCategory(context).apply {
+                key = "neptune_updates"
+                title = getString(R.string.neptune_updates)
+                isIconSpaceReserved = false
+                layoutResource = R.layout.preference_category
+                screen.addPreference(this)
+            }
+            val transfer = PreferenceCategory(context).apply {
+                key = "neptune_transfer"
+                title = getString(R.string.neptune_transfer)
+                isIconSpaceReserved = false
+                layoutResource = R.layout.preference_category
+                screen.addPreference(this)
+            }
             SwitchLongClickPreference(context).apply {
                 title = getString(R.string.check_for_updates)
                 summary = getString(R.string.check_for_updates_summary)
@@ -42,7 +57,7 @@ class SettingsOtherFragment : BaseSettingsFragment() {
                 layoutResource = R.layout.preference_switch
                 isIconSpaceReserved = false
                 setDefaultValue(true)
-                screen.addPreference(this)
+                updates.addPreference(this)
                 setOnLongClickListener {
                     val viewModel by activityViewModel<ExtensionsViewModel>()
                     viewModel.update(requireActivity(), true)
@@ -55,7 +70,7 @@ class SettingsOtherFragment : BaseSettingsFragment() {
                 summary = getString(R.string.export_settings_summary)
                 layoutResource = R.layout.preference
                 isIconSpaceReserved = false
-                screen.addPreference(this)
+                transfer.addPreference(this)
                 setOnPreferenceClickListener {
                     val contract = ActivityResultContracts.CreateDocument("application/json")
                     requireActivity().registerActivityResultLauncher(contract) { uri ->
@@ -71,7 +86,7 @@ class SettingsOtherFragment : BaseSettingsFragment() {
                 summary = getString(R.string.import_settings_summary)
                 layoutResource = R.layout.preference
                 isIconSpaceReserved = false
-                screen.addPreference(this)
+                transfer.addPreference(this)
                 setOnPreferenceClickListener {
                     val contract = ActivityResultContracts.OpenDocument()
                     requireActivity().registerActivityResultLauncher(contract) {

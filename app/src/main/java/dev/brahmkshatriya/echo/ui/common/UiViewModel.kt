@@ -373,7 +373,23 @@ class UiViewModel(
                 uiViewModel.setSystemInsets(this, insets)
                 val navBarSize = uiViewModel.systemInsets.value.bottom
                 val full = getSettings().getBoolean(NAVBAR_GRADIENT, false)
-                GradientDrawable.applyNav(navView, isRail, navBarSize, !full)
+                if (!isRail && getSettings().getBoolean("neptune_floating_nav", false)) {
+                    val bg = MaterialColors.getColor(navView, R.attr.navBackground)
+                    val shape = android.graphics.drawable.GradientDrawable().apply {
+                        cornerRadius = 25.dpToPx(navView.context).toFloat()
+                        colors = if (full) intArrayOf(androidx.core.graphics.ColorUtils.setAlphaComponent(bg, 228), bg)
+                            else intArrayOf(bg, bg)
+                        orientation = android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM
+                    }
+                    val side = 9.dpToPx(navView.context)
+                    val startPadding = navView.paddingStart
+                    val topPadding = navView.paddingTop
+                    val endPadding = navView.paddingEnd
+                    val bottomPadding = navView.paddingBottom
+                    navView.backgroundTintList = null
+                    navView.background = android.graphics.drawable.InsetDrawable(shape, side, 0, side, navBarSize)
+                    navView.setPaddingRelative(startPadding, topPadding, endPadding, bottomPadding)
+                } else GradientDrawable.applyNav(navView, isRail, navBarSize, !full)
                 insets
             }
 

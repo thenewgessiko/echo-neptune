@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.preference.PreferenceViewHolder
 import androidx.preference.SwitchPreferenceCompat
 
-class SwitchLongClickPreference(context: Context) : SwitchPreferenceCompat(context) {
+class SwitchLongClickPreference(context: Context) : NeptuneSwitchPreference(context) {
     private var onLongClickListener: (() -> Unit)? = null
 
     fun setOnLongClickListener(listener: () -> Unit) {

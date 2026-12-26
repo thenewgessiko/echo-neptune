@@ -20,6 +20,11 @@ internal fun View.motionEnabled() = context.getSettings().getBoolean(ANIMATIONS_
 internal fun Context.motionMs(base: Long) =
     base * getSettings().getInt("neptune_duration", 10).coerceIn(5, 15) / 10
 
+internal fun View.neptuneHaptic() {
+    if (context.getSettings().getBoolean("neptune_haptics", true))
+        performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+}
+
 internal fun View.pressMotion() {
     val state = android.animation.StateListAnimator()
     fun scale(to: Float, time: Long, spring: Boolean) =
@@ -28,6 +33,7 @@ internal fun View.pressMotion() {
             android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, to)).apply {
             addListener(object : android.animation.AnimatorListenerAdapter() {
                 override fun onAnimationStart(animation: android.animation.Animator) {
+                    if (to < 1f && isPressed) neptuneHaptic()
                     val power = context.getSystemService(android.os.PowerManager::class.java)
                     animation.duration = if (motionEnabled() && power?.isPowerSaveMode != true)
                         context.motionMs(time) else 0L

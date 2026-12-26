@@ -38,6 +38,7 @@ import dev.brahmkshatriya.echo.playback.cast.NeptuneCastController
 import dev.brahmkshatriya.echo.playback.source.StreamableLoader
 import dev.brahmkshatriya.echo.playback.MediaItemUtils.sourceIndex
 import dev.brahmkshatriya.echo.playback.listener.AudioFocusListener
+import dev.brahmkshatriya.echo.playback.listener.NeptuneMutePause
 import dev.brahmkshatriya.echo.playback.listener.EffectsListener
 import dev.brahmkshatriya.echo.playback.listener.MediaSessionServiceListener
 import dev.brahmkshatriya.echo.playback.listener.PlayerEventListener
@@ -63,6 +64,7 @@ class PlayerService : MediaLibraryService() {
     private val exoPlayer by lazy { createExoplayer() }
 
     private var mediaSession: MediaLibrarySession? = null
+    private var mutePause: NeptuneMutePause? = null
     private var castController: NeptuneCastController? = null
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = mediaSession
 
@@ -123,6 +125,7 @@ class PlayerService : MediaLibraryService() {
         setMediaNotificationProvider(notificationProvider)
 
         mediaSession = session
+        mutePause = NeptuneMutePause(this, player, app.settings) { mediaSession?.player === player }
         // Google Play services are optional. The existing local engine is
         // created first and works unchanged even if Cast cannot initialize.
         castController = runCatching {
@@ -160,6 +163,8 @@ class PlayerService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        mutePause?.close()
+        mutePause = null
         castController?.close()
         castController = null
         app.settings.unregisterOnSharedPreferenceChangeListener(listener)
@@ -236,7 +241,7 @@ class PlayerService : MediaLibraryService() {
             settings: SharedPreferences,
         ): SimpleCache {
             val databaseProvider = StandaloneDatabaseProvider(app)
-            val cacheSize = settings.getInt(CACHE_SIZE, 250)
+            val cacheSize = settings.getInt(CACHE_SIZE, 250).coerceIn(1, 16384)
             return SimpleCache(
                 File(app.cacheDir, "exo-player"),
                 LeastRecentlyUsedCacheEvictor(cacheSize * 1024 * 1024L),

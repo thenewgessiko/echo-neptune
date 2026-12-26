@@ -152,6 +152,7 @@ class NeptuneArtworkSeekView(context: Context, attrs: AttributeSet) : View(conte
 
     private fun requestSeek(forward: Boolean): Boolean {
         if (canSeek?.invoke() != true || onSeek?.invoke(forward) != true) return false
+        neptuneHaptic()
         val now = SystemClock.uptimeMillis()
         seconds = if (continuing(forward, now)) (seconds + 10).coerceAtMost(9990) else 10
         lastSeekTime = now

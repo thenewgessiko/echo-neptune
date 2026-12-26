@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="neptune_advanced">Avanzate</string>
+    <string name="neptune_pause_mute">Pausa a volume zero</string>
+    <string name="neptune_pause_mute_summary">Metti in pausa la riproduzione locale quando il volume multimediale viene azzerato o silenziato.</string>
+    <string name="neptune_resume_mute">Riprendi al ripristino del volume</string>
+    <string name="neptune_resume_mute_summary">Riprendi soltanto la riproduzione messa in pausa per il volume a zero.</string>
+    <string name="neptune_float_nav">Barra di navigazione flottante</string>
+    <string name="neptune_float_nav_summary">Usa una superficie arrotondata flottante in verticale.</string>
+    <string name="neptune_volume_config">Pannello volume</string>
+    <string name="neptune_volume_config_summary">Personalizza posizione, altezza e origine delle animazioni dei tasti fisici.</string>
+    <string name="neptune_timeline_style">Stile timeline</string>
+    <string name="neptune_timeline_style_summary">Scegli la timeline del lettore esteso. Il miniplayer mantiene il bordo ondulato.</string>
+    <string name="neptune_timeline_default">Predefinita</string>
+    <string name="neptune_timeline_thin">Sottile</string>
+    <string name="neptune_timeline_wave">Ondulata</string>
+    <string name="neptune_carousel">Compressione dei caroselli</string>
+    <string name="neptune_carousel_summary">Comprimi leggermente le copertine ai bordi dei caroselli durante lo scorrimento.</string>
+    <string name="neptune_haptics">Feedback aptico</string>
+    <string name="neptune_haptics_summary">Abilita il feedback tattile sui pulsanti animati e sui gesti del lettore.</string>
+    <string name="neptune_gpu">Accelerazione hardware Bitmap (GPU)</string>
+    <string name="neptune_gpu_summary">Consenti bitmap GPU per le immagini normali. Analisi delle cover e blur restano in software per sicurezza.</string>
+    <string name="neptune_updates">Aggiornamenti</string>
+    <string name="neptune_transfer">Importazione ed esportazione</string>
+    <string name="neptune_preview">Anteprima interattiva</string>
+    <string name="neptune_preview_hint">Trascina il pannello o i marcatori più e meno. Puoi regolarli anche con i cursori sottostanti.</string>
+    <string name="neptune_orientation">Orientamento dello schermo</string>
+    <string name="neptune_portrait">Verticale</string>
+    <string name="neptune_landscape">Orizzontale</string>
+    <string name="neptune_volume_side">Lato del pannello</string>
+    <string name="neptune_side_left">Sinistra</string>
+    <string name="neptune_side_right">Destra</string>
+    <string name="neptune_volume_position">Posizione verticale · %1$d%%</string>
+    <string name="neptune_volume_height">Altezza del pannello · %1$d dp</string>
+    <string name="neptune_volume_up_origin">Origine Vol+ · %1$d%%</string>
+    <string name="neptune_volume_down_origin">Origine Vol− · %1$d%%</string>
+    <string name="neptune_test_up">Prova Vol+</string>
+    <string name="neptune_test_down">Prova Vol−</string>
+    <string name="neptune_reset_orientation">Ripristina questo orientamento</string>
+    <string name="neptune_cache_restart">Dimensione in MB della cache audio e video. La modifica si applica al riavvio del processo dell’app.</string>
+</resources>

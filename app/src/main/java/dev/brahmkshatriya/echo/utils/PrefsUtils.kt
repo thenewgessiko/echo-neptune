@@ -69,6 +69,7 @@ fun Context.importSettings(uri: Uri) {
         getSharedPreferences(prefName, Context.MODE_PRIVATE).edit {
             prefMap.forEach { (key, value) ->
                 when (value) {
+                    is JsonPrimitive if value.isString -> putString(key, value.content)
                     is JsonPrimitive if value.booleanOrNull != null -> putBoolean(
                         key,
                         value.booleanOrNull!!
@@ -81,7 +82,6 @@ fun Context.importSettings(uri: Uri) {
                         value.floatOrNull!!
                     )
 
-                    is JsonPrimitive if value.isString -> putString(key, value.content)
                     is JsonArray -> putStringSet(
                         key,
                         value.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.toSet()

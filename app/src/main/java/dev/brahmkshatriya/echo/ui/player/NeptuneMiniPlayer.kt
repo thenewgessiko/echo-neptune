@@ -69,6 +69,7 @@ class NeptuneMiniPlayer(context: Context, attrs: AttributeSet) : FrameLayout(con
                     val threshold = maxOf(slop * 3f, width * .16f)
                     val accepted = event.actionMasked == MotionEvent.ACTION_UP && abs(dx) >= threshold
                     if (accepted && canSwipe?.invoke(dx > 0) == true) {
+                        neptuneHaptic()
                         if (motionEnabled()) {
                             settling = true
                             val direction = sign(dx)

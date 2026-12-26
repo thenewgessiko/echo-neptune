@@ -34,7 +34,9 @@ class MaterialSliderPreference(
     override fun onBindViewHolder(holder: PreferenceViewHolder) {
         super.onBindViewHolder(holder)
         val slider = holder.itemView.findViewById<Slider>(R.id.preferences_slider)
-        val current = getPersistedInt(defaultValue ?: from)
+        slider.clearOnChangeListeners()
+        val persisted = getPersistedInt(defaultValue ?: from)
+        val current = if (key == "cache_size") persisted.coerceIn(1, 16384) else persisted
         val min = if (allowOverride) min(from, current) else from
         slider.valueFrom = min.toFloat()
         val max = if (allowOverride) max(to, current) else to
@@ -76,8 +78,9 @@ class MaterialSliderPreference(
 
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val newMaxValue = editText?.text?.toString()?.toIntOrNull()
-                if (newMaxValue != null && (allowOverride || newMaxValue in from..to)) {
-                    slider.valueTo = newMaxValue.toFloat()
+                if (newMaxValue != null && (key != "cache_size" || newMaxValue in 1..16384) && (allowOverride || newMaxValue in from..to)) {
+                    slider.valueFrom = min(from, newMaxValue).toFloat()
+                    slider.valueTo = max(to, newMaxValue).toFloat()
                     slider.value = newMaxValue.toFloat()
                     dialog.dismiss()
                 } else {

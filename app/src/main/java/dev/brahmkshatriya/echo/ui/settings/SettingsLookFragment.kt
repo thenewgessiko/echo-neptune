@@ -3,6 +3,10 @@ package dev.brahmkshatriya.echo.ui.settings
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
+import dev.brahmkshatriya.echo.utils.ui.prefs.NeptuneChoicePreference
+import dev.brahmkshatriya.echo.utils.ui.prefs.NeptuneSwitchPreference
+import dev.brahmkshatriya.echo.utils.ui.prefs.TransitionPreference
+import dev.brahmkshatriya.echo.ui.common.FragmentUtils.openFragment
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -30,7 +34,6 @@ import dev.brahmkshatriya.echo.utils.ui.AnimationUtils.ANIMATIONS_KEY
 import dev.brahmkshatriya.echo.utils.ui.AnimationUtils.SCROLL_ANIMATIONS_KEY
 import dev.brahmkshatriya.echo.utils.ui.FastScrollerHelper.SCROLL_BAR
 import dev.brahmkshatriya.echo.utils.ui.prefs.ColorListPreference
-import dev.brahmkshatriya.echo.utils.ui.prefs.MaterialListPreference
 
 class SettingsLookFragment : BaseSettingsFragment() {
     override val title get() = getString(R.string.look_and_feel)
@@ -59,11 +62,10 @@ class SettingsLookFragment : BaseSettingsFragment() {
                 layoutResource = R.layout.preference_category
                 screen.addPreference(this)
 
-                MaterialListPreference(context).apply {
+                NeptuneChoicePreference(context).apply {
                     key = THEME_KEY
                     title = getString(R.string.theme)
                     summary = getString(R.string.theme_summary)
-                    layoutResource = R.layout.preference
                     isIconSpaceReserved = false
 
                     entries = context.resources.getStringArray(R.array.themes)
@@ -72,7 +74,7 @@ class SettingsLookFragment : BaseSettingsFragment() {
                     addPreference(this)
                 }
 
-                SwitchPreferenceCompat(context).apply {
+                NeptuneSwitchPreference(context).apply {
                     key = MONET_KEY
                     isVisible = com.google.android.material.color.DynamicColors.isDynamicColorAvailable()
                     title = getString(R.string.neptune_monet)
@@ -94,7 +96,7 @@ class SettingsLookFragment : BaseSettingsFragment() {
                     addPreference(this)
                 }
 
-                SwitchPreferenceCompat(context).apply {
+                NeptuneSwitchPreference(context).apply {
                     key = AMOLED_KEY
                     title = getString(R.string.amoled)
                     summary = getString(R.string.amoled_summary)
@@ -104,35 +106,6 @@ class SettingsLookFragment : BaseSettingsFragment() {
                     addPreference(this)
                 }
 
-                SwitchPreferenceCompat(context).apply {
-                    key = NAVBAR_GRADIENT
-                    title = getString(R.string.navbar_gradient)
-                    summary = getString(R.string.navbar_gradient_summary)
-                    layoutResource = R.layout.preference_switch
-                    isIconSpaceReserved = false
-                    setDefaultValue(false)
-                    addPreference(this)
-                }
-
-                SwitchPreferenceCompat(context).apply {
-                    key = BACKGROUND_GRADIENT
-                    title = getString(R.string.background_gradient)
-                    summary = getString(R.string.background_gradient_summary)
-                    layoutResource = R.layout.preference_switch
-                    isIconSpaceReserved = false
-                    setDefaultValue(true)
-                    addPreference(this)
-                }
-
-                SwitchPreferenceCompat(context).apply {
-                    key = DYNAMIC_PLAYER
-                    title = getString(R.string.dynamic_player)
-                    summary = getString(R.string.dynamic_player_summary)
-                    layoutResource = R.layout.preference_switch
-                    isIconSpaceReserved = false
-                    setDefaultValue(true)
-                    addPreference(this)
-                }
             }
 
             PreferenceCategory(context).apply {
@@ -142,17 +115,48 @@ class SettingsLookFragment : BaseSettingsFragment() {
                 layoutResource = R.layout.preference_category
                 screen.addPreference(this)
 
-                SwitchPreferenceCompat(context).apply {
-                    key = BIG_COVER
-                    title = getString(R.string.big_cover)
-                    summary = getString(R.string.big_cover_summary)
+                NeptuneSwitchPreference(context).apply {
+                    key = NAVBAR_GRADIENT
+                    title = getString(R.string.navbar_gradient)
+                    summary = getString(R.string.navbar_gradient_summary)
                     layoutResource = R.layout.preference_switch
                     isIconSpaceReserved = false
                     setDefaultValue(false)
                     addPreference(this)
                 }
-
-                SwitchPreferenceCompat(context).apply {
+                NeptuneSwitchPreference(context).apply {
+                    key = "neptune_floating_nav"
+                    title = getString(R.string.neptune_float_nav)
+                    summary = getString(R.string.neptune_float_nav_summary)
+                    layoutResource = R.layout.preference_switch
+                    isIconSpaceReserved = false
+                    setDefaultValue(false)
+                    addPreference(this)
+                }
+                NeptuneSwitchPreference(context).apply {
+                    key = BACKGROUND_GRADIENT
+                    title = getString(R.string.background_gradient)
+                    summary = getString(R.string.background_gradient_summary)
+                    layoutResource = R.layout.preference_switch
+                    isIconSpaceReserved = false
+                    setDefaultValue(true)
+                    addPreference(this)
+                }
+                TransitionPreference(context).apply {
+                    key = "neptune_volume_config"
+                    title = getString(R.string.neptune_volume_config)
+                    summary = getString(R.string.neptune_volume_config_summary)
+                    layoutResource = R.layout.preference
+                    isIconSpaceReserved = false
+                    addPreference(this)
+                    setOnPreferenceClickListener {
+                        requireActivity().openFragment<NeptuneVolumeSettingsFragment>(
+                            listView.findViewById<View>(key.hashCode())
+                        )
+                        true
+                    }
+                }
+                NeptuneSwitchPreference(context).apply {
                     key = SCROLL_BAR
                     title = getString(R.string.scroll_bar)
                     summary = getString(R.string.scroll_bar_summary)
@@ -161,8 +165,43 @@ class SettingsLookFragment : BaseSettingsFragment() {
                     setDefaultValue(false)
                     addPreference(this)
                 }
+            }
 
-                SwitchPreferenceCompat(context).apply {
+            PreferenceCategory(context).apply {
+                title = getString(R.string.player)
+                key = "neptune_player_look"
+                isIconSpaceReserved = false
+                layoutResource = R.layout.preference_category
+                screen.addPreference(this)
+
+                NeptuneSwitchPreference(context).apply {
+                    key = DYNAMIC_PLAYER
+                    title = getString(R.string.dynamic_player)
+                    summary = getString(R.string.dynamic_player_summary)
+                    layoutResource = R.layout.preference_switch
+                    isIconSpaceReserved = false
+                    setDefaultValue(true)
+                    addPreference(this)
+                }
+                NeptuneChoicePreference(context, vertical = false).apply {
+                    key = "neptune_timeline_style"
+                    title = getString(R.string.neptune_timeline_style)
+                    summary = getString(R.string.neptune_timeline_style_summary)
+                    entries = arrayOf(getString(R.string.neptune_timeline_default), getString(R.string.neptune_timeline_thin), getString(R.string.neptune_timeline_wave))
+                    entryValues = arrayOf("default", "thin", "wave")
+                    setDefaultValue("default")
+                    addPreference(this)
+                }
+                NeptuneSwitchPreference(context).apply {
+                    key = BIG_COVER
+                    title = getString(R.string.big_cover)
+                    summary = getString(R.string.big_cover_summary)
+                    layoutResource = R.layout.preference_switch
+                    isIconSpaceReserved = false
+                    setDefaultValue(false)
+                    addPreference(this)
+                }
+                NeptuneSwitchPreference(context).apply {
                     key = SHOW_BACKGROUND
                     title = getString(R.string.show_background)
                     summary = getString(R.string.show_background_summary)
@@ -180,21 +219,13 @@ class SettingsLookFragment : BaseSettingsFragment() {
                 layoutResource = R.layout.preference_category
                 screen.addPreference(this)
 
-                SwitchPreferenceCompat(context).apply {
+                NeptuneSwitchPreference(context).apply {
                     key = "neptune_panel"
                     title = getString(R.string.neptune_panel)
                     summary = getString(R.string.neptune_panel_hint)
                     layoutResource = R.layout.preference_switch
                     isIconSpaceReserved = false
                     setDefaultValue(true)
-                    addPreference(this)
-                }
-                SwitchPreferenceCompat(context).apply {
-                    key = "neptune_left"
-                    title = getString(R.string.neptune_left)
-                    layoutResource = R.layout.preference_switch
-                    isIconSpaceReserved = false
-                    setDefaultValue(false)
                     addPreference(this)
                 }
 
@@ -207,7 +238,7 @@ class SettingsLookFragment : BaseSettingsFragment() {
                 layoutResource = R.layout.preference_category
                 screen.addPreference(this)
 
-                SwitchPreferenceCompat(context).apply {
+                NeptuneSwitchPreference(context).apply {
                     key = PREDICTIVE_BACK_KEY
                     title = getString(R.string.back_animations)
                     summary = getString(R.string.neptune_predictive_summary)
@@ -217,7 +248,7 @@ class SettingsLookFragment : BaseSettingsFragment() {
                     addPreference(this)
                 }
 
-                SwitchPreferenceCompat(context).apply {
+                NeptuneSwitchPreference(context).apply {
                     key = ANIMATIONS_KEY
                     title = getString(R.string.animations)
                     summary = getString(R.string.animations_summary)
@@ -236,10 +267,47 @@ class SettingsLookFragment : BaseSettingsFragment() {
                     dependency = ANIMATIONS_KEY
                 }
 
-                SwitchPreferenceCompat(context).apply {
+                NeptuneSwitchPreference(context).apply {
                     key = SCROLL_ANIMATIONS_KEY
                     title = getString(R.string.scroll_animations)
                     summary = getString(R.string.scroll_animations_summary)
+                    layoutResource = R.layout.preference_switch
+                    isIconSpaceReserved = false
+                    setDefaultValue(false)
+                    addPreference(this)
+                    dependency = ANIMATIONS_KEY
+                }
+                NeptuneSwitchPreference(context).apply {
+                    key = "neptune_carousel_compress"
+                    title = getString(R.string.neptune_carousel)
+                    summary = getString(R.string.neptune_carousel_summary)
+                    layoutResource = R.layout.preference_switch
+                    isIconSpaceReserved = false
+                    setDefaultValue(false)
+                    addPreference(this)
+                }
+                NeptuneSwitchPreference(context).apply {
+                    key = "neptune_haptics"
+                    title = getString(R.string.neptune_haptics)
+                    summary = getString(R.string.neptune_haptics_summary)
+                    layoutResource = R.layout.preference_switch
+                    isIconSpaceReserved = false
+                    setDefaultValue(true)
+                    addPreference(this)
+                }
+            }
+
+            PreferenceCategory(context).apply {
+                title = getString(R.string.neptune_advanced)
+                key = "neptune_advanced_look"
+                isIconSpaceReserved = false
+                layoutResource = R.layout.preference_category
+                screen.addPreference(this)
+
+                NeptuneSwitchPreference(context).apply {
+                    key = "neptune_gpu_bitmaps"
+                    title = getString(R.string.neptune_gpu)
+                    summary = getString(R.string.neptune_gpu_summary)
                     layoutResource = R.layout.preference_switch
                     isIconSpaceReserved = false
                     setDefaultValue(false)
@@ -251,7 +319,7 @@ class SettingsLookFragment : BaseSettingsFragment() {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             when (key) {
                 THEME_KEY, MONET_KEY, COLOR_KEY, AMOLED_KEY,
-                BIG_COVER, NAVBAR_GRADIENT, BACKGROUND_GRADIENT,
+                BIG_COVER, NAVBAR_GRADIENT, BACKGROUND_GRADIENT, "neptune_floating_nav",
                     -> {
                     requireActivity().recreate()
                 }

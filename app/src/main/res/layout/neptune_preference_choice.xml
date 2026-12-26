@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginHorizontal="14dp"
+    android:layout_marginBottom="8dp"
+    android:orientation="vertical"
+    android:paddingVertical="14dp"
+    android:background="@drawable/neptune_island">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <include layout="@layout/preference_common" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/neptune_choice_options"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="12dp" />
+</LinearLayout>

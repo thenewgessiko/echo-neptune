@@ -1,6 +1,7 @@
 package dev.brahmkshatriya.echo.ui.feed.viewholders
 
 import android.view.LayoutInflater
+import dev.brahmkshatriya.echo.utils.ContextUtils.getSettings
 import android.view.ViewGroup
 import androidx.core.view.updatePaddingRelative
 import androidx.recyclerview.widget.DiffUtil
@@ -33,6 +34,10 @@ class HorizontalListViewHolder(
     init {
         binding.root.setRecycledViewPool(pool)
         binding.root.layoutManager = layoutManager
+        binding.root.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) = compressEdges()
+        })
+        binding.root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> compressEdges() }
     }
 
     override fun bind(feed: FeedType.HorizontalList) {
@@ -45,6 +50,23 @@ class HorizontalListViewHolder(
         } else feed.shelf.toShelfType(feed.extensionId, feed.context, feed.tabId)
         adapter.submitList(items) {
             binding.root.adapter = adapter
+            binding.root.post { compressEdges() }
+        }
+    }
+
+    private fun compressEdges() {
+        val rv = binding.root
+        val enabled = rv.context.getSettings().getBoolean("neptune_carousel_compress", false)
+        val start = rv.paddingLeft
+        val end = rv.width - rv.paddingRight
+        for (i in 0 until rv.childCount) {
+            val child = rv.getChildAt(i)
+            val clipped = (maxOf(start - child.left, 0) + maxOf(child.right - end, 0))
+            val fraction = (clipped.toFloat() / child.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+            val scale = if (enabled && rv.getChildViewHolder(child) is ShelfViewHolder.Media) 1f - .16f * fraction else 1f
+            child.pivotX = child.width * if (child.left < start) 1f else 0f
+            child.pivotY = child.height / 2f
+            child.scaleX = scale
         }
     }
 
@@ -104,6 +126,7 @@ class HorizontalListViewHolder(
         override fun onBindViewHolder(
             holder: ShelfViewHolder<*>, position: Int
         ) {
+            holder.itemView.scaleX = 1f
             holder.itemView.applyTranslationAndScaleAnimation(scrollAmountX)
             holder.scrollX = scrollAmountX
             when (holder) {

@@ -1,6 +1,7 @@
 package dev.brahmkshatriya.echo.ui.player
 
 import dev.brahmkshatriya.echo.R
+import dev.brahmkshatriya.echo.utils.ContextUtils.getSettings
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
@@ -129,6 +130,9 @@ class NeptuneProgress(context: Context, attrs: AttributeSet) : View(context, att
         if (!ring && layoutDirection == LAYOUT_DIRECTION_RTL) {
             canvas.scale(-1f, 1f, width / 2f, height / 2f)
         }
+        val timelineStyle = if (ring) "default" else context.getSettings().getString("neptune_timeline_style", "default")
+        val thin = timelineStyle == "thin"
+        brush.strokeWidth = (if (thin) 1.5f else 2.8f) * dp
         brush.color = accent
         if (ring) {
             canvas.clipPath(coverClip)
@@ -153,11 +157,11 @@ class NeptuneProgress(context: Context, attrs: AttributeSet) : View(context, att
         val dt = (now - lastTime).coerceIn(0L, 40L)
         lastTime = now
         val animate = motionEnabled()
-        val target = if (animate && playing) 1f else 0f
+        val target = if (!thin && (animate && playing || timelineStyle == "wave")) 1f else 0f
         energy += (target - energy).coerceIn(-dt / 220f, dt / 220f)
         val fade = ((.95f - fraction) / .05f).coerceIn(0f, 1f)
-        val amplitude = (if (ring) waveHeight else 3.6f * dp) * energy * fade * fade * (3 - 2 * fade)
-        phase = (phase + dt * .005f * energy) % 6.283185f
+        val amplitude = if (thin) 0f else (if (ring) waveHeight else 3.6f * dp) * (if (timelineStyle == "wave" && !animate) 1f else energy) * fade * fade * (3 - 2 * fade)
+        if (timelineStyle == "default" || animate && playing) phase = (phase + dt * .005f * energy) % 6.283185f
         active.rewind()
         if (amplitude < .01f) {
             measure.getSegment(0f, end, active, true)
@@ -178,7 +182,7 @@ class NeptuneProgress(context: Context, attrs: AttributeSet) : View(context, att
             }
         }
         canvas.drawPath(active, brush)
-        if (fade > 0 && (energy > 0 || target > 0) && isShown && windowVisibility == VISIBLE) {
+        if (!thin && fade > 0 && (if (timelineStyle == "default") energy > 0 || target > 0 else animate && playing || kotlin.math.abs(energy - target) > .01f) && isShown && windowVisibility == VISIBLE) {
             postInvalidateOnAnimation()
         }
     }
