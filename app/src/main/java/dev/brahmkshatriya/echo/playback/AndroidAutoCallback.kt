@@ -176,10 +176,11 @@ abstract class AndroidAutoCallback(
         id: String, title: String, subtitle: String? = null,
         art: ImageHolder? = null, type: Int = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED,
         group: String? = null, grid: Boolean = false,
+        artworkUri: Uri? = AutoArtworkProvider.uri(context, art),
         children: suspend () -> List<MediaItem>
     ): MediaItem = remember(Node(MediaItem.Builder()
         .setMediaId(id)
-        .setMediaMetadata(metadata(title, subtitle, AutoArtworkProvider.uri(context, art), type, true, group, grid))
+        .setMediaMetadata(metadata(title, subtitle, artworkUri, type, true, group, grid))
         .build(), children = children))
 
     private fun root(): MediaItem = MediaItem.Builder().setMediaId(ROOT)
@@ -423,7 +424,8 @@ abstract class AndroidAutoCallback(
     private fun category(parent: String, category: Shelf.Category, group: String?, home: Boolean): MediaItem? {
         val feed = category.feed ?: return null
         if (home && (isRecent(category.title) || isRecent(category.id))) return null
-        return folder(parent, category.title, category.subtitle, category.image, group = group, grid = true) {
+        return folder(parent, category.title, category.subtitle, group = group, grid = true,
+            artworkUri = AutoArtworkProvider.categoryUri(context, category)) {
             feedItems(parent, feed, home = home)
         }
     }
