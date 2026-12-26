@@ -68,9 +68,6 @@ class NeptuneBloom(context: Context, attrs: AttributeSet) : View(context, attrs)
     private var spin: ValueAnimator? = null
     private val x = FloatArray(180) { cos(2 * PI * it / 180).toFloat() }
     private val y = FloatArray(180) { sin(2 * PI * it / 180).toFloat() }
-    private val square = FloatArray(180) {
-        (.84 / (x[it].toDouble().pow(6) + y[it].toDouble().pow(6)).pow(1.0 / 6)).toFloat()
-    }
     private val wave = FloatArray(180) { cos(20 * PI * it / 180).toFloat() }
     private val shift = FloatArray(180) { sin(20 * PI * it / 180).toFloat() }
     private val lobe3Cos = FloatArray(180) { cos(6 * PI * it / 180).toFloat() }
@@ -160,7 +157,7 @@ class NeptuneBloom(context: Context, attrs: AttributeSet) : View(context, attrs)
         shape.rewind()
         for (i in x.indices) {
             val flower = .954f + .046f * (wave[i] * c + shift[i] * s)
-            val normal = square[i] + (flower - square[i]) * amount.coerceIn(0f, 1f)
+            val normal = .90f + (flower - .90f) * amount.coerceIn(0f, 1f)
             val liquid = .79f + .085f * (lobe3Cos[i] * c + lobe3Sin[i] * s) +
                 .025f * (lobe5Sin[i] * c + lobe5Cos[i] * s)
             val r = radius * (normal + (liquid - normal) * loadingAmount)

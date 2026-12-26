@@ -1,6 +1,16 @@
 package dev.brahmkshatriya.echo.ui.extensions.login
 
 import android.os.Bundle
+import android.graphics.drawable.GradientDrawable
+import android.widget.LinearLayout
+import androidx.core.view.updatePaddingRelative
+import com.google.android.material.color.MaterialColors
+import com.google.android.material.textfield.TextInputLayout
+import dev.brahmkshatriya.echo.databinding.FragmentNeptuneLoginBinding
+import dev.brahmkshatriya.echo.ui.player.pressMotion
+import dev.brahmkshatriya.echo.utils.ui.NeptunePageMotion
+import java.lang.ref.WeakReference
+import kotlin.math.roundToInt
 import android.text.InputType.TYPE_CLASS_NUMBER
 import android.text.InputType.TYPE_CLASS_TEXT
 import android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
@@ -14,7 +24,6 @@ import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.commit
-import androidx.fragment.app.replace
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.transition.MaterialSharedAxis
 import dev.brahmkshatriya.echo.R
@@ -34,11 +43,9 @@ import dev.brahmkshatriya.echo.ui.common.UiViewModel.Companion.applyContentInset
 import dev.brahmkshatriya.echo.ui.common.UiViewModel.Companion.applyInsets
 import dev.brahmkshatriya.echo.ui.extensions.WebViewUtils.configure
 import dev.brahmkshatriya.echo.utils.ContextUtils.observe
-import dev.brahmkshatriya.echo.utils.image.ImageUtils.loadAsCircle
 import dev.brahmkshatriya.echo.utils.ui.AnimationUtils.setupTransition
 import dev.brahmkshatriya.echo.utils.ui.AutoClearedValue.Companion.autoCleared
 import dev.brahmkshatriya.echo.utils.ui.UiUtils.configureAppBar
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.koin.core.parameter.parametersOf
@@ -82,7 +89,8 @@ class LoginFragment : Fragment() {
         }
     }
 
-    private var binding by autoCleared<FragmentGenericCollapsableBinding>()
+    private var binding by autoCleared<FragmentNeptuneLoginBinding>()
+    private var methodAnchor: WeakReference<View>? = null
     private val clientType by lazy {
         val type = requireArguments().getString("extensionType")!!
         ExtensionType.valueOf(type)
@@ -96,37 +104,50 @@ class LoginFragment : Fragment() {
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
     ): View {
-        binding = FragmentGenericCollapsableBinding.inflate(inflater, container, false)
+        binding = FragmentNeptuneLoginBinding.inflate(inflater, container, false)
         return binding.root
     }
 
     private inline fun <reified T : Fragment> add(args: Bundle? = null) {
         if (!isAdded) return
-        childFragmentManager.run {
-            loginViewModel.loading.value = false
-            commit {
-                setReorderingAllowed(true)
-                if (fragments.isNotEmpty()) addToBackStack(null)
-                replace<T>(R.id.genericFragmentContainer, null, args)
-            }
+        val manager = childFragmentManager
+        if (manager.isStateSaved) return
+        val old = manager.findFragmentById(R.id.genericFragmentContainer)
+        val next = T::class.java.getDeclaredConstructor().newInstance().apply {
+            arguments = Bundle(args ?: Bundle())
+        }
+        val anchor = methodAnchor?.get()
+        methodAnchor = null
+        if (old != null) NeptunePageMotion.prepare(old, next, anchor)
+        loginViewModel.loading.value = false
+        manager.commit {
+            setReorderingAllowed(true)
+            if (old != null) addToBackStack(null)
+            replace(R.id.genericFragmentContainer, next)
         }
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        binding.bind(this)
-        binding.toolBar.setNavigationOnClickListener {
-            parentFragmentManager.popBackStack()
+        setupTransition(view)
+        applyBackPressCallback()
+        applyInsets { insets ->
+            binding.root.updatePaddingRelative(
+                top = insets.top, bottom = insets.bottom,
+                start = insets.start, end = insets.end
+            )
         }
-        binding.toolBar.title = getString(R.string.x_login, extName)
-
-        observe(loginViewModel.extension) { ext ->
-            ext?.metadata?.icon.loadAsCircle(binding.extensionIcon, R.drawable.ic_extension_32dp) {
-                binding.extensionIcon.setImageDrawable(it)
-                lifecycleScope.launch {
-                    delay(2000)
-                    binding.appBarLayout.setExpanded(false)
-                }
+        binding.loginTitle.apply {
+            text = getString(R.string.x_login, extName)
+            background = GradientDrawable().apply {
+                cornerRadius = 28f * resources.displayMetrics.density
+                setColor(MaterialColors.getColor(binding.loginTitle,
+                    com.google.android.material.R.attr.colorSecondaryContainer))
             }
+        }
+        binding.loginBack.pressMotion()
+        binding.loginBack.setOnClickListener {
+            if (childFragmentManager.backStackEntryCount > 0) childFragmentManager.popBackStack()
+            else parentFragmentManager.popBackStack()
         }
 
         observe(loginViewModel.loading) {
@@ -135,9 +156,6 @@ class LoginFragment : Fragment() {
         }
 
         observe(loginViewModel.loadingOver) {
-            repeat(childFragmentManager.backStackEntryCount) {
-                parentFragmentManager.popBackStack()
-            }
             parentFragmentManager.popBackStack()
         }
 
@@ -187,11 +205,20 @@ class LoginFragment : Fragment() {
                     }
                 } else listOf()).toTypedArray(),
             )
-            clients.forEachIndexed { index, pair ->
-                val button = pair.first
-                button.setOnClickListener { pair.second() }
+            var selecting = false
+            clients.forEach { (button, action) ->
+                val density = resources.displayMetrics.density
+                button.id = View.generateViewId()
+                button.cornerRadius = (26f * density).roundToInt()
+                button.stateListAnimator = null
+                button.pressMotion()
+                button.setOnClickListener {
+                    if (selecting) return@setOnClickListener
+                    selecting = true
+                    (parentFragment as? LoginFragment)?.methodAnchor = WeakReference(button)
+                    action()
+                }
                 binding.loginToggleGroup.addView(button)
-                button.id = index
             }
         }
     }
@@ -240,6 +267,7 @@ class LoginFragment : Fragment() {
             }
             val binding = FragmentExtensionLoginCustomInputBinding.bind(view)
             binding.run {
+                val dp = resources.displayMetrics.density
                 form.inputFields.forEachIndexed { index, field ->
                     val input = ItemInputBinding.inflate(
                         layoutInflater, customInput, false
@@ -247,13 +275,19 @@ class LoginFragment : Fragment() {
                     input.root.id = field.key.hashCode()
                     input.editText.id = "${field.key}_input".hashCode()
                     input.root.hint = field.label
+                    input.root.isErrorEnabled = false
+                    input.root.setBoxCornerRadii(26f * dp, 26f * dp, 26f * dp, 26f * dp)
                     input.root.setStartIconDrawable(getIcon(field.type))
-                    @Suppress("DEPRECATION")
-                    input.root.isPasswordVisibilityToggleEnabled = field.type == Type.Password
+                    input.root.endIconMode = if (field.type == Type.Password)
+                        TextInputLayout.END_ICON_PASSWORD_TOGGLE else TextInputLayout.END_ICON_NONE
+                    input.root.layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = (24f * dp).roundToInt() }
+                    input.editText.minHeight = (52f * dp).roundToInt()
                     input.editText.inputType = when (field.type) {
                         Type.Email -> TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_EMAIL_ADDRESS
                         Type.Password -> TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_PASSWORD
-                        Type.Number -> TYPE_CLASS_TEXT or TYPE_CLASS_NUMBER
+                        Type.Number -> TYPE_CLASS_NUMBER
                         Type.Url -> TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_URI
                         else -> TYPE_CLASS_TEXT
                     }
@@ -264,13 +298,15 @@ class LoginFragment : Fragment() {
                     }
                     input.editText.setOnEditorActionListener { _, _, _ ->
                         if (index < form.inputFields.size - 1) {
-                            customInput.getChildAt(index + 1).requestFocus()
+                            (customInput.getChildAt(index + 1) as? TextInputLayout)
+                                ?.editText?.requestFocus()
                         } else loginCustomSubmit.performClick()
                         true
                     }
 
                     customInput.addView(input.root)
                 }
+                loginCustomSubmit.pressMotion()
                 loginCustomSubmit.setOnClickListener {
                     form.inputFields.forEach {
                         if (it.isRequired && loginViewModel.inputs[it.key].isNullOrEmpty()) {

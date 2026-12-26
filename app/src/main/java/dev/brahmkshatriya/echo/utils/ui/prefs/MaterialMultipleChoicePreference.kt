@@ -1,6 +1,9 @@
 package dev.brahmkshatriya.echo.utils.ui.prefs
 
 import android.content.Context
+import android.view.View
+import androidx.preference.PreferenceViewHolder
+import java.lang.ref.WeakReference
 import androidx.preference.MultiSelectListPreference
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dev.brahmkshatriya.echo.R
@@ -8,6 +11,12 @@ import dev.brahmkshatriya.echo.R
 class MaterialMultipleChoicePreference(context: Context) : MultiSelectListPreference(context) {
 
     private var customSummary: CharSequence? = null
+    private var anchor: WeakReference<View>? = null
+
+    override fun onBindViewHolder(holder: PreferenceViewHolder) {
+        super.onBindViewHolder(holder)
+        anchor = WeakReference(holder.itemView)
+    }
 
     override fun onSetInitialValue(defaultValue: Any?) {
         super.onSetInitialValue(defaultValue)
@@ -15,25 +24,33 @@ class MaterialMultipleChoicePreference(context: Context) : MultiSelectListPrefer
         updateSummary()
     }
 
+    internal fun applyChoices(choices: Set<String>) {
+        val valid = choices.intersect(entryValues.map { it.toString() }.toSet())
+        if (callChangeListener(valid)) {
+            setValues(valid)
+            updateSummary()
+        }
+    }
+
     override fun onClick() {
+        if (NeptunePreferencePicker.open(this, anchor?.get(), entries, entryValues,
+                values.toSet(), multiple = true)) return
+        val draft = values.toMutableSet()
         val selectedIndices = BooleanArray(entries.size) { index ->
-            values.contains(entryValues.getOrNull(index))
+            entryValues.getOrNull(index)?.toString()?.let(draft::contains) == true
         }
 
         MaterialAlertDialogBuilder(context)
             .setMultiChoiceItems(entries, selectedIndices) { _, which, isChecked ->
                 val value = entryValues.getOrNull(which)
                 if (isChecked && value != null) {
-                    values.add(value.toString())
+                    draft.add(value.toString())
                 } else {
-                    values.remove(value)
+                    value?.toString()?.let(draft::remove)
                 }
             }
             .setPositiveButton(R.string.okay) { dialog, _ ->
-                if (callChangeListener(values)) {
-                    setValues(values.toSet())
-                    updateSummary()
-                }
+                applyChoices(draft)
                 dialog.dismiss()
             }
             .setNegativeButton(R.string.cancel) { dialog, _ -> dialog.dismiss() }
