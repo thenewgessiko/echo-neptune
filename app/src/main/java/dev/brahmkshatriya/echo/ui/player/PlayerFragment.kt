@@ -8,7 +8,6 @@ import android.graphics.drawable.Animatable
 import android.graphics.drawable.AnimatedVectorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
 import android.os.Bundle
 import android.text.SpannableString
 import android.text.Spanned
@@ -671,8 +670,15 @@ class PlayerFragment : Fragment() {
 
             binding.run {
                 val color = if (!monet && context.isDynamic()) colors.accent else colors.background
-                if (monet) bgImage.colorFilter = colors.materialYouBlurFilter()
-                else bgImage.clearColorFilter()
+                // Recoloring the artwork blur is optional; a renderer/theme
+                // failure must not stop player creation or trap app startup.
+                if (monet) {
+                    runCatching { bgImage.colorFilter = colors.materialYouBlurFilter() }
+                        .onFailure {
+                            android.util.Log.w("NeptuneMonet", "Blur tint unavailable; keeping artwork blur", it)
+                            runCatching { bgImage.clearColorFilter() }
+                        }
+                } else bgImage.clearColorFilter()
                 val previous = bgCollapsed.backgroundTintList?.defaultColor ?: colors.background
                 val oldRoot = (root.background as? android.graphics.drawable.ColorDrawable)?.color ?: color
                 paletteMotion?.cancel()
@@ -696,12 +702,15 @@ class PlayerFragment : Fragment() {
                     collapsePlayer.imageTintList = ColorStateList.valueOf(colors.onBackground)
                     playerOptions.imageTintList = ColorStateList.valueOf(colors.onBackground)
                     if (monet) {
-                        (heading.background.mutate() as? GradientDrawable)?.setColor(colors.background)
-                        val neutral = androidx.core.graphics.ColorUtils.setAlphaComponent(colors.onBackground, 33)
-                        listOf(collapsePlayer, playerOptions).forEach {
-                            val ripple = it.background.mutate() as? RippleDrawable
-                            (ripple?.getDrawable(0) as? GradientDrawable)?.setColor(neutral)
-                        }
+                        // Tint existing shapes; never inspect a ripple's internal
+                        // layers, which can differ on OEM themes.
+                        runCatching {
+                            heading.backgroundTintList = ColorStateList.valueOf(colors.background)
+                            val neutral = androidx.core.graphics.ColorUtils.setAlphaComponent(colors.onBackground, 33)
+                            listOf(collapsePlayer, playerOptions).forEach {
+                                it.backgroundTintList = ColorStateList.valueOf(neutral)
+                            }
+                        }.onFailure { android.util.Log.w("NeptuneMonet", "Header tint unavailable", it) }
                     }
                 }
             }
@@ -744,12 +753,14 @@ class PlayerFragment : Fragment() {
                 trackSubtitle.setTextColor(colors.onBackground)
                 trackSubtitle.compoundDrawableTintList = ColorStateList.valueOf(colors.onBackground)
                 if (monet) {
-                    (neptuneTimeline.background.mutate() as? GradientDrawable)?.setColor(colors.background)
-                    (trackSubtitle.background.mutate() as? GradientDrawable)?.apply {
-                        setColor(colors.background)
-                        setStroke(1.dpToPx(context),
-                            androidx.core.graphics.ColorUtils.setAlphaComponent(colors.onBackground, 64))
-                    }
+                    runCatching {
+                        neptuneTimeline.backgroundTintList = ColorStateList.valueOf(colors.background)
+                        (trackSubtitle.background?.mutate() as? GradientDrawable)?.apply {
+                            setColor(colors.background)
+                            setStroke(1.dpToPx(context),
+                                androidx.core.graphics.ColorUtils.setAlphaComponent(colors.onBackground, 64))
+                        }
+                    }.onFailure { android.util.Log.w("NeptuneMonet", "Timeline tint unavailable", it) }
                 }
                 trackHeart.backgroundTintList = ColorStateList(
                     arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),

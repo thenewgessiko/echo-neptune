@@ -81,9 +81,7 @@ class SettingsLookFragment : BaseSettingsFragment() {
                     isIconSpaceReserved = false
                     setDefaultValue(false)
                     onPreferenceChangeListener = Preference.OnPreferenceChangeListener { _, it ->
-                        val useArtwork = !(it as Boolean)
-                        screen.findPreference<Preference>(COLOR_KEY)?.isEnabled = useArtwork
-                        screen.findPreference<Preference>(DYNAMIC_PLAYER)?.isEnabled = useArtwork
+                        screen.findPreference<Preference>(COLOR_KEY)?.isEnabled = !(it as Boolean)
                         true
                     }
                     addPreference(this)
@@ -128,8 +126,6 @@ class SettingsLookFragment : BaseSettingsFragment() {
 
                 SwitchPreferenceCompat(context).apply {
                     key = DYNAMIC_PLAYER
-                    // Preserve the saved choice; Monet takes precedence while enabled.
-                    isEnabled = !preferences.getBoolean(MONET_KEY, false)
                     title = getString(R.string.dynamic_player)
                     summary = getString(R.string.dynamic_player_summary)
                     layoutResource = R.layout.preference_switch

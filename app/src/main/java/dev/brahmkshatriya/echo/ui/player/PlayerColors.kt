@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.ColorMatrixColorFilter
+import android.os.Build
 import androidx.core.graphics.ColorUtils
 import androidx.palette.graphics.Palette
 import com.google.android.material.color.MaterialColors
@@ -21,15 +22,20 @@ data class PlayerColors(
     // Map the blurred background's luminance onto the current system palette.
     // The texture and Ken Burns motion remain; the artwork's hue does not.
     fun materialYouBlurFilter(): ColorMatrixColorFilter {
-        val light = ColorUtils.calculateLuminance(background) > .5
+        // ColorUtils.calculateContrast requires an opaque background. Never
+        // pass an unresolved/transparent theme attribute to it during recreation.
+        val base = ColorUtils.setAlphaComponent(background, 255)
+        val primary = ColorUtils.setAlphaComponent(accent, 255)
+        val foreground = ColorUtils.setAlphaComponent(onBackground, 255)
+        val light = ColorUtils.calculateLuminance(base) > .5
         var strength = if (light) .26f else .48f
-        var highlight = ColorUtils.blendARGB(background, accent, strength)
-        while (ColorUtils.calculateContrast(onBackground, highlight) < 4.5 && strength > .04f) {
+        var highlight = ColorUtils.blendARGB(base, primary, strength)
+        while (ColorUtils.calculateContrast(foreground, highlight) < 4.5 && strength > .04f) {
             strength *= .8f
-            highlight = ColorUtils.blendARGB(background, accent, strength)
+            highlight = ColorUtils.blendARGB(base, primary, strength)
         }
-        val low = if (light) highlight else background
-        val high = if (light) background else highlight
+        val low = if (light) highlight else base
+        val high = if (light) base else highlight
         val red = (Color.red(high) - Color.red(low)) / 255f
         val green = (Color.green(high) - Color.green(low)) / 255f
         val blue = (Color.blue(high) - Color.blue(low)) / 255f
@@ -73,18 +79,39 @@ data class PlayerColors(
         }
 
         fun Context.defaultPlayerColors(): PlayerColors {
-            val background = MaterialColors.getColor(
-                this, R.attr.navBackground, 0
-            )
-            val primary = MaterialColors.getColor(
-                this, androidx.appcompat.R.attr.colorPrimary, 0
-            )
-            val onSurface = MaterialColors.getColor(
-                this, com.google.android.material.R.attr.colorOnSurface, 0
-            )
-            val onPrimary = if (isMaterialYouEnabled()) MaterialColors.getColor(
-                this, com.google.android.material.R.attr.colorOnPrimary, background
-            ) else background
+            if (isMaterialYouEnabled()) return materialYouColors()
+            val background = MaterialColors.getColor(this, R.attr.navBackground, 0)
+            val primary = MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary, 0)
+            val onSurface = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface, 0)
+            return PlayerColors(background, primary, onSurface)
+        }
+
+        private fun Context.materialYouColors(): PlayerColors {
+            val dark = isNightMode()
+            val neutral = if (dark) 0xff202124.toInt() else 0xfff3f4f7.toInt()
+            val foreground = if (dark) 0xffe6e8ed.toInt() else 0xff202124.toInt()
+            val defaultAccent = if (dark) 0xffa8c7fa.toInt() else 0xff0b57d0.toInt()
+            // If a themed attribute has not resolved yet, use Android's actual
+            // wallpaper accent when available, otherwise a readable fallback.
+            val systemAccent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                runCatching {
+                    getColor(if (dark) android.R.color.system_accent1_200 else android.R.color.system_accent1_600)
+                }.getOrDefault(defaultAccent)
+            } else defaultAccent
+
+            fun opaqueThemeColor(attr: Int, fallback: Int): Int {
+                val safeFallback = ColorUtils.setAlphaComponent(fallback, 255)
+                val color = runCatching { MaterialColors.getColor(this, attr, safeFallback) }
+                    .getOrDefault(safeFallback)
+                return ColorUtils.compositeColors(color, safeFallback)
+            }
+
+            val surface = opaqueThemeColor(com.google.android.material.R.attr.colorSurface, neutral)
+            val background = opaqueThemeColor(R.attr.navBackground, surface)
+            val primary = opaqueThemeColor(androidx.appcompat.R.attr.colorPrimary, systemAccent)
+            val onSurface = opaqueThemeColor(com.google.android.material.R.attr.colorOnSurface, foreground)
+            val accentForeground = if (ColorUtils.calculateLuminance(primary) > .45) Color.BLACK else Color.WHITE
+            val onPrimary = opaqueThemeColor(com.google.android.material.R.attr.colorOnPrimary, accentForeground)
             return PlayerColors(background, primary, onSurface, onPrimary)
         }
 
