@@ -64,7 +64,8 @@ class PlayerRadio(
             downloadFlow: StateFlow<List<Downloader.Info>>,
             app: App,
             stateFlow: MutableStateFlow<PlayerState.Radio>,
-            loaded: PlayerState.Radio.Loaded
+            loaded: PlayerState.Radio.Loaded,
+            playerProvider: (() -> Player)? = null
         ) {
             stateFlow.value = PlayerState.Radio.Loading
             val tracks = loaded.tracks(loaded.cont) ?: return
@@ -82,8 +83,9 @@ class PlayerRadio(
             }
 
             withContext(Dispatchers.Main) {
-                player.addMediaItems(item)
-                player.prepare()
+                val target = playerProvider?.invoke() ?: player
+                target.addMediaItems(item)
+                target.prepare()
             }
         }
     }
@@ -97,7 +99,7 @@ class PlayerRadio(
         val extension = extensionList.getExtension(extensionId) ?: return
         val loaded = start(throwFlow, extension, item, itemContext)
         stateFlow.value = loaded ?: PlayerState.Radio.Empty
-        if (loaded != null) play(player, downloadFlow, app, stateFlow, loaded)
+        if (loaded != null) play(player, downloadFlow, app, stateFlow, loaded) { player }
     }
 
     private var autoStartRadio = app.settings.getBoolean(AUTO_START_RADIO, true)
@@ -111,6 +113,8 @@ class PlayerRadio(
         app.settings.registerOnSharedPreferenceChangeListener(listener)
     }
 
+    fun close() { app.settings.unregisterOnSharedPreferenceChangeListener(listener) }
+
     private suspend fun startRadio() {
         if (!autoStartRadio) return
         val shouldNotStart = withContext(Dispatchers.Main) {
@@ -122,7 +126,7 @@ class PlayerRadio(
         when (val state = stateFlow.value) {
             is PlayerState.Radio.Loading -> {}
             is PlayerState.Radio.Empty -> loadPlaylist()
-            is PlayerState.Radio.Loaded -> play(player, downloadFlow, app, stateFlow, state)
+            is PlayerState.Radio.Loaded -> play(player, downloadFlow, app, stateFlow, state) { player }
         }
     }
 

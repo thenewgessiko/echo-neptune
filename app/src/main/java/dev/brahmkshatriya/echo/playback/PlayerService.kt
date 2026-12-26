@@ -50,6 +50,8 @@ import dev.brahmkshatriya.echo.playback.source.StreamableMediaSource
 import dev.brahmkshatriya.echo.utils.ContextUtils.listenFuture
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
@@ -57,11 +59,23 @@ import kotlinx.coroutines.plus
 import org.koin.android.ext.android.inject
 import java.io.File
 
+@OptIn(UnstableApi::class)
 class PlayerService : MediaLibraryService() {
 
     private val extensionLoader by inject<ExtensionLoader>()
     private val extensions by lazy { extensionLoader }
-    private val exoPlayer by lazy { createExoplayer() }
+    private lateinit var localDeck: NeptuneCrossfade.Deck
+    private data class DeckResources(
+        val state: PlayerState,
+        val scope: CoroutineScope,
+        val effects: EffectsListener,
+        var focus: AudioFocusListener? = null,
+    )
+    private val decks = linkedMapOf<NeptuneCrossfade.Deck, DeckResources>()
+    private var crossfade: NeptuneCrossfade? = null
+    private var sharedListeners: List<Player.Listener> = emptyList()
+    private var switching = false
+    private var destroying = false
 
     private var mediaSession: MediaLibrarySession? = null
     private var mutePause: NeptuneMutePause? = null
@@ -75,15 +89,24 @@ class PlayerService : MediaLibraryService() {
     @OptIn(UnstableApi::class)
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
         when (key) {
-            SKIP_SILENCE -> exoPlayer.skipSilenceEnabled = prefs.getBoolean(key, true)
-            MORE_BRAIN_CAPACITY -> exoPlayer.trackSelectionParameters =
-                exoPlayer.trackSelectionParameters
-                    .buildUpon()
-                    .setAudioOffloadPreferences(offloadPreferences(prefs.getBoolean(key, false)))
-                    .build()
+            SKIP_SILENCE -> decks.keys.toList().forEach {
+                it.exo.skipSilenceEnabled = prefs.getBoolean(SKIP_SILENCE, true)
+            }
+            MORE_BRAIN_CAPACITY, NeptuneCrossfade.KEY -> {
+                // A hardware offload stream cannot be reliably mixed with a
+                // second decoder. Keep ordinary offload behavior when disabled.
+                if (key == NeptuneCrossfade.KEY) crossfade?.refresh()
+                decks.keys.toList().forEach { deck ->
+                    deck.exo.trackSelectionParameters = deck.exo.trackSelectionParameters
+                        .buildUpon()
+                        .setAudioOffloadPreferences(offloadPreferences(
+                            prefs.getBoolean(MORE_BRAIN_CAPACITY, false) ||
+                                NeptuneCrossfade.durationMs(prefs) > 0L))
+                        .build()
+                }
+            }
         }
     }
-    private val effects by lazy { EffectsListener(exoPlayer, this, state.session) }
 
     private val downloader by inject<Downloader>()
     private val downloadFlow by lazy { downloader.flow }
@@ -93,13 +116,13 @@ class PlayerService : MediaLibraryService() {
         super.onCreate()
         setListener(MediaSessionServiceListener(this, getPendingIntent(this)))
 
-        val player = ShufflePlayer(exoPlayer)
-        scope.launch(Dispatchers.Main) {
-            mediaChangeFlow.collect { (o, n) -> player.onMediaItemChanged(o, n) }
-        }
+        localDeck = createDeck(ownsFocus = true)
+        val player = localDeck.player
+        publishDeck(localDeck)
 
         val callback = PlayerCallback(
-            app, scope, app.throwFlow, extensions, state.radio, downloadFlow
+            app, scope, app.throwFlow, extensions, state.radio, downloadFlow,
+            currentPlayer = { mediaSession?.player }
         )
 
         val session = MediaLibrarySession.Builder(this, player, callback)
@@ -107,15 +130,13 @@ class PlayerService : MediaLibraryService() {
             .setSessionActivity(getPendingIntent(this))
             .build()
 
-        player.addListener(AudioFocusListener(this, player))
         val events = PlayerEventListener(this, scope, session, state.current, extensions, app.throwFlow)
         val radio = PlayerRadio(
             app, scope, { session.player }, app.throwFlow, state.radio, extensions.music, downloadFlow
         )
         val tracking = TrackingListener({ session.player }, scope, extensions, state.current, app.throwFlow)
-        val sharedListeners = listOf<Player.Listener>(events, radio, tracking)
+        sharedListeners = listOf(events, radio, tracking)
         sharedListeners.forEach { player.addListener(it) }
-        player.addListener(effects)
         app.settings.registerOnSharedPreferenceChangeListener(listener)
 
         val notificationProvider = DefaultMediaNotificationProvider.Builder(this)
@@ -125,18 +146,29 @@ class PlayerService : MediaLibraryService() {
         setMediaNotificationProvider(notificationProvider)
 
         mediaSession = session
-        mutePause = NeptuneMutePause(this, player, app.settings) { mediaSession?.player === player }
+        attachMutePause()
+        crossfade = NeptuneCrossfade(
+            app.settings,
+            current = { localDeck },
+            canUse = { !destroying && !switching && mediaSession?.player === localDeck.player &&
+                castController?.isBusy != true && !callback.stopAtTrackEnd },
+            createStandby = { createDeck(ownsFocus = false) },
+            promote = ::promoteDeck,
+            finishFocus = ::enableFocus,
+            release = ::releaseDeck
+        ).also { it.refresh() }
         // Google Play services are optional. The existing local engine is
         // created first and works unchanged even if Cast cannot initialize.
         castController = runCatching {
             NeptuneCastController(
-                this, app, scope, player, StreamableLoader(app, extensions.music, downloadFlow),
+                this, app, scope, { localDeck.player }, StreamableLoader(app, extensions.music, downloadFlow),
                 mimeHint = { item ->
                     val source = state.servers[item.mediaId]?.getOrNull()?.sources
                         ?.let { it.getOrNull(item.sourceIndex) ?: it.singleOrNull() }
                     val hint = (source?.title.orEmpty() + " " + source?.id.orEmpty().substringBefore('?')).lowercase()
-                    val localFormat = if (item.mediaId == exoPlayer.currentMediaItem?.mediaId) {
-                        exoPlayer.currentTracks.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
+                    val local = localDeck.exo
+                    val localFormat = if (item.mediaId == local.currentMediaItem?.mediaId) {
+                        local.currentTracks.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
                             ?.let { group -> (0 until group.length).firstOrNull { group.isTrackSelected(it) }
                                 ?.let { group.getTrackFormat(it).sampleMimeType } }
                     } else null
@@ -149,38 +181,154 @@ class PlayerService : MediaLibraryService() {
                         else -> "audio/mpeg"
                     }
                 },
-                activate = { target ->
-                    val previous = session.player
-                    if (previous !== target) {
-                        sharedListeners.forEach { previous.removeListener(it) }
-                        session.setPlayer(target)
-                        sharedListeners.forEach { target.addListener(it) }
-                        events.onMediaItemTransition(target.currentMediaItem, Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
-                    }
-                }
+                beforeStart = { crossfade?.finishNow() },
+                activate = { target -> activatePlayer(target) }
             )
         }.getOrNull()
     }
 
-    override fun onDestroy() {
+    @OptIn(UnstableApi::class)
+    private fun attachMutePause() {
         mutePause?.close()
         mutePause = null
+        if (!destroying && mediaSession?.player === localDeck.player) {
+            val deck = localDeck
+            mutePause = NeptuneMutePause(this, deck.player, app.settings) {
+                mediaSession?.player === deck.player
+            }
+        }
+    }
+
+    /** Used by both the optional Cast path and a crossfade promotion. */
+    @OptIn(UnstableApi::class)
+    private fun activatePlayer(target: Player, crossfadePromotion: Boolean = false) {
+        val session = mediaSession ?: return
+        val previous = session.player
+        if (previous === target) return
+        mutePause?.close()
+        mutePause = null
+        sharedListeners.forEach { previous.removeListener(it) }
+        try {
+            session.setPlayer(target)
+        } catch (e: Exception) {
+            // Recover listener ownership if MediaSession rejected the replacement.
+            sharedListeners.forEach { session.player.addListener(it) }
+            attachMutePause()
+            throw e
+        }
+        sharedListeners.forEach { target.addListener(it) }
+        attachMutePause()
+        // The standby was already prepared/playing before it acquired the
+        // session, so explicitly publish the initial state for app observers.
+        if (crossfadePromotion) {
+            sharedListeners.forEach {
+                runCatching { it.onMediaItemTransition(target.currentMediaItem, Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) }
+                runCatching { it.onTimelineChanged(target.currentTimeline, Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) }
+                runCatching { it.onIsPlayingChanged(target.isPlaying) }
+            }
+        } else {
+            // Preserve the established Cast behavior when no local fade occurs.
+            sharedListeners.filterIsInstance<PlayerEventListener>().forEach {
+                it.onMediaItemTransition(target.currentMediaItem, Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
+            }
+        }
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun publishDeck(deck: NeptuneCrossfade.Deck) {
+        val local = decks[deck]?.state ?: return
+        val snapshot = synchronized(local.servers) { local.servers.toMap() }
+        state.servers.putAll(snapshot)
+        state.session.value = deck.exo.audioSessionId
+        scope.launch { state.serverChanged.emit(Unit) }
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun promoteDeck(outgoing: NeptuneCrossfade.Deck, incoming: NeptuneCrossfade.Deck): Boolean {
+        if (destroying || localDeck !== outgoing || mediaSession?.player !== outgoing.player) return false
+        switching = true
+        // The outgoing native ExoPlayer retains audio focus for the short
+        // overlap. Remove only Echo's extra focus-recovery listener until the
+        // incoming engine becomes the sole audio output.
+        detachFocus(outgoing)
+        localDeck = incoming
+        return try {
+            publishDeck(incoming)
+            activatePlayer(incoming.player, crossfadePromotion = true)
+            true
+        } catch (_: Exception) {
+            if (mediaSession?.player === incoming.player) {
+                // Session already accepted the prepared player, so never
+                // release it as a failed standby.
+                true
+            } else {
+                localDeck = outgoing
+                publishDeck(outgoing)
+                enableFocus(outgoing)
+                attachMutePause()
+                false
+            }
+        } finally {
+            switching = false
+        }
+    }
+
+    private fun detachFocus(deck: NeptuneCrossfade.Deck) {
+        val resources = decks[deck] ?: return
+        resources.focus?.let { listener ->
+            runCatching { deck.player.removeListener(listener) }
+            runCatching { listener.close() }
+        }
+        resources.focus = null
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun enableFocus(deck: NeptuneCrossfade.Deck) {
+        if (destroying || localDeck !== deck) return
+        val resources = decks[deck] ?: return
+        // The second decoder now owns the standard Media3 focus/noisy handling.
+        deck.exo.setAudioAttributes(deck.exo.audioAttributes, true)
+        if (resources.focus == null) {
+            val focus = AudioFocusListener(this, deck.player)
+            resources.focus = focus
+            deck.player.addListener(focus)
+        }
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun releaseDeck(deck: NeptuneCrossfade.Deck) {
+        val resources = decks[deck] ?: return
+        detachFocus(deck)
+        decks.remove(deck)
+        resources.scope.cancel()
+        runCatching { deck.exo.removeListener(resources.effects) }
+        runCatching { resources.effects.close() }
+        runCatching { deck.exo.volume = 0f }
+        runCatching { deck.exo.release() }
+    }
+
+    override fun onDestroy() {
+        destroying = true
+        mutePause?.close()
+        mutePause = null
+        crossfade?.close()
+        crossfade = null
         castController?.close()
         castController = null
         app.settings.unregisterOnSharedPreferenceChangeListener(listener)
         mediaSession?.run {
-            // The Cast controller owns its remote player; release the local
-            // ExoPlayer exactly once, regardless of the active session player.
-            exoPlayer.release()
+            sharedListeners.forEach { player.removeListener(it) }
             release()
             mediaSession = null
         }
+        sharedListeners.filterIsInstance<PlayerRadio>().forEach { it.close() }
+        sharedListeners = emptyList()
+        decks.keys.toList().forEach(::releaseDeck)
+        scope.cancel()
         super.onDestroy()
     }
 
     private val cache by inject<SimpleCache>()
-
-    private val mediaChangeFlow = MutableSharedFlow<Pair<MediaItem, MediaItem>>()
 
     @OptIn(UnstableApi::class)
     private fun offloadPreferences(moreBrainCapacity: Boolean) =
@@ -192,35 +340,68 @@ class PlayerService : MediaLibraryService() {
             .build()
 
     @OptIn(UnstableApi::class)
-    private fun createExoplayer() = run {
+    private fun createDeck(ownsFocus: Boolean): NeptuneCrossfade.Deck {
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
-
-        val audioOffloadPreferences =
-            offloadPreferences(app.settings.getBoolean(MORE_BRAIN_CAPACITY, false))
-
+        val localState = PlayerState()
+        val deckScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineName("NeptuneDeck"))
+        val changeFlow = MutableSharedFlow<Pair<MediaItem, MediaItem>>()
         val factory = StreamableMediaSource.Factory(
-            app, scope, state, extensions, cache, downloadFlow, mediaChangeFlow
+            app, deckScope, localState, extensions, cache, downloadFlow, changeFlow
         )
-
-        ExoPlayer.Builder(this, factory)
+        val exo = try { ExoPlayer.Builder(this, factory)
             .setRenderersFactory(RenderersFactory(this))
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
-            .setAudioAttributes(audioAttributes, true)
+            .setAudioAttributes(audioAttributes, ownsFocus)
             .build()
-            .also {
-                it.trackSelectionParameters = it.trackSelectionParameters
-                    .buildUpon()
-                    .setAudioOffloadPreferences(audioOffloadPreferences)
-                    .build()
-                it.preloadConfiguration = ExoPlayer.PreloadConfiguration(C.TIME_UNSET)
-                it.skipSilenceEnabled = app.settings.getBoolean(SKIP_SILENCE, true)
+        } catch (e: Exception) {
+            deckScope.cancel()
+            throw e
+        }
+        try {
+            exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+                .setAudioOffloadPreferences(offloadPreferences(
+                    app.settings.getBoolean(MORE_BRAIN_CAPACITY, false) ||
+                        NeptuneCrossfade.durationMs(app.settings) > 0L))
+                .build()
+            exo.preloadConfiguration = ExoPlayer.PreloadConfiguration(C.TIME_UNSET)
+            exo.skipSilenceEnabled = app.settings.getBoolean(SKIP_SILENCE, true)
+            val player = ShufflePlayer(exo)
+            val deck = NeptuneCrossfade.Deck(exo, player)
+            val effects = EffectsListener(exo, this, localState.session)
+            val resources = DeckResources(localState, deckScope, effects)
+            decks[deck] = resources
+            exo.addListener(effects)
+            if (ownsFocus) {
+                resources.focus = AudioFocusListener(this, player).also { player.addListener(it) }
             }
+            deckScope.launch(Dispatchers.Main) {
+                changeFlow.collect { (old, new) -> player.onMediaItemChanged(old, new) }
+            }
+            deckScope.launch(Dispatchers.Main) {
+                localState.serverChanged.collect {
+                    if (::localDeck.isInitialized && localDeck === deck) publishDeck(deck)
+                }
+            }
+            deckScope.launch(Dispatchers.Main) {
+                localState.session.collect { id ->
+                    if (::localDeck.isInitialized && localDeck === deck) state.session.value = id
+                }
+            }
+            return deck
+        } catch (e: Exception) {
+            val failedDeck = decks.keys.firstOrNull { it.exo === exo }
+            if (failedDeck != null) releaseDeck(failedDeck)
+            else {
+                deckScope.cancel()
+                runCatching { exo.release() }
+            }
+            throw e
+        }
     }
-
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val stopPlayer = app.settings.getBoolean(CLOSE_PLAYER, false)

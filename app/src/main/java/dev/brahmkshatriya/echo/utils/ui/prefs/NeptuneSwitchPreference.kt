@@ -15,7 +15,7 @@ open class NeptuneSwitchPreference(context: Context) : SwitchPreferenceCompat(co
         val view = holder.itemView
         val surface = MaterialColors.getColor(view, com.google.android.material.R.attr.colorSurfaceContainer)
         val selected = MaterialColors.getColor(view, com.google.android.material.R.attr.colorPrimaryContainer)
-        val tint = if (isChecked && isEnabled) ColorUtils.blendARGB(surface, selected, .46f) else surface
+        val tint = if (isChecked && isEnabled) ColorUtils.blendARGB(surface, selected, .24f) else surface
         val shape = GradientDrawable().apply {
             cornerRadius = 24f * view.resources.displayMetrics.density
             setColor(tint)

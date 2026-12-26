@@ -16,10 +16,12 @@ class AudioFocusListener(
 ) : Player.Listener {
     private val handler = Handler(context.mainLooper)
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private var requested = false
+    private var closed = false
     private lateinit var focusRequest: AudioFocusRequest
 
     private val audioFocusChangeListener = AudioManager.OnAudioFocusChangeListener {
-        if (it == AudioManager.AUDIOFOCUS_GAIN) {
+        if (!closed && it == AudioManager.AUDIOFOCUS_GAIN) {
             player.apply {
                 setAudioAttributes(audioAttributes, true)
                 seekTo(currentPosition)
@@ -30,6 +32,8 @@ class AudioFocusListener(
 
 
     private fun requestFocus() {
+        if (closed) return
+        requested = true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
             audioManager.requestAudioFocus(focusRequest)
         else audioManager.requestAudioFocus(
@@ -40,6 +44,8 @@ class AudioFocusListener(
     }
 
     private fun abandonRequest() {
+        if (!requested) return
+        requested = false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
             audioManager.abandonAudioFocusRequest(focusRequest)
         else audioManager.abandonAudioFocus(audioFocusChangeListener)
@@ -66,8 +72,14 @@ class AudioFocusListener(
         onPlaybackSuppressionReasonChanged(player.playbackSuppressionReason)
     }
 
+    fun close() {
+        closed = true
+        abandonRequest()
+        handler.removeCallbacksAndMessages(null)
+    }
+
     override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: @PlaybackSuppressionReason Int) {
-        if (playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS) {
+        if (!closed && playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS) {
             player.apply {
                 setAudioAttributes(audioAttributes, false)
                 player.playWhenReady = false

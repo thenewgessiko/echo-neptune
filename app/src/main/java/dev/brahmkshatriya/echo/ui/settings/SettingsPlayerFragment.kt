@@ -5,6 +5,7 @@ import android.content.Context
 import dev.brahmkshatriya.echo.utils.ui.prefs.NeptuneChoicePreference
 import dev.brahmkshatriya.echo.utils.ui.prefs.NeptuneSwitchPreference
 import dev.brahmkshatriya.echo.playback.listener.NeptuneMutePause
+import dev.brahmkshatriya.echo.playback.NeptuneCrossfade
 import android.os.Bundle
 import android.view.View
 import androidx.preference.Preference
@@ -85,6 +86,15 @@ class SettingsPlayerFragment : BaseSettingsFragment() {
                     setDefaultValue("off")
                     addPreference(this)
                 }
+                MaterialSliderPreference(context, 0, 10, steps = 1).apply {
+                    key = NeptuneCrossfade.KEY
+                    title = getString(R.string.neptune_crossfade)
+                    summary = getString(R.string.neptune_crossfade_summary)
+                    isIconSpaceReserved = false
+                    setDefaultValue(0)
+                    addPreference(this)
+                }
+
                 NeptuneSwitchPreference(context).apply {
                     key = SKIP_SILENCE
                     title = getString(R.string.skip_silence)

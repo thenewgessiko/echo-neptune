@@ -5,8 +5,6 @@ import android.content.ComponentName
 import android.content.Context
 import dev.brahmkshatriya.echo.utils.ui.prefs.NeptuneChoicePreference
 import dev.brahmkshatriya.echo.utils.ui.prefs.NeptuneSwitchPreference
-import dev.brahmkshatriya.echo.utils.ui.prefs.TransitionPreference
-import dev.brahmkshatriya.echo.ui.common.FragmentUtils.openFragment
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -142,20 +140,6 @@ class SettingsLookFragment : BaseSettingsFragment() {
                     setDefaultValue(true)
                     addPreference(this)
                 }
-                TransitionPreference(context).apply {
-                    key = "neptune_volume_config"
-                    title = getString(R.string.neptune_volume_config)
-                    summary = getString(R.string.neptune_volume_config_summary)
-                    layoutResource = R.layout.preference
-                    isIconSpaceReserved = false
-                    addPreference(this)
-                    setOnPreferenceClickListener {
-                        requireActivity().openFragment<NeptuneVolumeSettingsFragment>(
-                            listView.findViewById<View>(key.hashCode())
-                        )
-                        true
-                    }
-                }
                 NeptuneSwitchPreference(context).apply {
                     key = SCROLL_BAR
                     title = getString(R.string.scroll_bar)
@@ -226,6 +210,15 @@ class SettingsLookFragment : BaseSettingsFragment() {
                     layoutResource = R.layout.preference_switch
                     isIconSpaceReserved = false
                     setDefaultValue(true)
+                    addPreference(this)
+                }
+
+                NeptuneSwitchPreference(context).apply {
+                    key = "neptune_left"
+                    title = getString(R.string.neptune_left)
+                    layoutResource = R.layout.preference_switch
+                    isIconSpaceReserved = false
+                    setDefaultValue(false)
                     addPreference(this)
                 }
 

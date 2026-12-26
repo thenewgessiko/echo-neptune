@@ -1,5 +1,6 @@
 package dev.brahmkshatriya.echo.playback
 
+import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
@@ -21,6 +22,23 @@ class ShufflePlayer(
 
     private var isShuffled = false
     private var original = getQueue()
+
+    /** Copy the queue and its original order exactly; the prepared deck owns its own list. */
+    fun copyQueueFrom(source: ShufflePlayer, index: Int) {
+        fun clone(item: MediaItem): MediaItem {
+            val extras = item.mediaMetadata.extras ?: return item
+            return item.buildUpon().setMediaMetadata(
+                item.mediaMetadata.buildUpon().setExtras(Bundle(extras)).build()
+            ).build()
+        }
+        val queue = source.getQueue().map(::clone)
+        original = (source.original.takeIf { it.size == queue.size } ?: source.getQueue()).map(::clone)
+        isShuffled = source.isShuffled
+        player.setMediaItems(queue, index, 0L)
+        player.setShuffleOrder(ShuffleOrder.UnshuffledShuffleOrder(queue.size))
+        player.shuffleModeEnabled = source.shuffleModeEnabled
+        player.repeatMode = source.repeatMode
+    }
 
     override fun setShuffleModeEnabled(enabled: Boolean) {
         if (enabled) original = getQueue()

@@ -33,6 +33,9 @@ import dev.brahmkshatriya.echo.playback.MediaItemUtils.subtitleIndex
 import dev.brahmkshatriya.echo.playback.PlayerService.Companion.select
 import dev.brahmkshatriya.echo.playback.PlayerState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -50,7 +53,9 @@ class StreamableMediaSource(
     private val changeFlow: MutableSharedFlow<Pair<MediaItem, MediaItem>>,
 ) : CompositeMediaSource<Nothing>() {
 
-    private var error: Throwable? = null
+    @Volatile private var error: Throwable? = null
+    @Volatile private var prepareGeneration = 0L
+    private var prepareJob: Job? = null
     override fun maybeThrowSourceInfoRefreshError() {
         error?.let { throw IOException(it) }
         super.maybeThrowSourceInfoRefreshError()
@@ -62,16 +67,21 @@ class StreamableMediaSource(
     override fun prepareSourceInternal(mediaTransferListener: TransferListener?) {
         super.prepareSourceInternal(mediaTransferListener)
         val handler = Util.createHandlerForCurrentLooper()
-        scope.launch {
+        val generation = ++prepareGeneration
+        prepareJob?.cancel()
+        error = null
+        prepareJob = scope.launch {
             var (new, serv) = runCatching { loader.load(mediaItem) }.getOrElse {
-                error = it
+                if (it is CancellationException) throw it
+                if (prepareGeneration == generation) error = it
                 return@launch
             }
+            if (!isActive || prepareGeneration != generation) return@launch
             val server = serv.getOrNull()
             state.servers[new.mediaId] = serv
             state.serverChanged.emit(Unit)
             val sources = server?.sources
-            actualSource = when (sources?.size) {
+            val resolvedSource = runCatching { when (sources?.size) {
                 0, null -> factories.create(new, -1, null)
                 1 -> {
                     val source = sources.first()
@@ -92,19 +102,32 @@ class StreamableMediaSource(
                         getFactory(source).create(new, newIndex, source)
                     }
                 }
+            } }.getOrElse {
+                if (it is CancellationException) throw it
+                if (prepareGeneration == generation) error = it
+                return@launch
             }
 
+            if (!isActive || prepareGeneration != generation) return@launch
             changeFlow.emit(mediaItem to new)
-            mediaItem = new
-
             handler.post {
+                if (prepareGeneration != generation) return@post
+                mediaItem = new
+                actualSource = resolvedSource
                 runCatching {
-                    prepareChildSource(null, actualSource)
+                    prepareChildSource(null, resolvedSource)
                 }.getOrElse {
                     it.printStackTrace()
                 }
             }
         }
+    }
+
+    override fun releaseSourceInternal() {
+        prepareGeneration++
+        prepareJob?.cancel()
+        prepareJob = null
+        super.releaseSourceInternal()
     }
 
     override fun onChildSourceInfoRefreshed(

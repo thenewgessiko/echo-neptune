@@ -28,7 +28,7 @@ class EffectsListener(
 
     init {
         audioSessionFlow.value = exoPlayer.audioSessionId
-        context.broadcastAudioSession()
+        if (exoPlayer.audioSessionId > 0) context.broadcastAudioSession()
     }
 
     private val settings: SharedPreferences = context.globalFx()
@@ -59,15 +59,15 @@ class EffectsListener(
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = applyCustomEffects()
     override fun onAudioSessionIdChanged(audioSessionId: Int) {
         release()
-        context.broadcastAudioSession()
         audioSessionFlow.value = audioSessionId
+        if (audioSessionId > 0) context.broadcastAudioSession()
         effects = createEffects()
         effects.applySettings(oldSettings)
     }
 
     class Effects(sessionId: Int) {
-        private val equalizer = runCatching { Equalizer(0, sessionId) }.getOrNull()
-        private val gain = runCatching { LoudnessEnhancer(sessionId) }.getOrNull()
+        private val equalizer = if (sessionId > 0) runCatching { Equalizer(0, sessionId) }.getOrNull() else null
+        private val gain = if (sessionId > 0) runCatching { LoudnessEnhancer(sessionId) }.getOrNull() else null
         private fun applyBassBoost(strength: Int) = runCatching {
             if (strength == 0) {
                 equalizer?.setEnabled(false)
@@ -149,8 +149,13 @@ class EffectsListener(
         })
     }
 
+    fun close() {
+        oldSettings.unregisterOnSharedPreferenceChangeListener(listener)
+        release()
+    }
+
     private fun release() {
         effects.release()
-        context.broadcastAudioSessionClose(audioSessionFlow.value)
+        if (audioSessionFlow.value > 0) context.broadcastAudioSessionClose(audioSessionFlow.value)
     }
 }

@@ -27,9 +27,6 @@ class NeptuneVolume(private val host: MainActivity) {
     private var panel: LinearLayout? = null
     private lateinit var slider: VolumeTrack
     private var levelMotion: ValueAnimator? = null
-    private var previewConfig: NeptuneVolumeConfig? = null
-    private var origin: Int? = null
-    private var currentConfig: NeptuneVolumeConfig? = null
     private var exiting = false
     private var sideOffset = 0f
     private var shownPercent = -1
@@ -88,9 +85,6 @@ class NeptuneVolume(private val host: MainActivity) {
             container.removeView(it)
         }
         panel = null
-        currentConfig = null
-        previewConfig = null
-        origin = null
         dragging = false
         shownPercent = -1
     }
@@ -106,12 +100,10 @@ class NeptuneVolume(private val host: MainActivity) {
 
     fun adjust(up: Boolean): Boolean {
         if (!available) return false
-        if (previewConfig != null) dismiss()
         val before = audio.getStreamVolume(STREAM_MUSIC)
         val direction = if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER
         try { audio.adjustStreamVolume(STREAM_MUSIC, direction, 0) }
         catch (_: SecurityException) { return false }
-        origin = if (up) NeptuneVolumeConfig.read(host).upOrigin else NeptuneVolumeConfig.read(host).downOrigin
         show(before)
         return true
     }
@@ -122,32 +114,13 @@ class NeptuneVolume(private val host: MainActivity) {
         show()
     }
 
-    fun showPreview(config: NeptuneVolumeConfig, up: Boolean) {
-        dismiss()
-        previewConfig = config
-        origin = if (up) config.upOrigin else config.downOrigin
-        show()
-    }
-
     fun show(before: Int? = null) {
         if (!available) {
             audio.adjustStreamVolume(STREAM_MUSIC, AudioManager.ADJUST_SAME, AudioManager.FLAG_SHOW_UI)
             return
         }
-        val config = previewConfig ?: NeptuneVolumeConfig.read(host)
-        if (panel != null && currentConfig != config) {
-            val preview = previewConfig
-            val keyOrigin = origin
-            dismiss()
-            previewConfig = preview
-            origin = keyOrigin
-        }
         val fresh = panel == null
-        val box = panel ?: create(config).also { panel = it; currentConfig = config }
-        if (!fresh) origin?.let { y ->
-            val location = (container.height * (y / 100f)) - box.top
-            box.pivotY = location.coerceIn(0f, box.height.toFloat().coerceAtLeast(1f))
-        }
+        val box = panel ?: create().also { panel = it }
         reveal(box, fresh)
         val limit = max
         val level = audio.getStreamVolume(STREAM_MUSIC).coerceIn(0, limit)
@@ -172,7 +145,7 @@ class NeptuneVolume(private val host: MainActivity) {
         if (!dragging) box.postDelayed(hide, timeout.toLong())
     }
 
-    private fun create(config: NeptuneVolumeConfig): LinearLayout {
+    private fun create(): LinearLayout {
         val box = LinearLayout(host)
         val accent = MaterialColors.getColor(container, androidx.appcompat.R.attr.colorPrimary)
         val surface = MaterialColors.getColor(container, com.google.android.material.R.attr.colorSurfaceContainerHigh)
@@ -191,12 +164,7 @@ class NeptuneVolume(private val host: MainActivity) {
             setTextColor(foreground)
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         }
-        val insets = androidx.core.view.ViewCompat.getRootWindowInsets(container)?.getInsets(
-            androidx.core.view.WindowInsetsCompat.Type.systemBars() or
-                androidx.core.view.WindowInsetsCompat.Type.displayCutout())
-        val safeHeight = (container.height - (insets?.top ?: 0) - (insets?.bottom ?: 0)).coerceAtLeast(dp(180))
-        val desired = dp(config.height - 92)
-        val length = desired.coerceIn(dp(48), (safeHeight - dp(112)).coerceAtLeast(dp(48)))
+        val length = (container.height - dp(180)).coerceIn(dp(80), dp(202))
         slider = VolumeTrack(host, accent, ColorUtils.blendARGB(surface, foreground, .11f)).apply {
             contentDescription = host.getString(R.string.neptune_volume)
             layoutDirection = View.LAYOUT_DIRECTION_LTR
@@ -231,20 +199,17 @@ class NeptuneVolume(private val host: MainActivity) {
         box.addView(mute, dp(56), dp(48))
         box.addView(track, dp(74), length)
         box.addView(percent, dp(74), dp(44))
-        val left = config.left
+        val left = host.getSettings().getBoolean("neptune_left", false)
         val side = if (left) Gravity.LEFT else Gravity.RIGHT
-        val params = FrameLayout.LayoutParams(dp(74), length + dp(92), Gravity.TOP or side)
+        val params = FrameLayout.LayoutParams(dp(74), -2, Gravity.CENTER_VERTICAL or side)
+        val insets = androidx.core.view.ViewCompat.getRootWindowInsets(container)?.getInsets(
+            androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                androidx.core.view.WindowInsetsCompat.Type.displayCutout())
         params.leftMargin = dp(12) + (insets?.left ?: 0)
         params.rightMargin = dp(12) + (insets?.right ?: 0)
         sideOffset = if (left) -(dp(74) + params.leftMargin).toFloat()
             else (dp(74) + params.rightMargin).toFloat()
-        val safeTop = (insets?.top ?: 0) + dp(8)
-        val safeBottom = (container.height - (insets?.bottom ?: 0) - dp(8)).coerceAtLeast(safeTop)
-        val availableTravel = (safeBottom - safeTop - params.height).coerceAtLeast(0)
-        params.topMargin = safeTop + (availableTravel * config.position / 100f).roundToInt()
-        box.pivotX = if (left) 0f else dp(74).toFloat()
-        box.pivotY = ((origin ?: config.position) / 100f * container.height - params.topMargin)
-            .coerceIn(0f, params.height.toFloat())
+        params.topMargin = -minOf(dp(118), ((container.height - length - dp(200)) / 3).coerceAtLeast(0))
         container.addView(box, params)
         return box
     }

@@ -77,6 +77,7 @@ class PlayerCallback(
     private val extensions: ExtensionLoader,
     private val radioFlow: MutableStateFlow<PlayerState.Radio>,
     override val downloadFlow: StateFlow<List<Downloader.Info>>,
+    private val currentPlayer: () -> Player?,
 ) : AndroidAutoCallback(app, scope, extensions.music, downloadFlow) {
 
     override fun onConnect(
@@ -133,21 +134,24 @@ class PlayerCallback(
     }
 
     private fun resume(player: Player, withClear: Boolean) = scope.future {
-        withContext(Dispatchers.Main) {
-            player.shuffleModeEnabled = context.recoverShuffle() == true
-            player.repeatMode = context.recoverRepeat() ?: Player.REPEAT_MODE_OFF
+        player.with {
+            shuffleModeEnabled = context.recoverShuffle() == true
+            repeatMode = context.recoverRepeat() ?: Player.REPEAT_MODE_OFF
         }
         val (items, index, pos) = context.recoverPlaylist(app,downloadFlow.value, withClear)
-        withContext(Dispatchers.Main) {
-            player.setMediaItems(items, index, pos)
-            player.prepare()
+        player.with {
+            setMediaItems(items, index, pos)
+            prepare()
         }
         SessionResult(RESULT_SUCCESS)
     }
 
     private var timerJob: Job? = null
+    var stopAtTrackEnd = false
+        private set
     private fun onSleepTimer(player: Player, ms: Long): ListenableFuture<SessionResult> {
         timerJob?.cancel()
+        stopAtTrackEnd = ms == Long.MAX_VALUE
         val time = when (ms) {
             0L -> return Futures.immediateFuture(SessionResult(RESULT_SUCCESS))
             Long.MAX_VALUE -> player.run { duration - currentPosition }
@@ -155,8 +159,11 @@ class PlayerCallback(
         }
 
         timerJob = scope.launch {
-            delay(time)
-            player.with { pause() }
+            delay(time.coerceAtLeast(0L))
+            player.with {
+                stopAtTrackEnd = false
+                pause()
+            }
         }
         return Futures.immediateFuture(SessionResult(RESULT_SUCCESS))
     }
@@ -184,7 +191,7 @@ class PlayerCallback(
             clearMediaItems()
             shuffleModeEnabled = false
         }
-        PlayerRadio.play(player, downloadFlow, app, radioFlow, loaded)
+        PlayerRadio.play(player, downloadFlow, app, radioFlow, loaded) { currentPlayer() ?: player }
         player.with { play() }
         SessionResult(RESULT_SUCCESS)
     }
@@ -289,7 +296,9 @@ class PlayerCallback(
     }
 
     private suspend fun <T> Player.with(block: suspend Player.() -> T): T =
-        withContext(Dispatchers.Main) { block() }
+        withContext(Dispatchers.Main) {
+            block(currentPlayer() ?: this@with)
+        }
 
     private suspend fun <T : Any> PagedData<T>.load(
         pages: Int = 5,
@@ -397,7 +406,13 @@ class PlayerCallback(
                 )
             }.build()
             session.player.with {
-                replaceMediaItem(currentMediaItemIndex, newItem)
+                val index = currentMediaItemIndex.takeIf { currentMediaItem?.mediaId == item.mediaId &&
+                    currentMediaItem?.extensionId == item.extensionId }
+                    ?: (0 until mediaItemCount).firstOrNull {
+                        val candidate = getMediaItemAt(it)
+                        candidate.mediaId == item.mediaId && candidate.extensionId == item.extensionId
+                    }
+                if (index != null) replaceMediaItem(index, newItem)
             }
             SessionResult(RESULT_SUCCESS, bundleOf("liked" to liked))
         }

@@ -39,11 +39,14 @@ internal class NeptuneCastController(
     private val context: Context,
     private val app: App,
     private val scope: CoroutineScope,
-    private val local: Player,
+    private val localProvider: () -> Player,
     private val loader: StreamableLoader,
     private val mimeHint: (MediaItem) -> String?,
+    private val beforeStart: () -> Unit,
     private val activate: (Player) -> Unit
 ) {
+    private val local get() = localProvider()
+    val isBusy: Boolean get() = loading || active
     private val castContext = NeptuneCastUi.contextOrNull(context)
         ?: throw IllegalStateException("Cast unavailable")
     private val handler = Handler(Looper.getMainLooper())
@@ -152,6 +155,7 @@ internal class NeptuneCastController(
 
     private fun start() {
         if (closed || active || loading) return
+        beforeStart()
         val track = local.currentMediaItem
         if (track == null) {
             Toast.makeText(context, R.string.neptune_cast_select_track, Toast.LENGTH_SHORT).show()
@@ -275,7 +279,7 @@ internal class NeptuneCastController(
                 }.onFailure { local.pause() }
             }
         }
-        oldProxy?.let { endpoint -> scope.launch(Dispatchers.IO) { endpoint.stop() } }
+        oldProxy?.let { endpoint -> app.scope.launch(Dispatchers.IO) { endpoint.stop() } }
     }
 
     fun close() {
