@@ -384,4 +384,6 @@
     <string name="scroll_bar">Barra di scorrimento</string>
     <string name="scroll_bar_summary">Barra di scorrimento sul lato per un accesso più rapido (potrebbe presentare artefatti visivi)</string>
     <string name="currently_playing">In riproduzione</string>
+    <string name="auto_browse">Sfoglia</string>
+    <string name="auto_combine_unavailable">Attiva Combine Extension e configura i provider di metadati e audio sul telefono.</string>
 </resources>

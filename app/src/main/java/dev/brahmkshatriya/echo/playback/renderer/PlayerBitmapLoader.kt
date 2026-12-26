@@ -9,6 +9,7 @@ import androidx.media3.common.util.BitmapLoader
 import androidx.media3.common.util.UnstableApi
 import com.google.common.util.concurrent.ListenableFuture
 import dev.brahmkshatriya.echo.common.models.ImageHolder
+import dev.brahmkshatriya.echo.playback.AutoArtworkProvider
 import dev.brahmkshatriya.echo.utils.CoroutineUtils.futureCatching
 import dev.brahmkshatriya.echo.utils.Serializer.toData
 import dev.brahmkshatriya.echo.utils.image.ImageUtils.loadDrawable
@@ -27,6 +28,11 @@ class PlayerBitmapLoader(
     }
 
     override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> = scope.futureCatching {
+        if (AutoArtworkProvider.owns(context, uri)) {
+            return@futureCatching context.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it)
+            } ?: error("Failed to load Android Auto artwork")
+        }
         val cover = uri.getQueryParameter("actual_data")!!.toData<ImageHolder>().getOrThrow()
         cover.loadDrawable(context)?.toBitmapOrNull()
             ?: error("Failed to load bitmap of $cover")

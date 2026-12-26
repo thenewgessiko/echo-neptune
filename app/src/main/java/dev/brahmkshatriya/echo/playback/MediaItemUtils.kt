@@ -37,9 +37,10 @@ object MediaItemUtils {
         downloads: List<Downloader.Info>,
         state: MediaState.Unloaded<Track>,
         context: EchoMediaItem?,
+        forAndroidAuto: Boolean = false,
     ): MediaItem {
         val item = MediaItem.Builder()
-        val metadata = state.toMetaData(bundleOf(), downloads, context, false, app)
+        val metadata = state.toMetaData(bundleOf("neptune_auto" to forAndroidAuto), downloads, context, false, app)
         item.setMediaMetadata(metadata)
         item.setMediaId(state.item.id)
         item.setUri(state.item.id)
@@ -176,7 +177,8 @@ object MediaItemUtils {
             .setAlbumTitle(album?.title)
             .setAlbumArtist(album?.artists?.joinToString(", ") { it.name })
             .setArtist(artists.joinToString(", ") { it.name })
-            .setArtworkUri(cover?.toUriWithJson())
+            .setArtworkUri(if (bundle.getBoolean("neptune_auto"))
+                AutoArtworkProvider.uri(app.context, cover) else cover?.toUriWithJson())
             .setUserRating(
                 if (isLiked) ThumbRating(true) else ThumbRating()
             )

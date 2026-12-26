@@ -449,4 +449,6 @@
     <string name="exported_to">Exported to %1$s</string>
     <string name="import_settings">Import Settings</string>
     <string name="import_settings_summary">Import settings from a file</string>
+    <string name="auto_browse">Browse</string>
+    <string name="auto_combine_unavailable">Enable Combine Extension and configure its metadata and audio providers on your phone.</string>
 </resources>

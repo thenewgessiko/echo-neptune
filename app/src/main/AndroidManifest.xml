@@ -161,6 +161,12 @@
                 android:resource="@xml/provider_paths" />
         </provider>
 
+        <provider
+            android:name=".playback.AutoArtworkProvider"
+            android:authorities="${applicationId}.auto.artwork"
+            android:exported="true"
+            android:grantUriPermissions="true" />
+
         <service
             android:name=".playback.PlayerService"
             android:exported="true"
