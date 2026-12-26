@@ -11,7 +11,8 @@ plugins {
 val hasGoogleServices = file("google-services.json").exists()
 val gitHash = execute("git", "rev-parse", "HEAD").take(7)
 val gitCount = execute("git", "rev-list", "--count", "HEAD").toInt()
-val version = "3.0.$gitCount"
+// Release version is independent of the monotonically increasing Android versionCode.
+val version = "3.0.8"
 val neptuneAbis = listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
 
 android {
@@ -23,7 +24,7 @@ android {
         minSdk = 24
         targetSdk = 36
         versionCode = gitCount
-        versionName = "v${version}_$gitHash($gitCount)"
+        versionName = "v$version"
         // A single APK includes the native libraries for every supported ABI.
         ndk {
             abiFilters.addAll(neptuneAbis)
@@ -34,6 +35,7 @@ android {
         getByName("debug") {
             val preview = providers.gradleProperty("neptunePreview").orNull == "true"
             applicationIdSuffix = if (preview) ".preview" else ".dev"
+            versionNameSuffix = "-dev.$gitCount"
             if (preview) resValue("string", "app_name", "Echo Neptune Preview")
         }
         release {
@@ -46,10 +48,17 @@ android {
         create("nightly") {
             initWith(getByName("release"))
             applicationIdSuffix = ".nightly"
+            versionNameSuffix = "_$gitHash($gitCount)"
             resValue("string", "app_name", "Echo Neptune Nightly")
         }
         create("stable") {
             initWith(getByName("release"))
+            versionNameSuffix = "-Stable"
+            // Preserve the tested extension runtime in the first Stable build.
+            // Extensions are loaded dynamically; avoid untested R8/resource removal.
+            isMinifyEnabled = false
+            isShrinkResources = false
+            isDebuggable = false
         }
     }
 

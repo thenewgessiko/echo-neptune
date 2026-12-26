@@ -17,7 +17,8 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 object ContextUtils {
-    fun appVersion() = BuildConfig.VERSION_NAME + " " + BuildConfig.BUILD_TYPE
+    fun appVersion() = if (BuildConfig.BUILD_TYPE == "stable") BuildConfig.VERSION_NAME
+    else BuildConfig.VERSION_NAME + " " + BuildConfig.BUILD_TYPE
     fun getArch(): String {
         SUPPORTED_ABIS.firstOrNull()?.let { return it }
         return System.getProperty("os.arch")

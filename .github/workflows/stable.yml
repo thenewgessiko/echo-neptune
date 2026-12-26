@@ -1,10 +1,17 @@
-name: Echo Neptune • Stable unsigned APK
+name: Echo Neptune • Stable APK
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: neptune-stable-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,9 +23,32 @@ jobs:
           distribution: zulu
           java-version: '17'
           cache: gradle
-      - run: bash gradlew :app:assembleStable
-      - uses: actions/upload-artifact@v4
+      - name: Build Stable universal APK (unsigned)
+        run: bash gradlew :app:assembleStable --stacktrace
+      - name: Verify release identity
+        id: metadata
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          metadata = json.loads(Path("app/build/outputs/apk/stable/output-metadata.json").read_text())
+          assert metadata["applicationId"] == "io.github.thenewgessiko.echoneptune", metadata
+          assert metadata["variantName"] == "stable", metadata
+          assert len(metadata["elements"]) == 1, metadata
+          element = metadata["elements"][0]
+          version = element["versionName"]
+          assert re.fullmatch(r"v\d+\.\d+\.\d+-Stable", version), version
+          assert element["versionCode"] > 0, element
+          assert not element["filters"], element
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print(f"version={version}", file=out)
+          print(f"Stable version: {version} (versionCode {element['versionCode']})")
+          PY
+      - name: Verify universal APK
+        run: python3 .github/scripts/package-dev-apks.py app/build/outputs/apk/stable dist "Echo-Neptune-${{ steps.metadata.outputs.version }}-unsigned"
+      - name: Upload unsigned Stable APK
+        uses: actions/upload-artifact@v4
         with:
-          name: Echo-Neptune-stable-unsigned
-          path: app/build/outputs/apk/stable/*.apk
+          name: Echo-Neptune-${{ steps.metadata.outputs.version }}-unsigned
+          path: dist/*-unsigned-universal.apk
           if-no-files-found: error
