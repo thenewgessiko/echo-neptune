@@ -120,23 +120,26 @@ abstract class AndroidAutoCallback(
         return future
     }
 
-    private fun <T> libraryFuture(
-        block: suspend () -> LibraryResult<T>
-    ): ListenableFuture<LibraryResult<T>> =
-        carFuture<LibraryResult<T>> {
+    // Keep the entire concrete result as R. Media3's Java generic error factory
+    // must be called at concrete callback types, not against an unconstrained T.
+    private fun <R : Any> libraryFuture(
+        errorResult: (SessionError) -> R,
+        block: suspend () -> R
+    ): ListenableFuture<R> =
+        carFuture<R> {
             try {
-                withTimeout(REQUEST_TIMEOUT_MS) { block() }
+                withTimeout<R>(REQUEST_TIMEOUT_MS) { block() }
             } catch (_: CombineUnavailable) {
-                LibraryResult.ofError<T>(SessionError(
+                errorResult(SessionError(
                     SessionError.ERROR_IO, context.getString(R.string.auto_combine_unavailable)
                 ))
             } catch (_: TimeoutCancellationException) {
-                LibraryResult.ofError<T>(SessionError.ERROR_IO)
+                errorResult(SessionError(SessionError.ERROR_IO, "Android Auto request timed out"))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 android.util.Log.w("NeptuneAuto", "Media browser request failed", error)
-                LibraryResult.ofError<T>(SessionError.ERROR_IO)
+                errorResult(SessionError(SessionError.ERROR_IO, "Android Auto request failed"))
             }
         }
 
@@ -211,7 +214,9 @@ abstract class AndroidAutoCallback(
 
     override fun onGetItem(
         session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String
-    ): ListenableFuture<LibraryResult<MediaItem>> = libraryFuture<MediaItem> {
+    ): ListenableFuture<LibraryResult<MediaItem>> = libraryFuture<LibraryResult<MediaItem>>(
+        errorResult = { LibraryResult.ofError<MediaItem>(it) }
+    ) {
         val item = if (mediaId == ROOT) root() else node(mediaId)?.item
             ?: rootChildren().firstOrNull { it.mediaId == mediaId }
         if (item == null) LibraryResult.ofError<MediaItem>(SessionError.ERROR_BAD_VALUE)
@@ -221,7 +226,9 @@ abstract class AndroidAutoCallback(
     override fun onGetChildren(
         session: MediaLibrarySession, browser: MediaSession.ControllerInfo,
         parentId: String, page: Int, pageSize: Int, params: LibraryParams?
-    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = libraryFuture<ImmutableList<MediaItem>> {
+    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = libraryFuture<LibraryResult<ImmutableList<MediaItem>>>(
+        errorResult = { LibraryResult.ofError<ImmutableList<MediaItem>>(it) }
+    ) {
         val items = if (parentId == ROOT) rootChildren() else {
             // Fixed roots can be requested directly after reconnecting.
             val current = node(parentId) ?: run {
@@ -472,7 +479,9 @@ abstract class AndroidAutoCallback(
 
     override fun onSearch(
         session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, params: LibraryParams?
-    ): ListenableFuture<LibraryResult<Void>> = libraryFuture<Void> {
+    ): ListenableFuture<LibraryResult<Void>> = libraryFuture<LibraryResult<Void>>(
+        errorResult = { LibraryResult.ofError<Void>(it) }
+    ) {
         val items = search(query)
         withContext(Dispatchers.Main.immediate) {
             session.notifySearchResultChanged(browser, query, items.size, params)
@@ -483,7 +492,9 @@ abstract class AndroidAutoCallback(
     override fun onGetSearchResult(
         session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String,
         page: Int, pageSize: Int, params: LibraryParams?
-    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = libraryFuture<ImmutableList<MediaItem>> {
+    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = libraryFuture<LibraryResult<ImmutableList<MediaItem>>>(
+        errorResult = { LibraryResult.ofError<ImmutableList<MediaItem>>(it) }
+    ) {
         LibraryResult.ofItemList(slice(search(query), page, pageSize), params)
     }
 
