@@ -1,0 +1,4 @@
+<resources>
+    <string name="neptune_seek_back_ten">Indietro di 10 secondi</string>
+    <string name="neptune_seek_forward_ten">Avanti di 10 secondi</string>
+</resources>

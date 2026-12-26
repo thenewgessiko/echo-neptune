@@ -309,7 +309,7 @@ class PlayerFragment : Fragment() {
             val canShow = uiViewModel.playerSheetState.value == STATE_EXPANDED
             backgroundReveal.setHidden(requested && canShow, animate = canShow)
         }
-        binding.bgPanel.configureClicking(adapterListener, uiViewModel)
+        binding.bgPanel.configureClicking(adapterListener)
         binding.playerCollapsedContainer.run {
             root.onExpand = { adapterListener.onClick() }
             root.onSlide = { binding.viewPager.translationX = it }
@@ -356,13 +356,17 @@ class PlayerFragment : Fragment() {
             }
         }
 
-        override fun onStartDoubleClick() {
-            viewModel.seekToAdd(-10000)
+        private fun seekArtwork(delta: Int): Boolean {
+            val player = viewModel.browser.value ?: return false
+            if (!player.isCurrentMediaItemSeekable ||
+                !player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)) return false
+            viewModel.seekToAdd(delta)
+            return true
         }
 
-        override fun onEndDoubleClick() {
-            viewModel.seekToAdd(10000)
-        }
+        override fun onStartDoubleClick() = seekArtwork(-10_000)
+
+        override fun onEndDoubleClick() = seekArtwork(10_000)
     }
 
     private fun configurePlayerControls() {

@@ -26,8 +26,6 @@ import dev.brahmkshatriya.echo.ui.common.UiViewModel.Companion.applyInsets
 import dev.brahmkshatriya.echo.ui.player.PlayerColors.Companion.resolvePlayerColors
 import dev.brahmkshatriya.echo.utils.image.ImageUtils.getCachedDrawable
 import dev.brahmkshatriya.echo.utils.image.ImageUtils.loadWithThumb
-import dev.brahmkshatriya.echo.utils.ui.GestureListener
-import dev.brahmkshatriya.echo.utils.ui.GestureListener.Companion.handleGestures
 import dev.brahmkshatriya.echo.utils.ui.UiUtils.dpToPx
 import dev.brahmkshatriya.echo.utils.ui.UiUtils.isLandscape
 import dev.brahmkshatriya.echo.utils.ui.UiUtils.isRTL
@@ -44,8 +42,8 @@ class PlayerTrackAdapter(
     interface Listener {
         fun onClick()
         fun onLongClick() {}
-        fun onStartDoubleClick() {}
-        fun onEndDoubleClick() {}
+        fun onStartDoubleClick(): Boolean = false
+        fun onEndDoubleClick(): Boolean = false
     }
 
     object DiffCallback : DiffUtil.ItemCallback<MediaItem>() {
@@ -96,7 +94,7 @@ class PlayerTrackAdapter(
                 translationY = collapsedY - size * inv * 2
                 alpha = offset
             }
-            if (isLandscape) binding.clickPanel.root.scaleX = 0.5f + 0.5f * inv
+            if (offset > .01f) binding.artworkSeek.reset()
             val extraY = if (!isPlayerVisible) 0f else {
                 val toMoveY = binding.playerControlsPlaceholder.top - cover.top
                 toMoveY * inv
@@ -146,7 +144,10 @@ class PlayerTrackAdapter(
         private var coverGeneration = 0L
         private var coverRequest: coil3.request.Disposable? = null
 
+        fun resetArtworkSeek() = binding.artworkSeek.reset()
+
         fun releaseCover() {
+            resetArtworkSeek()
             coverGeneration++
             coverRequest?.dispose()
             coverRequest = null
@@ -191,7 +192,32 @@ class PlayerTrackAdapter(
             }
             cover.clipToOutline = true
             cover.doOnLayout { updateInsets() }
-            binding.clickPanel.configureClicking(listener, uiViewModel)
+            // The page still accepts a single tap outside the cover. Seeking
+            // belongs only to the artwork child, which scales with the cover.
+            binding.root.setOnClickListener {
+                binding.artworkSeek.reset()
+                listener.onClick()
+            }
+            binding.root.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            binding.artworkSeek.apply {
+                onTap = listener::onClick
+                onLongTap = listener::onLongClick
+                canSeek = {
+                    val position = bindingAdapterPosition
+                    val playing = current.value
+                    position != RecyclerView.NO_POSITION &&
+                        position < itemCount &&
+                        playing != null && playing.isLoaded &&
+                        getItem(position).mediaId == playing.mediaItem.mediaId &&
+                        uiViewModel.playerSheetState.value == STATE_EXPANDED &&
+                        uiViewModel.playerSheetOffset.value >= .99f &&
+                        uiViewModel.moreSheetOffset.value <= .01f &&
+                        !uiViewModel.playerBgVisible.value
+                }
+                onSeek = { forward ->
+                    if (forward) listener.onEndDoubleClick() else listener.onStartDoubleClick()
+                }
+            }
         }
     }
 
@@ -226,6 +252,7 @@ class PlayerTrackAdapter(
     }
 
     override fun onViewDetachedFromWindow(holder: ViewHolder) {
+        holder.resetArtworkSeek()
         holder.updateInsets()
         holder.updateColors()
         holder.applyDrawable()
@@ -261,21 +288,13 @@ class PlayerTrackAdapter(
     var currentDrawableListener: ((Drawable?) -> Unit)? = null
 
     companion object {
-        fun ItemClickPanelsBinding.configureClicking(listener: Listener, uiViewModel: UiViewModel) {
-            start.handleGestures(object : GestureListener {
-                override val onClick = listener::onClick
-                override val onLongClick = listener::onLongClick
-                override val onDoubleClick: (() -> Unit)?
-                    get() = if (uiViewModel.playerSheetState.value != STATE_EXPANDED) null
-                    else listener::onStartDoubleClick
-            })
-            end.handleGestures(object : GestureListener {
-                override val onClick = listener::onClick
-                override val onLongClick = listener::onLongClick
-                override val onDoubleClick: (() -> Unit)?
-                    get() = if (uiViewModel.playerSheetState.value != STATE_EXPANDED) null
-                    else listener::onEndDoubleClick
-            })
+        // The background-only view can restore the player with one tap, but
+        // has no seek gesture and no pressed full-screen background.
+        fun ItemClickPanelsBinding.configureClicking(listener: Listener) {
+            listOf(start, end).forEach {
+                it.setOnClickListener { listener.onClick() }
+                it.setOnLongClickListener { listener.onLongClick(); true }
+            }
         }
     }
 }

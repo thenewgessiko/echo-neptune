@@ -1,0 +1,4 @@
+<resources>
+    <string name="neptune_seek_back_ten">Back 10 seconds</string>
+    <string name="neptune_seek_forward_ten">Forward 10 seconds</string>
+</resources>

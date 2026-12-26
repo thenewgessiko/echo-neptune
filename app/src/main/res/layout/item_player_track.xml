@@ -46,6 +46,14 @@
                 android:background="?colorSurfaceContainerHighest"
                 android:importantForAccessibility="no" />
 
+            <dev.brahmkshatriya.echo.ui.player.NeptuneArtworkSeekView
+                android:id="@+id/artwork_seek"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clickable="true"
+                android:focusable="true"
+                android:contentDescription="@string/show_background" />
+
         </FrameLayout>
 
         <View
@@ -60,7 +68,4 @@
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 
-    <include
-        android:id="@+id/click_panel"
-        layout="@layout/item_click_panels" />
 </FrameLayout>
