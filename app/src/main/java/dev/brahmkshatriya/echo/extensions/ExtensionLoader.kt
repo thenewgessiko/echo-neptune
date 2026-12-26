@@ -96,11 +96,16 @@ class ExtensionLoader(
         val list = music.value
         val extension = list.find { it.id == last && it.isEnabled }
             ?: list.firstOrNull { it.isEnabled }
-            ?: return
+        if (extension == null) {
+            // No provider is enabled yet, e.g. while first-run downloads are pending.
+            current.value = null
+            return
+        }
         setupMusicExtension(extension, false)
     }
 
     fun setupMusicExtension(extension: MusicExtension, manual: Boolean) {
+        if (!extension.isEnabled) return
         if (manual) settings.edit { putString(LAST_EXTENSION_KEY, extension.id) }
         current.value = extension
         scope.launch {

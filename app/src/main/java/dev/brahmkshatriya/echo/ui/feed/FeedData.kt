@@ -356,7 +356,14 @@ data class FeedData(
                 .merge().debounce(100L).collectLatest {
                     cachedState.value = null
                     loadedState.value = null
-                    extensionLoader.current.value ?: return@collectLatest
+                    if (extensionLoader.current.value == null) {
+                        // A fresh install can have no enabled extension until the
+                        // setup worker downloads one. Finish the empty load rather
+                        // than leaving the feed and pull-to-refresh spinning.
+                        cachedState.value = Result.success(null)
+                        loadedState.value = Result.success(null)
+                        return@collectLatest
+                    }
                     cachedState.value = runCatching { cached(extensionLoader) }
                     loadedState.value = runCatching { load(extensionLoader) }
                 }

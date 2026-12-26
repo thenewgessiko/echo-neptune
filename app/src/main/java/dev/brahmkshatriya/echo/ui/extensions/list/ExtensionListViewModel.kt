@@ -10,6 +10,7 @@ abstract class ExtensionListViewModel<T : Extension<*>> : ViewModel() {
     abstract val currentSelectionFlow: MutableStateFlow<T?>
     fun selectExtension(index: Int) {
         val extension = extensionsFlow.value.getOrNull(index) ?: return
+        if (!extension.isEnabled) return
         currentSelectionFlow.value = extension
         onExtensionSelected(extension)
     }

@@ -73,6 +73,8 @@ class ExtensionInfoPreference(
             )
         }
         binding.extensionEnabledSwitch.apply {
+            // Binding a recycled switch must not persist a choice for the previous item.
+            setOnCheckedChangeListener(null)
             updateText(metadata.isEnabled)
             isChecked = metadata.isEnabled
             setOnCheckedChangeListener { _, isChecked ->

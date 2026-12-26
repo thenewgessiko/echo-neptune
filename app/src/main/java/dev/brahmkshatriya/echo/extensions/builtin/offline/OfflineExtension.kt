@@ -78,6 +78,7 @@ class OfflineExtension(
             version = "v${BuildConfig.VERSION_CODE}",
             author = "Echo",
             icon = R.drawable.ic_offline.toResourceImageHolder(),
+            isEnabled = false,
         )
     }
 

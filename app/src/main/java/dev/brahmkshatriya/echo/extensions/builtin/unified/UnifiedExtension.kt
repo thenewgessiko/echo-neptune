@@ -83,7 +83,7 @@ class UnifiedExtension(
             version = "v${BuildConfig.VERSION_CODE}",
             "All your extensions in one place!",
             "Echo",
-            isEnabled = true
+            isEnabled = false
         )
 
         fun Context.getFeed(items: List<EchoMediaItem>): Feed<Shelf> {

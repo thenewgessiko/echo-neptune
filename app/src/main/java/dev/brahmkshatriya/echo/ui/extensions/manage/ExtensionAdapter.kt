@@ -70,6 +70,7 @@ ExtensionAdapter(
             }
 
             binding.extensionUse.isVisible = extension.type == ExtensionType.MUSIC
+            binding.extensionUse.isEnabled = metadata.isEnabled
             binding.extensionUse.setOnClickListener {
                 listener.onOpenClick(extension)
             }
