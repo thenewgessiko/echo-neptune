@@ -8,6 +8,10 @@ import android.database.Cursor
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import android.graphics.SweepGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -108,20 +112,95 @@ class AutoArtworkProvider : ContentProvider() {
             (category.id.ifBlank { category.title }.hashCode().ushr(1) % 360).toFloat(),
             0.48f, 0.64f
         ))
-        // Make transparent colors opaque and keep a consistent, legible Neptune palette.
-        val base = ColorUtils.blendARGB(ColorUtils.compositeColors(color, 0xff241b36.toInt()),
-            0xff241b36.toInt(), 0.22f)
-        val background = if (ColorUtils.calculateContrast(Color.WHITE, base) >= 4.5) base
-            else ColorUtils.blendARGB(base, Color.BLACK, 0.55f)
-        canvas.drawColor(background)
+        // A shared Neptune identity, with a restrained tint from each provider category.
+        // Keep the glyphs legible on a dark planet even when the provider uses pale colors.
+        val hsv = FloatArray(3)
+        Color.colorToHSV(color, hsv)
+        val tint = if (hsv[1] < 0.12f) 0xff945dff.toInt() else
+            Color.HSVToColor(floatArrayOf(hsv[0], 0.68f, 1f))
+        val violet = ColorUtils.blendARGB(0xffa354ff.toInt(), tint, 0.30f)
+        val blue = ColorUtils.blendARGB(0xff75bfff.toInt(), tint, 0.22f)
+        val rose = ColorUtils.blendARGB(0xffffb4f4.toInt(), tint, 0.20f)
+        val ink = 0xff070314.toInt()
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = 0x22ffffff
             style = Paint.Style.FILL
+            this.color = Color.WHITE
         }
-        // Subtle orbit shapes keep the card distinct from real album artwork.
-        canvas.drawCircle(328f, 42f, 144f, paint)
-        canvas.drawCircle(62f, 370f, 114f, paint)
+
+        // Soft cosmic backdrop and a luminous atmospheric halo.
+        canvas.drawColor(ink)
+        paint.shader = RadialGradient(192f, 192f, 248f,
+            intArrayOf(ColorUtils.blendARGB(ink, violet, 0.24f), ink),
+            null, Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, 384f, 384f, paint)
+        paint.shader = RadialGradient(192f, 192f, 158f,
+            intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT,
+                ColorUtils.setAlphaComponent(violet, 126), Color.TRANSPARENT),
+            floatArrayOf(0f, 0.64f, 0.80f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawCircle(192f, 192f, 158f, paint)
+
+        // Planet surface: rich, dark center, colored rim and a few soft orbital bands.
+        paint.shader = RadialGradient(175f, 178f, 157f,
+            intArrayOf(0xff10062b.toInt(), 0xff1d0b48.toInt(),
+                ColorUtils.blendARGB(0xff26105a.toInt(), violet, 0.32f), violet),
+            floatArrayOf(0f, 0.48f, 0.82f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawCircle(192f, 192f, 123f, paint)
+        paint.shader = null
+        val planetClip = Path().apply { addCircle(192f, 192f, 122f, Path.Direction.CW) }
+        canvas.save()
+        canvas.clipPath(planetClip)
+        canvas.rotate(-16f, 192f, 192f)
+        paint.style = Paint.Style.STROKE
+        paint.strokeCap = Paint.Cap.ROUND
+        for (i in 0..4) {
+            paint.strokeWidth = if (i % 2 == 0) 7f else 3f
+            paint.color = ColorUtils.setAlphaComponent(if (i % 2 == 0) violet else blue, 24 + i * 5)
+            val top = 52f + i * 40f
+            canvas.drawOval(RectF(38f, top, 346f, top + 81f), paint)
+        }
+        canvas.restore()
+
+        // Bright multicolored atmospheric rim, then the thin outer Neptune orbit.
         paint.color = Color.WHITE
+        paint.strokeWidth = 3.5f
+        paint.shader = SweepGradient(192f, 192f,
+            intArrayOf(rose, violet, blue, violet, Color.WHITE, rose),
+            floatArrayOf(0f, 0.21f, 0.48f, 0.72f, 0.88f, 1f))
+        paint.setShadowLayer(10f, 0f, 0f, violet)
+        canvas.drawCircle(192f, 192f, 123f, paint)
+        paint.clearShadowLayer()
+        paint.shader = null
+        paint.strokeWidth = 2.4f
+        paint.color = ColorUtils.blendARGB(0xffc7a8ff.toInt(), tint, 0.16f)
+        paint.setShadowLayer(6f, 0f, 0f, violet)
+        canvas.drawCircle(192f, 192f, 155f, paint)
+        paint.clearShadowLayer()
+
+        // Two small star glints, deliberately outside the inner planet.
+        paint.style = Paint.Style.FILL
+        paint.color = 0xfff5dcff.toInt()
+        paint.setShadowLayer(7f, 0f, 0f, violet)
+        fun sparkle(x: Float, y: Float, radius: Float) {
+            val star = Path().apply {
+                moveTo(x, y - radius)
+                quadTo(x + radius * 0.12f, y - radius * 0.12f, x + radius, y)
+                quadTo(x + radius * 0.12f, y + radius * 0.12f, x, y + radius)
+                quadTo(x - radius * 0.12f, y + radius * 0.12f, x - radius, y)
+                quadTo(x - radius * 0.12f, y - radius * 0.12f, x, y - radius)
+                close()
+            }
+            canvas.drawPath(star, paint)
+        }
+        sparkle(319f, 65f, 12f)
+        sparkle(65f, 320f, 9f)
+        paint.clearShadowLayer()
+
+        // Same category pictograms as Dev.5, now in the logo's pink/lavender/blue gradient.
+        paint.color = Color.WHITE
+        paint.shader = LinearGradient(104f, 192f, 280f, 192f,
+            intArrayOf(rose, 0xffe6d5ff.toInt(), ColorUtils.blendARGB(blue, Color.WHITE, 0.38f)),
+            null, Shader.TileMode.CLAMP)
+        paint.setShadowLayer(8f, 0f, 0f, ColorUtils.setAlphaComponent(violet, 170))
         paint.strokeWidth = 12f
         paint.strokeCap = Paint.Cap.ROUND
         paint.strokeJoin = Paint.Join.ROUND
@@ -168,6 +247,8 @@ class AutoArtworkProvider : ContentProvider() {
                 }
             }
         }
+        paint.clearShadowLayer()
+        paint.shader = null
         return bitmap
     }
 
