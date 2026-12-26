@@ -120,8 +120,10 @@ abstract class AndroidAutoCallback(
         return future
     }
 
-    private fun <T> libraryFuture(block: suspend () -> LibraryResult<T>) =
-        carFuture {
+    private fun <T> libraryFuture(
+        block: suspend () -> LibraryResult<T>
+    ): ListenableFuture<LibraryResult<T>> =
+        carFuture<LibraryResult<T>> {
             try {
                 withTimeout(REQUEST_TIMEOUT_MS) { block() }
             } catch (_: CombineUnavailable) {
@@ -209,17 +211,17 @@ abstract class AndroidAutoCallback(
 
     override fun onGetItem(
         session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String
-    ): ListenableFuture<LibraryResult<MediaItem>> = libraryFuture {
+    ): ListenableFuture<LibraryResult<MediaItem>> = libraryFuture<MediaItem> {
         val item = if (mediaId == ROOT) root() else node(mediaId)?.item
             ?: rootChildren().firstOrNull { it.mediaId == mediaId }
-        if (item == null) LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+        if (item == null) LibraryResult.ofError<MediaItem>(SessionError.ERROR_BAD_VALUE)
         else LibraryResult.ofItem(item, null)
     }
 
     override fun onGetChildren(
         session: MediaLibrarySession, browser: MediaSession.ControllerInfo,
         parentId: String, page: Int, pageSize: Int, params: LibraryParams?
-    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = libraryFuture {
+    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = libraryFuture<ImmutableList<MediaItem>> {
         val items = if (parentId == ROOT) rootChildren() else {
             // Fixed roots can be requested directly after reconnecting.
             val current = node(parentId) ?: run {
@@ -227,7 +229,7 @@ abstract class AndroidAutoCallback(
                 node(parentId)
             }
             val loader = current?.children
-                ?: return@libraryFuture LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+                ?: return@libraryFuture LibraryResult.ofError<ImmutableList<MediaItem>>(SessionError.ERROR_BAD_VALUE)
             loader()
         }
         LibraryResult.ofItemList(slice(items, page, pageSize), params)
@@ -470,7 +472,7 @@ abstract class AndroidAutoCallback(
 
     override fun onSearch(
         session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, params: LibraryParams?
-    ): ListenableFuture<LibraryResult<Void>> = libraryFuture {
+    ): ListenableFuture<LibraryResult<Void>> = libraryFuture<Void> {
         val items = search(query)
         withContext(Dispatchers.Main.immediate) {
             session.notifySearchResultChanged(browser, query, items.size, params)
@@ -481,7 +483,7 @@ abstract class AndroidAutoCallback(
     override fun onGetSearchResult(
         session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String,
         page: Int, pageSize: Int, params: LibraryParams?
-    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = libraryFuture {
+    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = libraryFuture<ImmutableList<MediaItem>> {
         LibraryResult.ofItemList(slice(search(query), page, pageSize), params)
     }
 

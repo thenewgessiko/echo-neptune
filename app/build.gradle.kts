@@ -36,7 +36,7 @@ android {
             val preview = providers.gradleProperty("neptunePreview").orNull == "true"
             applicationIdSuffix = if (preview) ".preview" else ".dev"
             // Development iteration resets for each new release series; bump for each dev build.
-            versionNameSuffix = "-dev.1"
+            versionNameSuffix = "-dev.2"
             if (preview) resValue("string", "app_name", "Echo Neptune Preview")
         }
         release {
