@@ -6,7 +6,6 @@ import dev.brahmkshatriya.echo.common.helpers.ContinuationCallback.Companion.awa
 import dev.brahmkshatriya.echo.di.App
 import dev.brahmkshatriya.echo.extensions.ExtensionLoader
 import dev.brahmkshatriya.echo.extensions.exceptions.InvalidExtensionListException
-import dev.brahmkshatriya.echo.ui.extensions.ExtensionsViewModel
 import dev.brahmkshatriya.echo.utils.AppUpdater.downloadUpdate
 import dev.brahmkshatriya.echo.utils.AppUpdater.getUpdateFileUrl
 import dev.brahmkshatriya.echo.utils.Serializer.toData
@@ -99,9 +98,7 @@ class AddViewModel(
         })
     }
 
-    fun download(
-        download: Boolean, extensionsViewModel: ExtensionsViewModel
-    ) = viewModelScope.launch {
+    fun download(download: Boolean) = viewModelScope.launch {
         val selected =
             if (download) getList().filter { it.isChecked }.map { it.item } else listOf()
         val files = selected.mapNotNull { item ->
@@ -115,7 +112,6 @@ class AddViewModel(
                 null
             }
         }
-        extensionsViewModel.installWithPrompt(files)
         addingFlow.value = AddState.Final(files)
     }
 }

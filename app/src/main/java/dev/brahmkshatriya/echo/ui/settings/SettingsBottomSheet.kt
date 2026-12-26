@@ -96,7 +96,8 @@ class SettingsBottomSheet : NeptuneAnchoredDialogFragment() {
         }
 
         binding.addExtension.setOnClickListener {
-            dismissThen { ExtensionsAddBottomSheet().show(parentFragmentManager, null) }
+            val manager = parentFragmentManager
+            dismissThen { ExtensionsAddBottomSheet.open(manager) }
         }
 
         val settings = requireContext().getSettings()

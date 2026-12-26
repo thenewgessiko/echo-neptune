@@ -22,6 +22,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.doOnPreDraw
 import androidx.fragment.app.DialogFragment
 import dev.brahmkshatriya.echo.R
@@ -68,7 +69,7 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
             setCanceledOnTouchOutside(false)
             onBackPressedDispatcher.addCallback(object : OnBackPressedCallback(true) {
                 override fun handleOnBackStarted(backEvent: BackEventCompat) {
-                    if (closing || !opened || panel?.motionEnabled() != true ||
+                    if (closing || !opened || keyboardVisible() || panel?.motionEnabled() != true ||
                         !requireContext().predictiveMotionEnabled()) return
                     val spring = driver ?: return
                     refreshReturnOrigin()
@@ -86,10 +87,24 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
                 }
                 override fun handleOnBackPressed() {
                     backStart = null
-                    this@NeptuneAnchoredDialogFragment.dismiss()
+                    if (keyboardVisible()) hideKeyboard()
+                    else this@NeptuneAnchoredDialogFragment.dismiss()
                 }
             })
         }
+
+    // Text-entry modals alone opt into keyboard avoidance. Existing player,
+    // settings and provider panels retain the original geometry.
+    protected open val avoidKeyboard = false
+    private fun keyboardVisible(): Boolean = avoidKeyboard && container?.let {
+        ViewCompat.getRootWindowInsets(it)?.isVisible(WindowInsetsCompat.Type.ime())
+    } == true
+
+    private fun hideKeyboard() {
+        if (!avoidKeyboard) return
+        val window = dialog?.window ?: return
+        WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.ime())
+    }
 
     protected abstract fun createPanelView(inflater: LayoutInflater, parent: ViewGroup): View
 
@@ -133,18 +148,44 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
         panel = surface
         panelContent = content
         scrim = background
-        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+        var imeAnimating = false
+        fun applyPanelInsets(v: View, insets: WindowInsetsCompat) {
             val bars = insets.getInsetsIgnoringVisibility(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
-            v.setPadding(bars.left + margin, bars.top + margin, bars.right + margin, bars.bottom + margin)
+            val ime = if (avoidKeyboard) insets.getInsets(WindowInsetsCompat.Type.ime()).bottom else 0
+            v.setPadding(bars.left + margin, bars.top + margin,
+                bars.right + margin, maxOf(bars.bottom, ime) + margin)
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            if (!imeAnimating) applyPanelInsets(v, insets)
             insets
         }
+        if (avoidKeyboard) ViewCompat.setWindowInsetsAnimationCallback(root,
+            object : WindowInsetsAnimationCompat.Callback(WindowInsetsAnimationCompat.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+                override fun onPrepare(animation: WindowInsetsAnimationCompat) {
+                    if (animation.typeMask and WindowInsetsCompat.Type.ime() != 0) imeAnimating = true
+                }
+
+                override fun onProgress(insets: WindowInsetsCompat,
+                    runningAnimations: MutableList<WindowInsetsAnimationCompat>): WindowInsetsCompat {
+                    applyPanelInsets(root, insets)
+                    return insets
+                }
+
+                override fun onEnd(animation: WindowInsetsAnimationCompat) {
+                    if (animation.typeMask and WindowInsetsCompat.Type.ime() != 0) {
+                        imeAnimating = false
+                        ViewCompat.getRootWindowInsets(root)?.let { applyPanelInsets(root, it) }
+                    }
+                }
+            })
         root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             val width = min(root.width - root.paddingLeft - root.paddingRight, (520 * density).roundToInt())
             if (width > 0 && surface.layoutParams.width != width) {
                 surface.layoutParams = surface.layoutParams.apply { this.width = width }
             }
+            if (avoidKeyboard) reveal?.render(driver?.value ?: if (opened) 1f else 0f)
         }
         surface.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             reveal?.render(driver?.value ?: if (opened) 1f else 0f)
@@ -159,6 +200,9 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
         window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         window.setWindowAnimations(0)
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (avoidKeyboard) window.setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
         window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         val root = container ?: return
         val surface = panel ?: return
@@ -192,6 +236,7 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
     fun dismissThen(after: (() -> Unit)? = null) {
         if (closing) return
         closing = true
+        hideKeyboard()
         val spring = driver
         val surface = panel
         if (spring == null || surface == null || !surface.isAttachedToWindow || !surface.motionEnabled()) {

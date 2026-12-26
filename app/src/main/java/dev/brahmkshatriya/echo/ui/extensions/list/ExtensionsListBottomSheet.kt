@@ -57,7 +57,8 @@ class ExtensionsListBottomSheet : NeptuneAnchoredDialogFragment() {
         binding.addExtension.pressMotion()
         binding.manageExtension.pressMotion()
         binding.addExtension.setOnClickListener {
-            dismissThen { ExtensionsAddBottomSheet().show(parentFragmentManager, null) }
+            val manager = parentFragmentManager
+            dismissThen { ExtensionsAddBottomSheet.open(manager) }
         }
 
         binding.manageExtension.setOnClickListener {

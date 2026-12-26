@@ -1,35 +1,31 @@
 package dev.brahmkshatriya.echo.ui.extensions.add
 
-import android.content.DialogInterface
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.ConcatAdapter
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import dev.brahmkshatriya.echo.ui.player.NeptuneAnchoredDialogFragment
 import dev.brahmkshatriya.echo.databinding.DialogExtensionsAddListBinding
-import dev.brahmkshatriya.echo.ui.extensions.ExtensionsViewModel
 import dev.brahmkshatriya.echo.utils.ContextUtils.observe
 import dev.brahmkshatriya.echo.utils.ui.AutoClearedValue.Companion.autoCleared
-import org.koin.androidx.viewmodel.ext.android.activityViewModel
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
-class ExtensionsAddListBottomSheet : BottomSheetDialogFragment() {
+class ExtensionsAddListBottomSheet : NeptuneAnchoredDialogFragment() {
+    companion object { const val TAG = "neptune_extension_add_results" }
     var binding by autoCleared<DialogExtensionsAddListBinding>()
-    override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
-    ): View {
-        binding = DialogExtensionsAddListBinding.inflate(inflater, container, false)
+    override fun createPanelView(inflater: LayoutInflater, parent: ViewGroup): View {
+        binding = DialogExtensionsAddListBinding.inflate(inflater, parent, false)
         return binding.root
     }
 
-    private var clicked = false
+    private var finishing = false
     private val viewModel by lazy {
         requireParentFragment().viewModel<AddViewModel>().value
     }
-    private val extensionsViewModel by activityViewModel<ExtensionsViewModel>()
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        finishing = false
         val extensionListAdapter = ExtensionsAddListAdapter { item, isChecked ->
             viewModel.toggleItem(item, isChecked)
         }
@@ -43,10 +39,9 @@ class ExtensionsAddListBottomSheet : BottomSheetDialogFragment() {
             }
         )
 
-        val footerAdapter = ExtensionsAddListAdapter.Footer {
-            clicked = true
-            dismiss()
-        }
+        val footerAdapter = ExtensionsAddListAdapter.Footer { finishSelection(true) }
+        // The first list is populated before first measurement/reveal.
+        extensionListAdapter.submitList(viewModel.getList())
         binding.root.adapter = ConcatAdapter(headerAdapter, extensionListAdapter, footerAdapter)
         observe(viewModel.addingFlow) {
             val list = viewModel.getList()
@@ -54,8 +49,12 @@ class ExtensionsAddListBottomSheet : BottomSheetDialogFragment() {
         }
     }
 
-    override fun onDismiss(dialog: DialogInterface) {
-        viewModel.download(clicked, extensionsViewModel)
-        super.onDismiss(dialog)
+    override fun dismiss() = finishSelection(false)
+
+    private fun finishSelection(download: Boolean) {
+        if (finishing) return
+        finishing = true
+        val model = viewModel
+        dismissThen { model.download(download) }
     }
 }

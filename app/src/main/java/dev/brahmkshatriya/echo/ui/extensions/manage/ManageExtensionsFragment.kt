@@ -78,8 +78,7 @@ class ManageExtensionsFragment : Fragment() {
         FastScrollerHelper.applyTo(binding.recyclerView)
         binding.fabAddExtensions.setOnClickListener {
             val manager = if (mainTab) requireActivity().supportFragmentManager else parentFragmentManager
-            if (!manager.isStateSaved && manager.findFragmentByTag("neptune_extension_add") == null)
-                ExtensionsAddBottomSheet().show(manager, "neptune_extension_add")
+            ExtensionsAddBottomSheet.open(manager, binding.fabAddExtensions)
         }
 
         val tabs = ExtensionType.entries.map {

@@ -23,4 +23,5 @@
     <string name="neptune_cache_restart">Audio and video cache size in MB. Takes effect after restarting the app process.</string>
     <string name="neptune_crossfade">Crossfade</string>
     <string name="neptune_crossfade_summary">Overlap the end of one track with the beginning of the next (0–10 seconds). Zero disables crossfade. Local, compatible audio tracks only; audio offload is disabled while active.</string>
+    <string name="neptune_extension_pick_file">Choose an extension file from your device.</string>
 </resources>
