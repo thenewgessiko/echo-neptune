@@ -2,9 +2,13 @@ package dev.brahmkshatriya.echo.ui.player
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.ColorMatrixColorFilter
+import androidx.core.graphics.ColorUtils
 import androidx.palette.graphics.Palette
 import com.google.android.material.color.MaterialColors
 import dev.brahmkshatriya.echo.MainActivity.Companion.isAmoled
+import dev.brahmkshatriya.echo.MainActivity.Companion.isMaterialYouEnabled
 import dev.brahmkshatriya.echo.R
 import dev.brahmkshatriya.echo.utils.ui.UiUtils.isNightMode
 
@@ -12,9 +16,33 @@ data class PlayerColors(
     val background: Int,
     val accent: Int,
     val onBackground: Int,
+    val onAccent: Int = background,
 ) {
+    // Map the blurred background's luminance onto the current system palette.
+    // The texture and Ken Burns motion remain; the artwork's hue does not.
+    fun materialYouBlurFilter(): ColorMatrixColorFilter {
+        val light = ColorUtils.calculateLuminance(background) > .5
+        var strength = if (light) .26f else .48f
+        var highlight = ColorUtils.blendARGB(background, accent, strength)
+        while (ColorUtils.calculateContrast(onBackground, highlight) < 4.5 && strength > .04f) {
+            strength *= .8f
+            highlight = ColorUtils.blendARGB(background, accent, strength)
+        }
+        val low = if (light) highlight else background
+        val high = if (light) background else highlight
+        val red = (Color.red(high) - Color.red(low)) / 255f
+        val green = (Color.green(high) - Color.green(low)) / 255f
+        val blue = (Color.blue(high) - Color.blue(low)) / 255f
+        return ColorMatrixColorFilter(floatArrayOf(
+            .213f * red, .715f * red, .072f * red, 0f, Color.red(low).toFloat(),
+            .213f * green, .715f * green, .072f * green, 0f, Color.green(low).toFloat(),
+            .213f * blue, .715f * blue, .072f * blue, 0f, Color.blue(low).toFloat(),
+            0f, 0f, 0f, 1f, 0f
+        ))
+    }
     companion object {
         fun Context.getColorsFrom(bitmap: Bitmap?): PlayerColors? {
+            if (isMaterialYouEnabled()) return defaultPlayerColors()
             bitmap ?: return null
             val palette = Palette.from(bitmap).generate()
             return if (!isAmoled()) {
@@ -54,8 +82,16 @@ data class PlayerColors(
             val onSurface = MaterialColors.getColor(
                 this, com.google.android.material.R.attr.colorOnSurface, 0
             )
-            return PlayerColors(background, primary, onSurface)
+            val onPrimary = if (isMaterialYouEnabled()) MaterialColors.getColor(
+                this, com.google.android.material.R.attr.colorOnPrimary, background
+            ) else background
+            return PlayerColors(background, primary, onSurface, onPrimary)
         }
+
+        // Old artwork colors can survive an Activity recreation in the ViewModel.
+        // Consumers must always resolve Monet against their current themed context.
+        fun Context.resolvePlayerColors(artwork: PlayerColors?): PlayerColors =
+            if (isMaterialYouEnabled()) defaultPlayerColors() else artwork ?: defaultPlayerColors()
 
         fun getDominantColor(bitmap: Bitmap): Int {
             return Palette.from(bitmap).generate().getDominantColor(0)

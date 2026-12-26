@@ -7,6 +7,8 @@ import android.graphics.Outline
 import android.graphics.drawable.Animatable
 import android.graphics.drawable.AnimatedVectorDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Bundle
 import android.text.SpannableString
 import android.text.Spanned
@@ -44,6 +46,7 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDE
 import com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_HIDDEN
 import com.google.android.material.slider.Slider
 import dev.brahmkshatriya.echo.R
+import dev.brahmkshatriya.echo.MainActivity.Companion.isMaterialYouEnabled
 import dev.brahmkshatriya.echo.common.models.EchoMediaItem
 import dev.brahmkshatriya.echo.common.models.Streamable
 import dev.brahmkshatriya.echo.databinding.FragmentPlayerBinding
@@ -64,6 +67,7 @@ import dev.brahmkshatriya.echo.ui.media.MediaFragment
 import dev.brahmkshatriya.echo.ui.media.more.MediaMoreBottomSheet
 import dev.brahmkshatriya.echo.ui.player.PlayerColors.Companion.defaultPlayerColors
 import dev.brahmkshatriya.echo.ui.player.PlayerColors.Companion.getColorsFrom
+import dev.brahmkshatriya.echo.ui.player.PlayerColors.Companion.resolvePlayerColors
 import dev.brahmkshatriya.echo.ui.player.PlayerTrackAdapter.Companion.configureClicking
 import dev.brahmkshatriya.echo.ui.player.quality.FormatUtils.getDetails
 import dev.brahmkshatriya.echo.ui.player.quality.FormatUtils.selectedAudioLabel
@@ -632,23 +636,28 @@ class PlayerFragment : Fragment() {
     }
 
     private fun configureColors() {
+        val context = requireContext()
+        val monet = context.isMaterialYouEnabled()
+        fun colorsFor(drawable: Drawable?): PlayerColors? = when {
+            monet -> context.defaultPlayerColors()
+            context.isDynamic() -> context.getColorsFrom(drawable?.toBitmap())
+            else -> null
+        }
+        // Re-seed colors after a theme change even when the current cover is unchanged.
+        uiViewModel.playerColors.value = colorsFor(uiViewModel.playerDrawable.value)
         observe(viewModel.playerState.current) { adapter.onCurrentUpdated() }
         var last: Drawable? = null
         adapter.currentDrawableListener = { drawable ->
             if (last != drawable) {
                 last = drawable
-                val context = requireContext()
                 uiViewModel.playerDrawable.value = drawable
-                val colors =
-                    if (context.isDynamic()) context.getColorsFrom(drawable?.toBitmap()) else null
-                uiViewModel.playerColors.value = colors
+                uiViewModel.playerColors.value = colorsFor(drawable)
                 if (context.showBackground()) binding?.bgImage?.loadBlurred(drawable, 12f)
                 else binding?.bgImage?.setImageDrawable(null)
             }
         }
         observe(uiViewModel.playerColors) {
-            val context = requireContext()
-            if (context.isPlayerColor() && context.isDynamic()) {
+            if (!monet && context.isPlayerColor() && context.isDynamic()) {
                 if (uiViewModel.currentAppColor != viewModel.playerState.current.value?.track?.id) {
                     uiViewModel.currentAppColor =
                         viewModel.playerState.current.value?.track?.id
@@ -656,13 +665,14 @@ class PlayerFragment : Fragment() {
                     return@observe
                 }
             }
-            val colors = it ?: context.defaultPlayerColors()
+            val colors = context.resolvePlayerColors(it)
             val binding = binding!!
             adapter.onColorsUpdated()
 
             binding.run {
-                val color = if (requireContext().isDynamic()) colors.accent
-                else colors.background
+                val color = if (!monet && context.isDynamic()) colors.accent else colors.background
+                if (monet) bgImage.colorFilter = colors.materialYouBlurFilter()
+                else bgImage.clearColorFilter()
                 val previous = bgCollapsed.backgroundTintList?.defaultColor ?: colors.background
                 val oldRoot = (root.background as? android.graphics.drawable.ColorDrawable)?.color ?: color
                 paletteMotion?.cancel()
@@ -685,6 +695,14 @@ class PlayerFragment : Fragment() {
                     originLabel.setTextColor(colors.onBackground)
                     collapsePlayer.imageTintList = ColorStateList.valueOf(colors.onBackground)
                     playerOptions.imageTintList = ColorStateList.valueOf(colors.onBackground)
+                    if (monet) {
+                        (heading.background.mutate() as? GradientDrawable)?.setColor(colors.background)
+                        val neutral = androidx.core.graphics.ColorUtils.setAlphaComponent(colors.onBackground, 33)
+                        listOf(collapsePlayer, playerOptions).forEach {
+                            val ripple = it.background.mutate() as? RippleDrawable
+                            (ripple?.getDrawable(0) as? GradientDrawable)?.setColor(neutral)
+                        }
+                    }
                 }
             }
 
@@ -697,7 +715,7 @@ class PlayerFragment : Fragment() {
                     androidx.core.graphics.ColorUtils.setAlphaComponent(colors.onBackground, 28))
                 miniHeart.buttonTintList = ColorStateList(
                     arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                    intArrayOf(colors.background, colors.onBackground))
+                    intArrayOf(colors.onAccent, colors.onBackground))
                 miniHeart.backgroundTintList = ColorStateList(
                     arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
                     intArrayOf(colors.accent, androidx.core.graphics.ColorUtils.setAlphaComponent(colors.onBackground, 28)))
@@ -713,25 +731,33 @@ class PlayerFragment : Fragment() {
                 val checked = android.R.attr.state_checked
                 val selected = android.R.attr.state_selected
                 trackShuffle.backgroundTintList = states(checked, colors.accent, neutral)
-                trackShuffle.buttonTintList = states(checked, colors.background, colors.onBackground)
+                trackShuffle.buttonTintList = states(checked, colors.onAccent, colors.onBackground)
                 trackRepeat.backgroundTintList = states(selected, colors.accent, neutral)
-                trackRepeat.iconTint = states(selected, colors.background, colors.onBackground)
+                trackRepeat.iconTint = states(selected, colors.onAccent, colors.onBackground)
                 listOf(trackPrevious, trackNext).forEach {
                     it.backgroundTintList = ColorStateList.valueOf(neutral)
                     it.iconTint = states(android.R.attr.state_enabled, colors.onBackground,
                         androidx.core.graphics.ColorUtils.setAlphaComponent(colors.onBackground, 105))
                 }
-                trackPlayPause.buttonTintList = ColorStateList.valueOf(colors.background)
+                trackPlayPause.buttonTintList = ColorStateList.valueOf(colors.onAccent)
                 seekBar.thumbTintList = ColorStateList.valueOf(colors.accent)
                 trackSubtitle.setTextColor(colors.onBackground)
                 trackSubtitle.compoundDrawableTintList = ColorStateList.valueOf(colors.onBackground)
+                if (monet) {
+                    (neptuneTimeline.background.mutate() as? GradientDrawable)?.setColor(colors.background)
+                    (trackSubtitle.background.mutate() as? GradientDrawable)?.apply {
+                        setColor(colors.background)
+                        setStroke(1.dpToPx(context),
+                            androidx.core.graphics.ColorUtils.setAlphaComponent(colors.onBackground, 64))
+                    }
+                }
                 trackHeart.backgroundTintList = ColorStateList(
                     arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
                     intArrayOf(colors.accent, androidx.core.graphics.ColorUtils.setAlphaComponent(colors.onBackground, 32))
                 )
                 trackHeart.buttonTintList = ColorStateList(
                     arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                    intArrayOf(colors.background, colors.onBackground)
+                    intArrayOf(colors.onAccent, colors.onBackground)
                 )
                 trackCurrentTime.setTextColor(colors.onBackground)
                 trackTotalTime.setTextColor(colors.onBackground)

@@ -5,6 +5,9 @@ import android.graphics.drawable.Drawable
 import android.os.Bundle
 import androidx.core.view.doOnPreDraw
 import dev.brahmkshatriya.echo.MainActivity
+import dev.brahmkshatriya.echo.MainActivity.Companion.isMaterialYouEnabled
+import dev.brahmkshatriya.echo.MainActivity.Companion.isAmoled
+import dev.brahmkshatriya.echo.MainActivity.Companion.COLOR_KEY
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -30,8 +33,10 @@ import dev.brahmkshatriya.echo.utils.ui.AutoClearedValue.Companion.autoCleared
 import dev.brahmkshatriya.echo.utils.ui.FastScrollerHelper
 import dev.brahmkshatriya.echo.utils.ui.UiUtils.dpToPx
 import dev.brahmkshatriya.echo.utils.ui.UiUtils.isRTL
+import dev.brahmkshatriya.echo.utils.ui.UiUtils.isNightMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 import kotlin.math.max
 
@@ -53,9 +58,16 @@ class MainFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         shownIndex = -1
         setupTransition(view)
-        applyPlayerBg(view) {
-            mainBgDrawable.combine(currentNavBackground) { a, b -> b ?: a }
-        }
+        val background = viewModel.mainBgDrawable.combine(viewModel.currentNavBackground) { a, b -> b ?: a }
+            .combine(viewModel.navigation) { drawable, index ->
+                val context = view.context
+                // Keep Neptune's original dark-purple base below the blur, never above it.
+                val base = if (index == 0 && context.isNightMode() && !context.isMaterialYouEnabled() &&
+                    !context.isAmoled() && !context.getSettings().contains(COLOR_KEY)
+                ) 0xff160919.toInt() else null
+                drawable to base
+            }.distinctUntilChanged()
+        observe(background) { (drawable, base) -> applyGradient(view, drawable, base) }
         observe(viewModel.navigation) { renderTab(it) }
     }
 

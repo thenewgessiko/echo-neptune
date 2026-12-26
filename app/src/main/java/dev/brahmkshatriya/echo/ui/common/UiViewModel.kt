@@ -240,14 +240,14 @@ class UiViewModel(
 
     companion object {
         const val BACKGROUND_GRADIENT = "bg_gradient"
-        fun Fragment.applyGradient(view: View, drawable: Drawable?) {
+        fun Fragment.applyGradient(view: View, drawable: Drawable?, background: Int? = null) {
             val settings = requireContext().getSettings()
             val isGradient = settings.getBoolean(BACKGROUND_GRADIENT, true)
             val drawable = if (isGradient) {
                 drawable ?: MaterialColors.getColor(view, androidx.appcompat.R.attr.colorPrimary)
                     .toDrawable()
             } else null
-            view.background = GradientDrawable.createBlurred(view, drawable)
+            view.background = GradientDrawable.createBlurred(view, drawable, background)
         }
 
         fun Fragment.applyInsets(vararg flows: Flow<*>, block: UiViewModel.(Insets) -> Unit) {

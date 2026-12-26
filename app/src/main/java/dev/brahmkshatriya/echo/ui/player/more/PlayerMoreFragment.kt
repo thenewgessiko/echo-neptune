@@ -21,7 +21,8 @@ import android.view.animation.OvershootInterpolator
 import dev.brahmkshatriya.echo.R
 import dev.brahmkshatriya.echo.databinding.FragmentPlayerMoreBinding
 import dev.brahmkshatriya.echo.ui.common.UiViewModel
-import dev.brahmkshatriya.echo.ui.player.PlayerColors.Companion.defaultPlayerColors
+import dev.brahmkshatriya.echo.ui.player.PlayerColors.Companion.resolvePlayerColors
+import dev.brahmkshatriya.echo.MainActivity.Companion.isMaterialYouEnabled
 import dev.brahmkshatriya.echo.ui.player.more.info.TrackInfoFragment
 import dev.brahmkshatriya.echo.ui.player.more.lyrics.LyricsFragment
 import dev.brahmkshatriya.echo.ui.player.more.upnext.QueueFragment
@@ -80,7 +81,9 @@ class PlayerMoreFragment : Fragment() {
         }
 
         observe(uiViewModel.playerColors) { colorsNullable ->
-            val colors = colorsNullable ?: requireContext().defaultPlayerColors()
+            val context = requireContext()
+            val monet = context.isMaterialYouEnabled()
+            val colors = context.resolvePlayerColors(colorsNullable)
             binding.buttonToggleGroupBg.children.forEach {
                 it as MaterialButton
                 it.backgroundTintList = ColorStateList.valueOf(colors.background)
@@ -92,7 +95,7 @@ class PlayerMoreFragment : Fragment() {
                     intArrayOf(-android.R.attr.state_checked)
                 ),
                 intArrayOf(
-                    colors.background,
+                    if (monet) colors.onAccent else colors.background,
                     colors.onBackground
                 )
             )
@@ -102,7 +105,7 @@ class PlayerMoreFragment : Fragment() {
                     intArrayOf(-android.R.attr.state_checked)
                 ),
                 intArrayOf(
-                    colors.onBackground,
+                    if (monet) colors.accent else colors.onBackground,
                     androidx.core.graphics.ColorUtils.setAlphaComponent(colors.onBackground, 30)
                 )
             )

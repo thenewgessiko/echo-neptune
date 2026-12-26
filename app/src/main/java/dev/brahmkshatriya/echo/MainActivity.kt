@@ -155,6 +155,9 @@ open class MainActivity : AppCompatActivity() {
 
         fun Context.isAmoled() = getSettings().getBoolean(AMOLED_KEY, false)
 
+        fun Context.isMaterialYouEnabled() =
+            getSettings().getBoolean(MONET_KEY, false) && DynamicColors.isDynamicColorAvailable()
+
         fun applyUiChanges(context: Context, uiViewModel: UiViewModel): DynamicColorsOptions {
             val settings = context.getSettings()
             val mode = when (settings.getString(THEME_KEY, "system")) {
@@ -164,10 +167,10 @@ open class MainActivity : AppCompatActivity() {
             }
             AppCompatDelegate.setDefaultNightMode(mode)
 
-            val custom = !settings.getBoolean(MONET_KEY, false)
+            val custom = !context.isMaterialYouEnabled()
             val color = if (custom) settings.getInt(COLOR_KEY, context.defaultColor()) else null
             val playerColor = settings.getBoolean(PLAYER_COLOR, false)
-            val customColor = uiViewModel.playerColors.value?.accent?.takeIf { playerColor }
+            val customColor = uiViewModel.playerColors.value?.accent?.takeIf { playerColor && custom }
 
             val builder = DynamicColorsOptions.Builder()
             (customColor ?: color)?.let { builder.setContentBasedSource(it) }

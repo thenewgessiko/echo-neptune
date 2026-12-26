@@ -56,8 +56,8 @@ object GradientDrawable {
 
     private const val RATIO = 0.33f
     private val maxColor = Color.argb(128, 0, 0, 0)
-    fun createBlurred(view: View, toBlur: Drawable?): Drawable {
-        val background = MaterialColors.getColor(view, R.attr.echoBackground)
+    fun createBlurred(view: View, toBlur: Drawable?, backgroundOverride: Int? = null): Drawable {
+        val background = backgroundOverride ?: MaterialColors.getColor(view, R.attr.echoBackground)
         val primary = MaterialColors.getColor(view, colorPrimary)
         if (toBlur == null) return background.toDrawable()
         val noise = ResourcesCompat.getDrawable(
