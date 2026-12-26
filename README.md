@@ -11,6 +11,7 @@ An open-source, extension-based music player for Android, maintained by **TheNew
 - Player and miniplayer with animated progress, artwork gestures, quality information, lyrics, queue and track details.
 - Audio crossfade (0–10 seconds), playback preferences, per-network stream quality, audio effects and optional mute/resume behavior.
 - Google Cast playback on compatible receivers and sources.
+- Native Android Auto media browsing, search and playback through the Combine extension, with exclusive Neptune category artwork.
 - Extension-based sources, configurable providers and metadata selection, and explicit confirmation for manually imported `.eapk` files.
 - Stable update checks through this repository's GitHub Releases.
 
@@ -22,7 +23,18 @@ Android 7.0 (API 24) or newer. A single universal APK supports devices using `ar
 2. Open it with Android's package installer and approve installation if prompted.
 3. On a fresh installation or after clearing the app data, Neptune downloads the default extensions from their respective repositories when a network connection is available.
 
-Stable and Dev use separate package IDs. To update an existing Stable installation in place, keep the same application signing key. Android may require approval for an update installation.
+Stable and regular Dev builds now use the same package ID, so a correctly signed Dev or Stable APK can update the existing installation without creating a duplicate app. Android requires the same signing key and a compatible (non-decreasing) version code. The optional local preview build is intentionally isolated. Android may require approval for an update installation.
+
+## Android Auto
+
+Echo Neptune v3.0.9 introduces a native Android Auto media browser powered by [Combine](https://github.com/thenewgessiko/echo-combine-extension).
+
+- **Home:** the configured metadata provider's default home feed, including available recommendations, releases and saved-content shortcuts.
+- **Browse:** provider categories with original artwork when available; otherwise, custom Neptune planet-style icons with glowing orbital rings.
+- **Library:** supported playlists, albums and artists from the configured provider, without a separate Recents screen.
+- **Search and playback:** native search, media controls, metadata and artwork, with playback resolved through Combine's configured audio providers.
+
+Before connecting to a vehicle, install and enable Combine, configure the metadata and playback providers, and sign in to the services you use if needed. Open Echo Neptune on a compatible Android Auto host. App visibility and presentation can vary with the host and installation method. Configure accounts and extensions on the phone while parked.
 
 ## Neptune Project extensions
 
@@ -40,7 +52,7 @@ The built-in Unified and Offline extensions start disabled on a fresh install an
 ## Development and releases
 
 - `main`: Stable channel. The [Stable workflow](https://github.com/thenewgessiko/echo-neptune/actions/workflows/stable.yml) builds and validates one unsigned universal APK on a push or manual run on `main`.
-- `dev`: Development channel and its separate [Dev workflow](https://github.com/thenewgessiko/echo-neptune/actions/workflows/debug.yml).
+- `dev`: Development channel and its separate [Dev workflow](https://github.com/thenewgessiko/echo-neptune/actions/workflows/debug.yml), generating one unsigned universal APK using the same package ID as Stable.
 
 Build locally with JDK 17 and the Android SDK:
 

@@ -29,7 +29,7 @@ jobs:
         id: metadata
         run: |
           python3 - <<'PY'
-          import json, os, re
+          import json, os, re, subprocess
           from pathlib import Path
           metadata = json.loads(Path("app/build/outputs/apk/stable/output-metadata.json").read_text())
           assert metadata["applicationId"] == "io.github.thenewgessiko.echoneptune", metadata
@@ -38,7 +38,11 @@ jobs:
           element = metadata["elements"][0]
           version = element["versionName"]
           assert re.fullmatch(r"v\d+\.\d+\.\d+-Stable", version), version
-          assert element["versionCode"] > 0, element
+          gradle = Path("app/build.gradle.kts").read_text()
+          declared = re.search(r'^val version = "(\d+\.\d+\.\d+)"$', gradle, re.MULTILINE)
+          assert declared and version == f"v{declared.group(1)}-Stable", (version, declared)
+          git_count = int(subprocess.check_output(["git", "rev-list", "--count", "HEAD"], text=True).strip())
+          assert element["versionCode"] == git_count and git_count > 0, element
           assert not element["filters"], element
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               print(f"version={version}", file=out)
