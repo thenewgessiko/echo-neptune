@@ -15,11 +15,15 @@ import dev.brahmkshatriya.echo.utils.PermsUtils.registerActivityResultLauncher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.coroutines.resume
 
 object InstallationUtils {
+
+    private val fileMutationMutex = Mutex()
 
     suspend fun installApp(activity: FragmentActivity, file: File) {
         val contentUri = FileProvider.getUriForFile(
@@ -40,18 +44,40 @@ object InstallationUtils {
 
     suspend fun installFile(
         context: Context, fileIgnoreFlow: MutableSharedFlow<File?>, id: String, tempFile: File
-    ) {
+    ) = fileMutationMutex.withLock {
         val dir = context.getExtensionsFileDir()
         val newFile = File(dir, "$id.apk")
         dir.setWritable(true)
-        newFile.setWritable(true)
-        if (newFile.exists())
-            if (!newFile.delete())
-                throw IllegalStateException("Failed to delete existing file: $newFile")
-        tempFile.renameTo(newFile)
-        newFile.setWritable(false)
-        dir.setReadOnly()
+        try {
+            newFile.setWritable(true)
+            if (newFile.exists())
+                if (!newFile.delete())
+                    throw IllegalStateException("Failed to delete existing file: $newFile")
+            check(tempFile.renameTo(newFile)) { "Failed to install extension: $id" }
+            newFile.setWritable(false)
+        } finally {
+            dir.setReadOnly()
+        }
         fileIgnoreFlow.emit(null)
+    }
+
+    /** Install a verified default extension without replacing a user's file. */
+    internal suspend fun installFileIfMissing(
+        context: Context, fileIgnoreFlow: MutableSharedFlow<File?>, id: String, tempFile: File
+    ): Boolean = fileMutationMutex.withLock {
+        val dir = context.getExtensionsFileDir()
+        val newFile = File(dir, "$id.apk")
+        if (newFile.exists()) return@withLock false
+        check(dir.setWritable(true)) { "Cannot write extensions directory" }
+        try {
+            // Android 14+ requires dynamically loaded code to be read-only.
+            check(tempFile.setReadOnly()) { "Cannot protect extension: $id" }
+            check(tempFile.renameTo(newFile)) { "Failed to install extension: $id" }
+        } finally {
+            dir.setReadOnly()
+        }
+        fileIgnoreFlow.emit(null)
+        true
     }
 
     suspend fun FragmentActivity.openFileSelector(
@@ -94,13 +120,15 @@ object InstallationUtils {
     suspend fun uninstallFile(
         fileIgnoreFlow: MutableSharedFlow<File?>, path: String
     ) = withContext(Dispatchers.IO) {
-        val file = File(path)
-        fileIgnoreFlow.emit(file)
-        file.parentFile!!.setWritable(true)
-        file.setWritable(true)
-        if (file.exists() && !file.delete())
-            throw IllegalStateException("Failed to delete file: $file")
-        fileIgnoreFlow.emit(null)
+        fileMutationMutex.withLock {
+            val file = File(path)
+            fileIgnoreFlow.emit(file)
+            file.parentFile!!.setWritable(true)
+            file.setWritable(true)
+            if (file.exists() && !file.delete())
+                throw IllegalStateException("Failed to delete file: $file")
+            fileIgnoreFlow.emit(null)
+        }
     }
 
     private suspend fun FragmentActivity.waitForResult(

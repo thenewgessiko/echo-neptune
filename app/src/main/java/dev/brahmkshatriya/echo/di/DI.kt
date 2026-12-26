@@ -4,6 +4,7 @@ import dev.brahmkshatriya.echo.download.DownloadWorker
 import dev.brahmkshatriya.echo.download.Downloader
 import dev.brahmkshatriya.echo.download.db.DownloadDatabase
 import dev.brahmkshatriya.echo.extensions.ExtensionLoader
+import dev.brahmkshatriya.echo.extensions.NeptuneDefaultExtensionsWorker
 import dev.brahmkshatriya.echo.playback.PlayerService
 import dev.brahmkshatriya.echo.playback.PlayerState
 import dev.brahmkshatriya.echo.ui.common.SnackBarHandler
@@ -41,6 +42,7 @@ object DI {
     private val extensionModule = module {
         includes(baseModule)
         singleOf(::ExtensionLoader)
+        workerOf(::NeptuneDefaultExtensionsWorker)
     }
 
     private val downloadModule = module {

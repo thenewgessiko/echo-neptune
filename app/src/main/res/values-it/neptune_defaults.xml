@@ -1,0 +1,5 @@
+<resources>
+    <string name="neptune_defaults_downloading">Download delle estensioni Neptune…</string>
+    <string name="neptune_defaults_retry">Alcune estensioni non sono state scaricate. La configurazione riprenderà automaticamente.</string>
+    <string name="neptune_defaults_ready">Le estensioni Neptune sono pronte.</string>
+</resources>
