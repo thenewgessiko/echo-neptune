@@ -17,14 +17,16 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             app:expandedSubtitleTextAppearance="@style/TextAppearance.Material3.BodyLarge"
-            app:maxLines="2">
+            app:maxLines="2"
+            app:extraMultilineHeightEnabled="true">
 
             <FrameLayout
                 android:id="@+id/iconContainer"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
+                android:layout_height="wrap_content"
                 android:paddingHorizontal="24dp"
-                android:paddingVertical="64dp">
+                android:paddingTop="72dp"
+                android:paddingBottom="80sp">
 
                 <ImageView
                     android:id="@+id/extensionIcon"

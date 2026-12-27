@@ -25,7 +25,7 @@ import dev.brahmkshatriya.echo.ui.download.DownloadFragment
 import dev.brahmkshatriya.echo.ui.download.DownloadViewModel
 import dev.brahmkshatriya.echo.ui.extensions.ExtensionInfoFragment
 import dev.brahmkshatriya.echo.ui.extensions.ExtensionInfoFragment.Companion.openLink
-import dev.brahmkshatriya.echo.ui.extensions.ExtensionsViewModel
+import dev.brahmkshatriya.echo.ui.settings.update.NeptuneAppUpdateViewModel
 import dev.brahmkshatriya.echo.ui.extensions.add.ExtensionsAddBottomSheet
 import dev.brahmkshatriya.echo.ui.extensions.list.ExtensionsListBottomSheet
 import dev.brahmkshatriya.echo.ui.extensions.login.LoginUserListBottomSheet
@@ -161,9 +161,8 @@ class SettingsBottomSheet : NeptuneAnchoredDialogFragment() {
                 context.copyToClipboard(getString(R.string.version), info)
             }
             setOnLongClickListener {
-                val viewModel by activityViewModel<ExtensionsViewModel>()
-                viewModel.update(requireActivity(), true)
-                dismiss()
+                val activity = requireActivity()
+                dismissThen { NeptuneAppUpdateViewModel.from(activity).check(true) }
                 true
             }
         }

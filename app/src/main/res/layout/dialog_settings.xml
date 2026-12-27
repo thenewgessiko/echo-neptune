@@ -291,12 +291,9 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/followNeptune"
                     style="@style/NeptuneSettingsButton"
-                    app:backgroundTint="?attr/colorPrimaryContainer"
                     android:maxLines="2"
                     android:text="@string/follow_neptune"
-                    android:textColor="?attr/colorOnPrimaryContainer"
-                    app:icon="@drawable/ic_telegram"
-                    app:iconTint="?attr/colorOnPrimaryContainer" />
+                    app:icon="@drawable/ic_telegram" />
             </com.google.android.material.button.MaterialButtonGroup>
 
 

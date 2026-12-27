@@ -96,6 +96,7 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
     // Text-entry modals alone opt into keyboard avoidance. Existing player,
     // settings and provider panels retain the original geometry.
     protected open val avoidKeyboard = false
+    protected open val fadePanel = false
     private fun keyboardVisible(): Boolean = avoidKeyboard && container?.let {
         ViewCompat.getRootWindowInsets(it)?.isVisible(WindowInsetsCompat.Type.ime())
     } == true
@@ -128,8 +129,11 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
                 val night = (ctx.resources.configuration.uiMode and
                     android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
                     android.content.res.Configuration.UI_MODE_NIGHT_YES
-                setColor(ContextCompat.getColor(ctx, if (night && ctx.isAmoled())
-                    R.color.neptune_popup_surface_amoled else R.color.neptune_popup_surface))
+                setColor(if (fadePanel && !(night && ctx.isAmoled()))
+                    com.google.android.material.color.MaterialColors.getColor(root,
+                        com.google.android.material.R.attr.colorSurfaceContainerHigh)
+                    else ContextCompat.getColor(ctx, if (night && ctx.isAmoled())
+                        R.color.neptune_popup_surface_amoled else R.color.neptune_popup_surface))
                 cornerRadius = 24 * density
             }
             clipToOutline = true
@@ -185,7 +189,7 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
             if (width > 0 && surface.layoutParams.width != width) {
                 surface.layoutParams = surface.layoutParams.apply { this.width = width }
             }
-            if (avoidKeyboard) reveal?.render(driver?.value ?: if (opened) 1f else 0f)
+            if (avoidKeyboard || fadePanel) reveal?.render(driver?.value ?: if (opened) 1f else 0f)
         }
         surface.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             reveal?.render(driver?.value ?: if (opened) 1f else 0f)
@@ -220,7 +224,7 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
             if (closing || opened) return@doOnPreDraw
             val origin = anchor?.get()?.let(::bounds) ?: initialOrigin
             initialOrigin = origin
-            val geometry = Reveal(root, surface, content, background, origin)
+            val geometry = Reveal(root, surface, content, background, origin, fadePanel)
             reveal = geometry
             opened = true
             val animate = surface.motionEnabled()
@@ -285,7 +289,8 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
         private val panel: View,
         private val content: View,
         private val scrim: ColorDrawable,
-        var origin: Rect?
+        var origin: Rect?,
+        private val fadePanel: Boolean
     ) {
         private val density = panel.resources.displayMetrics.density
         private val base = RectF()
@@ -294,7 +299,8 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
         private var radius = 24f * density
 
         init {
-            panel.outlineProvider = object : ViewOutlineProvider() {
+            panel.outlineProvider = if (fadePanel) ViewOutlineProvider.BACKGROUND
+            else object : ViewOutlineProvider() {
                 override fun getOutline(v: View, outline: Outline) {
                     if (local.isEmpty) outline.setEmpty()
                     else outline.setRoundRect(local, radius)
@@ -305,6 +311,16 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
         fun render(value: Float) {
             if (panel.width <= 0 || panel.height <= 0) return
             val p = value.coerceIn(0f, 1f)
+            if (fadePanel) {
+                local.set(0, 0, panel.width, panel.height)
+                radius = 24 * density
+                panel.alpha = p
+                panel.translationY = (1f - p) * 12 * density
+                panel.visibility = if (p <= .002f) View.INVISIBLE else View.VISIBLE
+                panel.invalidateOutline()
+                scrim.alpha = (p * 120).roundToInt()
+                return
+            }
             root.getLocationOnScreen(location)
             base.set(
                 (location[0] + panel.left).toFloat(), (location[1] + panel.top).toFloat(),
