@@ -27,6 +27,7 @@ import dev.brahmkshatriya.echo.utils.Serializer.putSerialized
 import dev.brahmkshatriya.echo.utils.Serializer.toData
 import dev.brahmkshatriya.echo.utils.Serializer.toJson
 import kotlinx.serialization.Serializable
+import java.security.MessageDigest
 import kotlin.io.encoding.Base64
 import kotlin.text.Charsets.UTF_8
 
@@ -41,7 +42,7 @@ object MediaItemUtils {
     ): MediaItem {
         val item = MediaItem.Builder()
         val metadata = state.toMetaData(bundleOf("neptune_auto" to forAndroidAuto), downloads, context, false, app)
-        item.setMediaMetadata(metadata)
+        item.setPlaybackMetadata(metadata, state.item.id, state.extensionId)
         item.setMediaId(state.item.id)
         item.setUri(state.item.id)
         return item.build()
@@ -57,7 +58,7 @@ object MediaItemUtils {
         val metadata = state.toMetaData(
             mediaMetadata.extras!!, downloads, context, true, app
         )
-        item.setMediaMetadata(metadata)
+        item.setPlaybackMetadata(metadata, mediaId, state.extensionId, requestMetadata)
         return item.build()
     }
 
@@ -108,11 +109,53 @@ object MediaItemUtils {
 
     private fun buildWithBundle(mediaItem: MediaItem, bundle: Bundle) = run {
         val item = mediaItem.buildUpon()
-        val metadata =
-            mediaItem.mediaMetadata.buildUpon().setExtras(bundle).setSubtitle(bundle.indexes())
-                .build()
-        item.setMediaMetadata(metadata)
+        val previous = mediaItem.mediaMetadata
+        val artist = previous.artist?.takeIf { it.isNotBlank() }
+            ?: previous.albumArtist?.takeIf { it.isNotBlank() }
+        val metadata = previous.buildUpon()
+            .setExtras(bundle)
+            .setArtist(artist)
+            .setSubtitle(artist)
+            .build()
+        item.setPlaybackMetadata(metadata, mediaItem.mediaId, mediaItem.extensionId, mediaItem.requestMetadata)
         item.build()
+    }
+
+    /**
+     * Media3 1.8 does not compare the contents of metadata extras. Keep a
+     * non-display request identity so timeline observers still see a change
+     * when source selection, loading state or retries change.
+     *
+     * The opaque URI identifies our logical playback request. It is not a
+     * stream URL: buildForSource still sets the actual media-source URI.
+     * Do not change the provider's media ID or put technical data in
+     * user-visible metadata (Galaxy Watch and other remote media controls).
+     */
+    private fun MediaItem.Builder.setPlaybackMetadata(
+        metadata: MediaMetadata,
+        mediaId: String,
+        extensionId: String,
+        request: MediaItem.RequestMetadata = MediaItem.RequestMetadata.EMPTY,
+    ) = apply {
+        setMediaMetadata(metadata)
+        val extras = requireNotNull(metadata.extras)
+        val selection = listOf(
+            extensionId, mediaId,
+            extras.getInt("serverIndex", -1).toString(),
+            extras.getInt("sourceIndex", -1).toString(),
+            extras.getInt("backgroundIndex", -1).toString(),
+            extras.getInt("subtitleIndex", -1).toString(),
+            extras.getInt("retries", 0).toString(),
+            extras.getBoolean("loaded", false).toString(),
+        )
+        // Length-prefix the components to avoid ambiguous concatenation.
+        val key = selection.joinToString("") { "${it.length}:$it" }
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(key.toByteArray(UTF_8))
+            .joinToString("") { "%02x".format(it.toInt() and 255) }
+        val identityUri = Uri.Builder().scheme("neptune").authority("playback")
+            .appendPath(digest).build()
+        setRequestMetadata(request.buildUpon().setMediaUri(identityUri).build())
     }
 
     @Serializable
@@ -172,11 +215,14 @@ object MediaItemUtils {
         subtitleIndex: Int? = null,
     ) = with(item) {
         val isLiked = (this@toMetaData as? MediaState.Loaded<*>)?.isLiked == true
+        val albumArtist = album?.artists?.joinToString(", ") { it.name }
+        val artist = artists.joinToString(", ") { it.name }.trim().takeIf { it.isNotBlank() }
+            ?: albumArtist?.trim()?.takeIf { it.isNotBlank() }
         MediaMetadata.Builder()
             .setTitle(title)
             .setAlbumTitle(album?.title)
-            .setAlbumArtist(album?.artists?.joinToString(", ") { it.name })
-            .setArtist(artists.joinToString(", ") { it.name })
+            .setAlbumArtist(albumArtist)
+            .setArtist(artist)
             .setArtworkUri(if (bundle.getBoolean("neptune_auto"))
                 AutoArtworkProvider.uri(app.context, cover) else cover?.toUriWithJson())
             .setUserRating(
@@ -203,15 +249,12 @@ object MediaItemUtils {
                 )
                 putSerialized("downloaded", downloaded)
             })
-            .setSubtitle(bundle.indexes())
+            .setSubtitle(artist)
             .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
             .setIsPlayable(true)
             .setIsBrowsable(false)
             .build()
     }
-
-    private fun Bundle.indexes() =
-        "${getInt("serverIndex")} ${getInt("sourceIndex")} ${getInt("backgroundIndex")} ${getInt("subtitleIndex")}"
 
     private val Bundle?.stateNullable
         get() = this?.getSerialized<MediaState<Track>>("state")?.getOrNull()
