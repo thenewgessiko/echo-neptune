@@ -17,6 +17,7 @@ import dev.brahmkshatriya.echo.ui.player.motionEnabled
 import dev.brahmkshatriya.echo.ui.player.motionMs
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.sin
 
 /**
@@ -57,6 +58,23 @@ object NeptunePullRefresh {
         private var wasRefreshing = false
         private var finalPhase = 0f
         private var finalPulse = 0f
+        private data class Silhouette(val lobes: Int, val depth: Float)
+        private val shapes = listOf(
+            Silhouette(3, .11f), // rounded triangle
+            Silhouette(4, .14f), // rounded diamond
+            Silhouette(5, .22f), // soft star
+            Silhouette(6, .16f), // flower
+            Silhouette(8, .095f), // scalloped circle
+            Silhouette(2, .19f), // capsule
+            Silhouette(0, 0f) // circle
+        )
+        private var order = shapes.shuffled()
+
+        private fun nextSequence() {
+            val previous = order.first()
+            val next = shapes.shuffled()
+            order = if (next.first() == previous) next.drop(1) + previous else next
+        }
         private val tick = Runnable { invalidateSelf() }
 
         override fun draw(canvas: Canvas) {
@@ -70,7 +88,7 @@ object NeptunePullRefresh {
             val pull = ((indicator.top - layout.getProgressViewStartOffset()).toFloat() / travel).coerceIn(0f, 1f)
             val fraction = if (refreshing || wasRefreshing) 1f else pull
             val phase = when {
-                refreshing && moving -> (now - start).toFloat() / indicator.context.motionMs(1350L).coerceAtLeast(1L)
+                refreshing && moving -> 1f + (now - start).toFloat() / indicator.context.motionMs(1350L).coerceAtLeast(1L)
                 wasRefreshing && moving -> finalPhase
                 else -> fraction
             }
@@ -83,19 +101,28 @@ object NeptunePullRefresh {
             val reveal = if (wasRefreshing || !moving) 1f else (.35f + .65f * fraction)
             val cx = bounds.exactCenterX()
             val cy = bounds.exactCenterY()
-            val radius = minOf(bounds.width(), bounds.height()) * .49f
+            val radius = minOf(bounds.width(), bounds.height()) * .40f
             paint.color = surface
             paint.alpha = (opacity * reveal).toInt().coerceIn(0, 255)
             canvas.drawCircle(cx, cy, radius, paint)
             paint.color = primary
             paint.alpha = (opacity * reveal).toInt().coerceIn(0, 255)
-            val shape = radius * (.61f + .12f * fraction)
-            val lobes = .07f + .13f * pulse
+            val shape = radius * (.65f + .08f * fraction) * (.96f + .04f * pulse)
+            // A new shuffled sequence per gesture. Blend each pair with smoothstep
+            // so the outline stays continuous at every shape boundary.
+            val morph = if (moving && wasRefreshing) (phase - 1f).coerceAtLeast(0f) * 2f else 0f
+            val step = floor(morph).toInt()
+            val t = (morph - step).coerceIn(0f, 1f)
+            val blend = t * t * (3f - 2f * t)
+            val from = order[step % order.size]
+            val to = order[(step + 1) % order.size]
             val rotation = if (moving) phase.toDouble() * 2 * PI else 0.0
             path.reset()
             for (i in 0..96) {
                 val angle = 2 * PI * i / 96
-                val distance = shape * (1f + lobes * cos(5 * angle).toFloat())
+                val a = from.depth * cos(from.lobes * angle).toFloat()
+                val b = to.depth * cos(to.lobes * angle).toFloat()
+                val distance = shape * (1f + a * (1f - blend) + b * blend)
                 val x = cx + distance * cos(angle + rotation).toFloat()
                 val y = cy + distance * sin(angle + rotation).toFloat()
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
@@ -118,6 +145,7 @@ object NeptunePullRefresh {
                 wasRefreshing = false
                 finalPhase = 0f
                 finalPulse = 0f
+                nextSequence()
                 unscheduleSelf(tick)
             }
             return super.setVisible(visible, restart)

@@ -19,8 +19,6 @@ import android.widget.TextView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.transition.ChangeBounds
-import androidx.transition.TransitionManager
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.loadingindicator.LoadingIndicator
@@ -28,17 +26,13 @@ import dev.brahmkshatriya.echo.BuildConfig
 import dev.brahmkshatriya.echo.R
 import dev.brahmkshatriya.echo.ui.player.NeptuneAnchoredDialogFragment
 import dev.brahmkshatriya.echo.ui.player.motionEnabled
-import dev.brahmkshatriya.echo.ui.player.motionMs
 import dev.brahmkshatriya.echo.ui.settings.update.NeptuneAppUpdateViewModel.State
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/** A single retained modal: checking -> result -> download -> ready.
- * The Neptune spring fades the whole panel and scrim out before dismissal.
- */
+/** Available-release modal using Neptune's shared anchored spring reveal. */
 class NeptuneAppUpdateDialog : NeptuneAnchoredDialogFragment() {
-    override val fadePanel = true
     private val model get() = NeptuneAppUpdateViewModel.from(requireActivity())
     private var title: TextView? = null
     private var description: TextView? = null
@@ -49,7 +43,6 @@ class NeptuneAppUpdateDialog : NeptuneAnchoredDialogFragment() {
     private var close: MaterialButton? = null
     private var releaseLink: TextView? = null
     private var renderedTag: String? = null
-    private var lastState: State? = null
 
     override fun createPanelView(inflater: LayoutInflater, parent: ViewGroup): View {
         val ctx = inflater.context
@@ -115,100 +108,66 @@ class NeptuneAppUpdateDialog : NeptuneAnchoredDialogFragment() {
             setOnClickListener { dismiss() }
         }
         root.addView(close, LinearLayout.LayoutParams(-1, -2))
-        render(model.state.value)
+        (model.state.value as? State.Available)?.let(::render)
         return root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        if (model.state.value == State.Idle) model.check(true)
+        if (model.state.value !is State.Available) {
+            model.hide()
+            dismissAllowingStateLoss()
+            return
+        }
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                model.state.collect { render(it) }
+                model.state.collect { if (it is State.Available) render(it) else dismiss() }
             }
         }
     }
 
-    private fun render(state: State) {
+    private fun render(state: State.Available) {
         val heading = title ?: return
         val message = description ?: return
         val action = primary ?: return
         val indicator = progress ?: return
-        if (lastState != null && lastState != state && heading.motionEnabled()) {
-            val root = (panelContent?.parent as? ViewGroup)?.parent as? ViewGroup
-            if (root != null && root.isLaidOut) {
-                TransitionManager.beginDelayedTransition(root, ChangeBounds().apply {
-                    duration = heading.context.motionMs(220L)
-                })
-            }
-        }
-        lastState = state
         action.visibility = View.GONE
         indicator.visibility = View.GONE
         scroll?.visibility = View.GONE
         releaseLink?.visibility = View.GONE
         message.text = ""
-        when (state) {
-            State.Idle, State.Checking -> {
-                heading.setText(R.string.neptune_update_checking)
-                message.setText(R.string.neptune_update_checking_summary)
-                if (indicator.motionEnabled()) indicator.visibility = View.VISIBLE
-            }
-            State.Unsupported -> {
-                heading.setText(R.string.neptune_update_unavailable)
-                message.setText(R.string.neptune_update_unsupported)
-            }
-            is State.Current -> {
-                heading.setText(R.string.neptune_update_none)
-                message.text = when {
-                    state.latest == null -> getString(R.string.neptune_update_no_release)
-                    BuildConfig.VERSION_NAME.equals(state.latest, true) -> getString(R.string.neptune_update_latest, state.latest)
-                    else -> getString(R.string.neptune_update_no_newer, BuildConfig.VERSION_NAME, state.latest)
+        val release = state.release
+        heading.text = getString(R.string.neptune_update_available, release.tag)
+        message.text = when {
+            state.downloading -> getString(R.string.neptune_update_downloading)
+            state.file != null -> getString(R.string.neptune_update_ready)
+            state.error != null -> getString(R.string.neptune_update_download_failed) + "\n" + state.error
+            else -> getString(R.string.neptune_update_available_summary, BuildConfig.VERSION_NAME)
+        }
+        if (renderedTag != release.tag) {
+            renderedTag = release.tag
+            notes?.text = formatNotes(release.body.ifBlank { getString(R.string.neptune_update_no_notes) })
+            scroll?.scrollTo(0, 0)
+        }
+        scroll?.visibility = View.VISIBLE
+        releaseLink?.visibility = View.VISIBLE
+        releaseLink?.setOnClickListener {
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.pageUrl))) }
+        }
+        if (state.downloading) {
+            if (indicator.motionEnabled()) indicator.visibility = View.VISIBLE
+        } else {
+            action.visibility = View.VISIBLE
+            if (state.file != null) {
+                action.setText(R.string.neptune_update_install)
+                action.setOnClickListener {
+                    val activity = requireActivity()
+                    model.hide()
+                    dismissThen { model.install(activity) }
                 }
-            }
-            is State.Failed -> {
-                heading.setText(R.string.neptune_update_failed)
-                message.text = getString(R.string.neptune_update_failed_summary) +
-                    state.detail.takeIf { it.isNotBlank() }?.let { "\n\n$it" }.orEmpty()
-                action.setText(R.string.neptune_update_retry)
-                action.visibility = View.VISIBLE
-                action.setOnClickListener { model.check(true) }
-            }
-            is State.Available -> {
-                val release = state.release
-                heading.text = getString(R.string.neptune_update_available, release.tag)
-                message.text = when {
-                    state.downloading -> getString(R.string.neptune_update_downloading)
-                    state.file != null -> getString(R.string.neptune_update_ready)
-                    state.error != null -> getString(R.string.neptune_update_download_failed) + "\n" + state.error
-                    else -> getString(R.string.neptune_update_available_summary, BuildConfig.VERSION_NAME)
-                }
-                if (renderedTag != release.tag) {
-                    renderedTag = release.tag
-                    notes?.text = formatNotes(release.body.ifBlank { getString(R.string.neptune_update_no_notes) })
-                    scroll?.scrollTo(0, 0)
-                }
-                scroll?.visibility = View.VISIBLE
-                releaseLink?.visibility = View.VISIBLE
-                releaseLink?.setOnClickListener {
-                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.pageUrl))) }
-                }
-                if (state.downloading) {
-                    if (indicator.motionEnabled()) indicator.visibility = View.VISIBLE
-                } else {
-                    action.visibility = View.VISIBLE
-                    if (state.file != null) {
-                        action.setText(R.string.neptune_update_install)
-                        action.setOnClickListener {
-                            val activity = requireActivity()
-                            model.hide()
-                            dismissThen { model.install(activity) }
-                        }
-                    } else {
-                        action.setText(if (state.error == null) R.string.neptune_update_download else R.string.neptune_update_retry)
-                        action.setOnClickListener { model.download() }
-                    }
-                }
+            } else {
+                action.setText(if (state.error == null) R.string.neptune_update_download else R.string.neptune_update_retry)
+                action.setOnClickListener { model.download() }
             }
         }
     }
@@ -238,9 +197,6 @@ class NeptuneAppUpdateDialog : NeptuneAnchoredDialogFragment() {
     }
 
     override fun onDestroyView() {
-        ((panelContent?.parent as? ViewGroup)?.parent as? ViewGroup)?.let {
-            TransitionManager.endTransitions(it)
-        }
         title = null
         description = null
         notes = null
@@ -250,7 +206,6 @@ class NeptuneAppUpdateDialog : NeptuneAnchoredDialogFragment() {
         close = null
         releaseLink = null
         renderedTag = null
-        lastState = null
         super.onDestroyView()
     }
 }

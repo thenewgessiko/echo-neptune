@@ -66,7 +66,9 @@ class SettingsOtherFragment : BaseSettingsFragment() {
                 isIconSpaceReserved = false
                 appUpdates.addPreference(this)
                 setOnPreferenceClickListener {
-                    NeptuneAppUpdateViewModel.from(requireActivity()).check(true)
+                    NeptuneAppUpdateViewModel.from(requireActivity()).check(
+                        true, view?.findViewById<View>("neptune_check_app_update".hashCode())
+                    )
                     true
                 }
             }

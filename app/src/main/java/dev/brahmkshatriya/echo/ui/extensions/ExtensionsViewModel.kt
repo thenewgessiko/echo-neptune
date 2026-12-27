@@ -298,7 +298,9 @@ class ExtensionsViewModel(
             }
 
             val startup = checkOnStart && viewModel.installPromptFlow.value == null
-            NeptuneAppUpdateViewModel.configure(this, startup, viewModel.installPromptFlow)
+            NeptuneAppUpdateViewModel.configure(this, startup, viewModel.installPromptFlow) { msg ->
+                viewModel.message(msg)
+            }
             var currentFile: File? = null
             collect(viewModel.installFileFlow) {
                 currentFile = it

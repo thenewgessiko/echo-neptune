@@ -3,6 +3,7 @@ package dev.brahmkshatriya.echo.ui.settings.update
 import android.app.Application
 import android.content.Context
 import android.widget.Toast
+import android.view.View
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.Lifecycle
@@ -16,8 +17,11 @@ import dev.brahmkshatriya.echo.extensions.InstallationUtils.installApp
 import dev.brahmkshatriya.echo.utils.NeptuneStableUpdater
 import dev.brahmkshatriya.echo.utils.NeptuneUpdatePreferences
 import java.io.File
+import java.lang.ref.WeakReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -49,22 +53,36 @@ class NeptuneAppUpdateViewModel(application: Application) : AndroidViewModel(app
     private val visible = mutableVisible.asStateFlow()
     private var checkJob: Job? = null
     private var downloadJob: Job? = null
+    private var manualRequested = false
+    private var updateAnchor: WeakReference<View>? = null
+    private val banners = Channel<String>(Channel.BUFFERED)
+
+    private fun banner(message: String) {
+        banners.trySend(message)
+    }
 
     fun hide() { mutableVisible.value = false }
 
-    fun check(manual: Boolean) {
+    fun check(manual: Boolean, anchor: View? = null) {
         if (!manual && !NeptuneUpdatePreferences.appEnabled(context)) return
         if (!NeptuneStableUpdater.supported(context)) {
-            if (manual) {
-                mutableState.value = State.Unsupported
-                mutableVisible.value = true
-            }
+            if (manual) banner(context.getString(R.string.neptune_update_unsupported))
             return
         }
-        if (manual) mutableVisible.value = true
-        if (checkJob?.isActive == true || downloadJob?.isActive == true) return
+        if (manual) updateAnchor = anchor?.let { WeakReference(it) }
+        if (downloadJob?.isActive == true) {
+            if (manual && state.value is State.Available) mutableVisible.value = true
+            return
+        }
+        if (manual) {
+            if (!manualRequested) banner(context.getString(R.string.neptune_update_checking))
+            manualRequested = true
+        }
+        if (checkJob?.isActive == true) return
         val lastCheck = preferences.getLong("last_app_update_check", 0L)
         if (!manual && System.currentTimeMillis() - lastCheck in 0 until CHECK_INTERVAL) return
+        if (!manual) updateAnchor = null
+        mutableVisible.value = false
         mutableState.value = State.Checking
         checkJob = viewModelScope.launch {
             try {
@@ -72,12 +90,20 @@ class NeptuneAppUpdateViewModel(application: Application) : AndroidViewModel(app
                 val latest = NeptuneStableUpdater.fetchLatest(repo)
                 if (latest == null || !NeptuneStableUpdater.isNewer(latest.tag, BuildConfig.VERSION_NAME)) {
                     mutableState.value = State.Current(latest?.tag)
+                    if (manualRequested) {
+                        val detail = when {
+                            latest == null -> context.getString(R.string.neptune_update_no_release)
+                            BuildConfig.VERSION_NAME.equals(latest.tag, true) ->
+                                context.getString(R.string.neptune_update_latest, latest.tag)
+                            else -> context.getString(R.string.neptune_update_no_newer, BuildConfig.VERSION_NAME, latest.tag)
+                        }
+                        banner(context.getString(R.string.neptune_update_none) + " · " + detail)
+                    }
                 } else {
                     val file = NeptuneStableUpdater.cached(context, latest)
                     mutableState.value = State.Available(latest, file = file)
-                    // Manual checks show their dialog from Checking onwards; automatic
-                    // checks only show a dialog when an actual update exists.
-                    if (!manual) mutableVisible.value = true
+                    // Only a newer published stable release may open the modal.
+                    mutableVisible.value = true
                     if (file == null && NeptuneUpdatePreferences.appEnabled(context)) download()
                 }
                 preferences.edit().putLong("last_app_update_check", System.currentTimeMillis()).apply()
@@ -85,8 +111,11 @@ class NeptuneAppUpdateViewModel(application: Application) : AndroidViewModel(app
                 throw cancel
             } catch (error: Exception) {
                 mutableState.value = State.Failed(error.message.orEmpty())
+                if (manualRequested) banner(context.getString(R.string.neptune_update_failed_summary))
                 // Automatic failures remain silent and can be retried on next startup.
                 preferences.edit().remove("last_app_update_check").apply()
+            } finally {
+                manualRequested = false
             }
         }
     }
@@ -137,15 +166,28 @@ class NeptuneAppUpdateViewModel(application: Application) : AndroidViewModel(app
         fun from(activity: FragmentActivity): NeptuneAppUpdateViewModel =
             ViewModelProvider(activity)[NeptuneAppUpdateViewModel::class.java]
 
-        fun configure(activity: FragmentActivity, checkOnStart: Boolean, importPrompt: StateFlow<*>) {
+        fun configure(
+            activity: FragmentActivity,
+            checkOnStart: Boolean,
+            importPrompt: StateFlow<*>,
+            onBanner: suspend (String) -> Unit
+        ) {
             val model = from(activity)
+            activity.lifecycleScope.launch {
+                activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    model.banners.receiveAsFlow().collect { onBanner(it) }
+                }
+            }
             activity.lifecycleScope.launch {
                 activity.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                     combine(model.visible, importPrompt) { show, pending -> show && pending == null }
                         .collect { show ->
                             val manager = activity.supportFragmentManager
-                            if (show && !manager.isStateSaved && manager.findFragmentByTag(DIALOG_TAG) == null)
-                                NeptuneAppUpdateDialog().show(manager, DIALOG_TAG)
+                            if (show && model.state.value is State.Available &&
+                                !manager.isStateSaved && manager.findFragmentByTag(DIALOG_TAG) == null) {
+                                NeptuneAppUpdateDialog().apply { setAnchor(model.updateAnchor?.get()) }
+                                    .show(manager, DIALOG_TAG)
+                            }
                         }
                 }
             }
