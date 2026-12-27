@@ -12,6 +12,7 @@ An open-source, extension-based music player for Android, maintained by **TheNew
 - Audio crossfade (0–10 seconds), playback preferences, per-network stream quality, audio effects and optional mute/resume behavior.
 - Google Cast playback on compatible receivers and sources.
 - Native Android Auto media browsing, search and playback through the Combine extension, with exclusive Neptune category artwork.
+- System media controls on paired Wear OS devices, with corrected track and artist information verified on Galaxy Watch.
 - Extension-based sources, configurable providers and metadata selection, and explicit confirmation for manually imported `.eapk` files.
 - Stable update checks through this repository's GitHub Releases.
 
@@ -35,6 +36,12 @@ Echo Neptune v3.0.9 introduces a native Android Auto media browser powered by [C
 - **Search and playback:** native search, media controls, metadata and artwork, with playback resolved through Combine's configured audio providers.
 
 Before connecting to a vehicle, install and enable Combine, configure the metadata and playback providers, and sign in to the services you use if needed. Open Echo Neptune on a compatible Android Auto host. App visibility and presentation can vary with the host and installation method. Configure accounts and extensions on the phone while parked.
+
+## Galaxy Watch and Wear OS
+
+Echo Neptune v3.0.10 corrects artist information in Android's shared playback metadata, including the media controls on a paired Samsung Galaxy Watch. Use the watch's system media controller while playing music on the connected Android phone. Playback remains on the phone or its selected audio output; a standalone watch app is not required or included.
+
+Android Auto browsing and playback introduced in v3.0.9 are retained.
 
 ## Neptune Project extensions
 

@@ -1,5 +1,25 @@
 # Echo Neptune changelog
 
+## v3.0.10-Stable — MediaSession Fix
+
+### ⌚ Galaxy Watch / Wear OS
+- Fixed internal playback-selection values (such as `0 1 -1 -1`) appearing instead of the artist name in external media controls.
+- Correct track and artist information on paired Galaxy Watch media controls, with album-artist fallback when the track artist is unavailable.
+- Verified on a Galaxy Watch connected to an Android phone.
+
+### 🛠️ Playback metadata
+- Separated user-facing media metadata from internal playback request identity.
+- Preserved internal server, source, background and subtitle selection, loading and retry state.
+- Android Auto navigation, category artwork and playback integration remain unchanged; browsing and playback were regression-tested on an Android Auto emulator.
+
+### 📦 Stable distribution
+- Stable version: **v3.0.10-Stable**.
+- One universal APK for Android 7.0+ (API 24).
+- Same application ID as v3.0.9-Stable and regular Dev builds.
+- Existing features and manual APK signing and release publication are retained.
+
+---
+
 ## v3.0.9-Stable — Android Auto Update
 
 **The first Stable release with the new native Android Auto experience!** 💜
