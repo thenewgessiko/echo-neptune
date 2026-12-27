@@ -16,7 +16,6 @@ import dev.brahmkshatriya.echo.common.models.Message
 import dev.brahmkshatriya.echo.di.App
 import dev.brahmkshatriya.echo.extensions.ExtensionLoader
 import dev.brahmkshatriya.echo.extensions.ExtensionUtils.getExtensionOrThrow
-import dev.brahmkshatriya.echo.extensions.ExtensionUtils.getOrThrow
 import dev.brahmkshatriya.echo.extensions.InstallationUtils.installApp
 import dev.brahmkshatriya.echo.extensions.InstallationUtils.installFile
 import dev.brahmkshatriya.echo.extensions.InstallationUtils.stageExtensionImport
@@ -98,6 +97,8 @@ class ExtensionsViewModel(
 
     private val updateTime = 2L * 60L * 60L * 1000L
     private val extensionUpdateMutex = Mutex()
+    private val mutableManualExtensionChecking = MutableStateFlow(false)
+    val manualExtensionChecking = mutableManualExtensionChecking.asStateFlow()
     private fun shouldCheckForExtensionUpdates(): Boolean {
         if (!NeptuneUpdatePreferences.extensionsEnabled(app.context)) return false
         val last = app.context.getFromCache<Long>("last_extension_update_check") ?: 0L
@@ -116,41 +117,58 @@ class ExtensionsViewModel(
     fun updateExtensions(force: Boolean) = viewModelScope.launch {
         if (installPromptFlow.value != null || manualImportMutex.isLocked) return@launch
         if (!force && !shouldCheckForExtensionUpdates()) return@launch
-        if (!extensionUpdateMutex.tryLock()) return@launch
+        if (force && mutableManualExtensionChecking.value) return@launch
+        if (force) mutableManualExtensionChecking.value = true
+        var locked = false
         try {
-            if (force) message(app.context.getString(R.string.neptune_extension_checking))
+            // A manual request waits for an existing background/detail check
+            // rather than being dropped. Repeated taps share the same request.
+            if (force) {
+                extensionUpdateMutex.lock()
+                locked = true
+            } else {
+                locked = extensionUpdateMutex.tryLock()
+                if (!locked) return@launch
+            }
             // Bulk checks retain the native extension installer. In-app file
             // extensions are downloaded and replaced without an update modal.
-            // The extension StateFlow starts with an empty/built-in-only
-            // snapshot during startup. Wait briefly for installed extensions.
             val extensions = withTimeoutOrNull(12_000L) {
                 extensionLoader.all.first { list ->
                     list.any { it.metadata.importType != ImportType.BuiltIn }
                 }
             } ?: extensionLoader.all.value
             if (extensions.none { it.metadata.importType != ImportType.BuiltIn }) {
-                if (force) message(app.context.getString(R.string.neptune_extension_checked))
+                if (force) message(app.context.getString(R.string.neptune_extensions_no_updates_short))
                 return@launch
             }
             var completed = true
+            var updated = false
+            var failed = false
             for (extension in extensions) {
                 if (manualImportMutex.isLocked || installPromptFlow.value != null ||
                     (!force && !NeptuneUpdatePreferences.extensionsEnabled(app.context))) {
                     completed = false
                     break
                 }
-                updateExt(extension)
+                when (updateExt(extension)) {
+                    ExtensionUpdateResult.CURRENT -> Unit
+                    ExtensionUpdateResult.UPDATED -> updated = true
+                    ExtensionUpdateResult.FAILED -> failed = true
+                }
             }
-            if (completed && !manualImportMutex.isLocked && installPromptFlow.value == null) {
+            if (completed && !failed && !manualImportMutex.isLocked && installPromptFlow.value == null) {
                 app.context.saveToCache("last_extension_update_check", System.currentTimeMillis())
-                if (force) message(app.context.getString(R.string.neptune_extension_checked))
+                if (force) message(app.context.getString(
+                    if (updated) R.string.neptune_extension_checked else R.string.neptune_extensions_no_updates_short
+                ))
             }
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (error: Exception) {
             app.throwFlow.emit(error)
         } finally {
-            extensionUpdateMutex.unlock()
+            if (locked) extensionUpdateMutex.unlock()
+            if (force) mutableManualExtensionChecking.value = false
         }
     }
 
@@ -197,21 +215,28 @@ class ExtensionsViewModel(
         promptReply?.complete(PromptResult(file, accepted && id.isNotBlank(), type, id, supportedLinks))
     }
 
-    private suspend fun updateExt(ext: Extension<*>, show: Boolean = false) {
-        val file = getExtensionUpdate(ext, show) ?: return
-        // Serialize the short install phase with explicit .eapk imports, not
-        // the HTTP request. A pending manual import always takes precedence.
-        val locked = manualImportMutex.tryLock()
-        try {
-            if (!locked || installPromptFlow.value != null) return
-            install(ext.id, ext.metadata.importType, file).onFailure {
-                app.throwFlow.emit(it)
-                return
+    private enum class ExtensionUpdateResult { CURRENT, UPDATED, FAILED }
+
+    private suspend fun updateExt(ext: Extension<*>, show: Boolean = false): ExtensionUpdateResult {
+        return try {
+            val file = getExtensionUpdate(ext, show) ?: return ExtensionUpdateResult.CURRENT
+            // Serialize the short install phase with explicit .eapk imports, not
+            // the HTTP request. A pending manual import always takes precedence.
+            val locked = manualImportMutex.tryLock()
+            try {
+                if (!locked || installPromptFlow.value != null) return ExtensionUpdateResult.FAILED
+                install(ext.id, ext.metadata.importType, file).getOrThrow()
+                if (show) message(app.context.getString(R.string.extension_updated_successfully, ext.name))
+                ExtensionUpdateResult.UPDATED
+            } finally {
+                if (locked) manualImportMutex.unlock()
+                file.delete()
             }
-            if (show) message(app.context.getString(R.string.extension_updated_successfully, ext.name))
-        } finally {
-            if (locked) manualImportMutex.unlock()
-            file.delete()
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (error: Exception) {
+            app.throwFlow.emit(error)
+            ExtensionUpdateResult.FAILED
         }
     }
 
@@ -331,9 +356,10 @@ class ExtensionsViewModel(
         val updateUrl = extension.metadata.updateUrl ?: return null
         val url = runCatching {
             getUpdateFileUrl(currentVersion, updateUrl, client).getOrThrow()
-        }.recoverCatching {
+        }.getOrElse {
+            if (it is CancellationException) throw it
             throw it.toAppException(extension)
-        }.getOrThrow(app.throwFlow)
+        }
         if (url == null) {
             if (show) message(
                 app.context.getString(R.string.no_update_available_for_x, extension.name)
@@ -343,9 +369,10 @@ class ExtensionsViewModel(
         if (show) message(app.context.getString(R.string.downloading_update_for_x, extension.name))
         val file = runCatching {
             downloadUpdate(app.context, url, client).getOrThrow()
-        }.recoverCatching {
+        }.getOrElse {
+            if (it is CancellationException) throw it
             throw it.toAppException(extension)
-        }.getOrThrow(app.throwFlow) ?: return null
+        }
         return file
     }
 

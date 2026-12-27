@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="neptune_app_no_updates_short">Nessun aggiornamento disponibile è già l’ultima versione.</string>
+    <string name="neptune_extensions_no_updates_short">Nessun aggiornamento disponibile le estensioni sono già aggiornate.</string>
+</resources>

@@ -54,6 +54,8 @@ class NeptuneAppUpdateViewModel(application: Application) : AndroidViewModel(app
     private var checkJob: Job? = null
     private var downloadJob: Job? = null
     private var manualRequested = false
+    private val mutableManualChecking = MutableStateFlow(false)
+    val manualChecking = mutableManualChecking.asStateFlow()
     private var updateAnchor: WeakReference<View>? = null
     private val banners = Channel<String>(Channel.BUFFERED)
 
@@ -75,8 +77,8 @@ class NeptuneAppUpdateViewModel(application: Application) : AndroidViewModel(app
             return
         }
         if (manual) {
-            if (!manualRequested) banner(context.getString(R.string.neptune_update_checking))
             manualRequested = true
+            mutableManualChecking.value = true
         }
         if (checkJob?.isActive == true) return
         val lastCheck = preferences.getLong("last_app_update_check", 0L)
@@ -90,15 +92,7 @@ class NeptuneAppUpdateViewModel(application: Application) : AndroidViewModel(app
                 val latest = NeptuneStableUpdater.fetchLatest(repo)
                 if (latest == null || !NeptuneStableUpdater.isNewer(latest.tag, BuildConfig.VERSION_NAME)) {
                     mutableState.value = State.Current(latest?.tag)
-                    if (manualRequested) {
-                        val detail = when {
-                            latest == null -> context.getString(R.string.neptune_update_no_release)
-                            BuildConfig.VERSION_NAME.equals(latest.tag, true) ->
-                                context.getString(R.string.neptune_update_latest, latest.tag)
-                            else -> context.getString(R.string.neptune_update_no_newer, BuildConfig.VERSION_NAME, latest.tag)
-                        }
-                        banner(context.getString(R.string.neptune_update_none) + " · " + detail)
-                    }
+                    if (manualRequested) banner(context.getString(R.string.neptune_app_no_updates_short))
                 } else {
                     val file = NeptuneStableUpdater.cached(context, latest)
                     mutableState.value = State.Available(latest, file = file)
@@ -116,6 +110,7 @@ class NeptuneAppUpdateViewModel(application: Application) : AndroidViewModel(app
                 preferences.edit().remove("last_app_update_check").apply()
             } finally {
                 manualRequested = false
+                mutableManualChecking.value = false
             }
         }
     }

@@ -6,6 +6,12 @@ import android.os.Bundle
 import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.preference.PreferenceFragmentCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
+import dev.brahmkshatriya.echo.utils.ui.prefs.NeptuneUpdateCheckPreference
 import dev.brahmkshatriya.echo.R
 import dev.brahmkshatriya.echo.common.models.ImageHolder.Companion.toResourceImageHolder
 import dev.brahmkshatriya.echo.ui.extensions.ExtensionsViewModel
@@ -29,6 +35,24 @@ class SettingsOtherFragment : BaseSettingsFragment() {
         override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
             super.onViewCreated(view, savedInstanceState)
             configure()
+            val appUpdates = NeptuneAppUpdateViewModel.from(requireActivity())
+            val extensions by activityViewModel<ExtensionsViewModel>()
+            viewLifecycleOwner.lifecycleScope.launch {
+                viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    launch {
+                        appUpdates.manualChecking.collect { checking ->
+                            findPreference<NeptuneUpdateCheckPreference>("neptune_check_app_update")
+                                ?.setChecking(checking)
+                        }
+                    }
+                    launch {
+                        extensions.manualExtensionChecking.collect { checking ->
+                            findPreference<NeptuneUpdateCheckPreference>("neptune_check_extension_update")
+                                ?.setChecking(checking)
+                        }
+                    }
+                }
+            }
         }
 
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
@@ -58,11 +82,10 @@ class SettingsOtherFragment : BaseSettingsFragment() {
                 setDefaultValue(NeptuneUpdatePreferences.appEnabled(context))
                 appUpdates.addPreference(this)
             }
-            TransitionPreference(context).apply {
+            NeptuneUpdateCheckPreference(context).apply {
                 key = "neptune_check_app_update"
                 title = getString(R.string.neptune_check_app_update)
                 summary = getString(R.string.neptune_check_app_update_summary)
-                layoutResource = R.layout.preference
                 isIconSpaceReserved = false
                 appUpdates.addPreference(this)
                 setOnPreferenceClickListener {
@@ -81,11 +104,10 @@ class SettingsOtherFragment : BaseSettingsFragment() {
                 setDefaultValue(NeptuneUpdatePreferences.extensionsEnabled(context))
                 extensionUpdates.addPreference(this)
             }
-            TransitionPreference(context).apply {
+            NeptuneUpdateCheckPreference(context).apply {
                 key = "neptune_check_extension_update"
                 title = getString(R.string.neptune_check_extension_update)
                 summary = getString(R.string.neptune_check_extension_update_summary)
-                layoutResource = R.layout.preference
                 isIconSpaceReserved = false
                 extensionUpdates.addPreference(this)
                 setOnPreferenceClickListener {
