@@ -50,7 +50,7 @@ object NeptunePullRefresh {
     ) : Drawable() {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val path = Path()
-        private val primary = MaterialColors.getColor(layout, com.google.android.material.R.attr.colorPrimary)
+        private val primary = MaterialColors.getColor(layout, androidx.appcompat.R.attr.colorPrimary)
         private val surface = MaterialColors.getColor(layout, com.google.android.material.R.attr.colorSurfaceContainerHigh)
         private var opacity = 255
         private var start = 0L

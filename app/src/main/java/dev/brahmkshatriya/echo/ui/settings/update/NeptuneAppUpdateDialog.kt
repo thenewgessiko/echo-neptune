@@ -95,7 +95,7 @@ class NeptuneAppUpdateDialog : NeptuneAnchoredDialogFragment() {
         root.addView(scroll, LinearLayout.LayoutParams(-1, -2))
         releaseLink = text(14f, true).apply {
             setText(R.string.neptune_update_on_github)
-            setTextColor(color(com.google.android.material.R.attr.colorPrimary))
+            setTextColor(color(androidx.appcompat.R.attr.colorPrimary))
             minHeight = dp(44)
             gravity = Gravity.CENTER_VERTICAL
         }
