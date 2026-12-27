@@ -14,6 +14,7 @@ import androidx.lifecycle.viewModelScope
 import dev.brahmkshatriya.echo.BuildConfig
 import dev.brahmkshatriya.echo.R
 import dev.brahmkshatriya.echo.extensions.InstallationUtils.installApp
+import dev.brahmkshatriya.echo.utils.NeptuneGithubReleaseLookup
 import dev.brahmkshatriya.echo.utils.NeptuneStableUpdater
 import dev.brahmkshatriya.echo.utils.NeptuneUpdatePreferences
 import java.io.File
@@ -89,7 +90,7 @@ class NeptuneAppUpdateViewModel(application: Application) : AndroidViewModel(app
         checkJob = viewModelScope.launch {
             try {
                 val repo = context.getString(R.string.app_github_repo)
-                val latest = NeptuneStableUpdater.fetchLatest(repo)
+                val latest = NeptuneStableUpdater.fetchLatest(repo, context = context)
                 if (latest == null || !NeptuneStableUpdater.isNewer(latest.tag, BuildConfig.VERSION_NAME)) {
                     mutableState.value = State.Current(latest?.tag)
                     if (manualRequested) banner(context.getString(R.string.neptune_app_no_updates_short))
@@ -105,7 +106,12 @@ class NeptuneAppUpdateViewModel(application: Application) : AndroidViewModel(app
                 throw cancel
             } catch (error: Exception) {
                 mutableState.value = State.Failed(error.message.orEmpty())
-                if (manualRequested) banner(context.getString(R.string.neptune_update_failed_summary))
+                if (manualRequested) {
+                    val limited = NeptuneGithubReleaseLookup.rateLimitIn(error)
+                    banner(if (limited != null) context.getString(
+                        R.string.neptune_github_rate_limited, limited.remainingMinutes().coerceAtLeast(1L)
+                    ) else context.getString(R.string.neptune_update_failed_summary))
+                }
                 // Automatic failures remain silent and can be retried on next startup.
                 preferences.edit().remove("last_app_update_check").apply()
             } finally {

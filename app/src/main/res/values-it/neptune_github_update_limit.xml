@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="neptune_github_rate_limited">Limite GitHub raggiunto. Riprova tra %1$d min.</string>
+</resources>

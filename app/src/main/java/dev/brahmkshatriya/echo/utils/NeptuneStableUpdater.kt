@@ -6,7 +6,6 @@ import android.net.Uri
 import androidx.core.content.pm.PackageInfoCompat
 import dev.brahmkshatriya.echo.BuildConfig
 import dev.brahmkshatriya.echo.common.helpers.ContinuationCallback.Companion.await
-import dev.brahmkshatriya.echo.utils.Serializer.toData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ensureActive
@@ -44,15 +43,11 @@ object NeptuneStableUpdater {
         return installed.contains("-dev.", ignoreCase = true)
     }
 
-    suspend fun fetchLatest(repo: String, http: OkHttpClient = client): Release? = withContext(Dispatchers.IO) {
+    suspend fun fetchLatest(
+        repo: String, http: OkHttpClient = client, context: Context? = null
+    ): Release? = withContext(Dispatchers.IO) {
         require(repo.equals("thenewgessiko/echo-neptune", true))
-        val request = Request.Builder().url("https://api.github.com/repos/$repo/releases/latest")
-            .header("Accept", "application/vnd.github+json").build()
-        val release = http.newCall(request).await().use { response ->
-            if (response.code == 404) return@withContext null
-            check(response.isSuccessful) { "Stable release check failed: HTTP ${response.code}" }
-            response.body.string().toData<AppUpdater.GithubReleaseResponse>().getOrThrow()
-        }
+        val release = NeptuneGithubReleaseLookup.latest(repo, http, context) ?: return@withContext null
         check(!release.draft && !release.prerelease && parts(release.tagName, stablePattern) != null) {
             "Latest release is not a valid Stable release"
         }

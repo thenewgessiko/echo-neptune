@@ -35,7 +35,7 @@ object AppUpdater {
         val url = runCatching {
             when (appType) {
                 "stable" -> {
-                    getStableUpdateUrl(BuildConfig.VERSION_NAME, githubRepo, client) ?: return null
+                    getStableUpdateUrl(BuildConfig.VERSION_NAME, githubRepo, client, app.context) ?: return null
                 }
 
                 "nightly" -> {
@@ -47,7 +47,7 @@ object AppUpdater {
                 else -> return null
             }
         }.getOrElse {
-            throwableFlow.emit(it)
+            if (NeptuneGithubReleaseLookup.rateLimitIn(it) == null) throwableFlow.emit(it)
             return null
         }
 
@@ -69,9 +69,9 @@ object AppUpdater {
 
     // Stable release selection and validation are independent of extensions.
     private suspend fun getStableUpdateUrl(
-        installed: String, githubRepo: String, client: OkHttpClient
+        installed: String, githubRepo: String, client: OkHttpClient, context: Context
     ): String? {
-        val latest = NeptuneStableUpdater.fetchLatest(githubRepo, client) ?: return null
+        val latest = NeptuneStableUpdater.fetchLatest(githubRepo, client, context) ?: return null
         return latest.takeIf { NeptuneStableUpdater.isNewer(it.tag, installed) }?.assetUrl
     }
 
@@ -79,19 +79,13 @@ object AppUpdater {
     suspend fun getGithubUpdateUrl(
         currentVersion: String,
         updateUrl: String,
-        client: OkHttpClient
+        client: OkHttpClient,
+        context: Context? = null
     ) = run {
         val (user, repo) = githubRegex.find(updateUrl)?.destructured
             ?: throw Exception("Invalid Github URL")
-        val url = "https://api.github.com/repos/$user/$repo/releases/latest"
-        val request = Request.Builder().url(url).build()
-        val res = runCatching {
-            client.newCall(request).await().use {
-                it.body.string().toData<GithubReleaseResponse>()
-            }.getOrThrow()
-        }.getOrElse {
-            throw Exception("Failed to fetch latest release", it)
-        }
+        val res = NeptuneGithubReleaseLookup.latest("$user/$repo", client, context)
+            ?: throw java.io.IOException("No published extension release found")
         if (res.tagName != currentVersion) {
             res.assets.sortedByDescending {
                 it.name.contains(Build.SUPPORTED_ABIS.first())
@@ -194,11 +188,12 @@ object AppUpdater {
     suspend fun getUpdateFileUrl(
         currentVersion: String,
         updateUrl: String,
-        client: OkHttpClient
+        client: OkHttpClient,
+        context: Context? = null
     ) = runIOCatching {
         if (updateUrl.isEmpty()) return@runIOCatching null
         if (updateUrl.startsWith("https://api.github.com/repos/")) {
-            getGithubUpdateUrl(currentVersion, updateUrl, client)
+            getGithubUpdateUrl(currentVersion, updateUrl, client, context)
         } else {
             throw Exception("Unsupported update url")
         }

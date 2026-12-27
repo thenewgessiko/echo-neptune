@@ -30,6 +30,7 @@ import dev.brahmkshatriya.echo.utils.AppUpdater.getUpdateFileUrl
 import dev.brahmkshatriya.echo.utils.CacheUtils.getFromCache
 import dev.brahmkshatriya.echo.utils.CacheUtils.saveToCache
 import dev.brahmkshatriya.echo.utils.ContextUtils.collect
+import dev.brahmkshatriya.echo.utils.NeptuneGithubReleaseLookup
 import dev.brahmkshatriya.echo.utils.NeptuneUpdatePreferences
 import dev.brahmkshatriya.echo.ui.settings.update.NeptuneAppUpdateViewModel
 import kotlinx.coroutines.CancellationException
@@ -109,6 +110,12 @@ class ExtensionsViewModel(
         app.messageFlow.emit(Message(msg))
     }
 
+    private suspend fun rateLimitBanner(limited: NeptuneGithubReleaseLookup.RateLimited) {
+        message(app.context.getString(
+            R.string.neptune_github_rate_limited, limited.remainingMinutes().coerceAtLeast(1L)
+        ))
+    }
+
     // Compatibility for any existing app-level manual shortcut.
     fun update(activity: FragmentActivity, force: Boolean) {
         NeptuneAppUpdateViewModel.from(activity).check(force)
@@ -164,6 +171,10 @@ class ExtensionsViewModel(
             }
         } catch (cancel: CancellationException) {
             throw cancel
+        } catch (limited: NeptuneGithubReleaseLookup.RateLimited) {
+            // Stop the complete batch as soon as the shared quota is exhausted.
+            // Startup checks stay silent; manual checks get a single banner.
+            if (force) rateLimitBanner(limited)
         } catch (error: Exception) {
             app.throwFlow.emit(error)
         } finally {
@@ -235,6 +246,7 @@ class ExtensionsViewModel(
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (error: Exception) {
+            NeptuneGithubReleaseLookup.rateLimitIn(error)?.let { throw it }
             app.throwFlow.emit(error)
             ExtensionUpdateResult.FAILED
         }
@@ -243,7 +255,11 @@ class ExtensionsViewModel(
     // Preserve the per-extension manual control on its details screen.
     fun update(extension: Extension<*>) = viewModelScope.launch {
         if (manualImportMutex.isLocked || installPromptFlow.value != null) return@launch
-        extensionUpdateMutex.withLock { updateExt(extension, true) }
+        try {
+            extensionUpdateMutex.withLock { updateExt(extension, true) }
+        } catch (limited: NeptuneGithubReleaseLookup.RateLimited) {
+            rateLimitBanner(limited)
+        }
     }
 
     fun installWithPrompt(files: List<File>) = viewModelScope.launch {
@@ -355,9 +371,10 @@ class ExtensionsViewModel(
         val currentVersion = extension.version
         val updateUrl = extension.metadata.updateUrl ?: return null
         val url = runCatching {
-            getUpdateFileUrl(currentVersion, updateUrl, client).getOrThrow()
+            getUpdateFileUrl(currentVersion, updateUrl, client, app.context).getOrThrow()
         }.getOrElse {
             if (it is CancellationException) throw it
+            NeptuneGithubReleaseLookup.rateLimitIn(it)?.let { limited -> throw limited }
             throw it.toAppException(extension)
         }
         if (url == null) {
