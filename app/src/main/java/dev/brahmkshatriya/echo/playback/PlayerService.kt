@@ -372,7 +372,7 @@ class PlayerService : MediaLibraryService() {
             if (previous.nativeSpatializationAllowed != next.nativeSpatializationAllowed)
                 applyNativeSpatializationPolicy()
         }
-        val followRoute = next.enabled && labPrefs.getBoolean(NeptuneAudioLab.SMART, false)
+        val followRoute = followsAudioRoute(next)
         if (!followRoute) {
             labRouteJob?.cancel()
             labRouteJob = null
@@ -386,6 +386,9 @@ class PlayerService : MediaLibraryService() {
             }
         }
     }
+
+    private fun followsAudioRoute(config: NeptuneAudioLab.Config): Boolean =
+        config.enabled && (labPrefs.getBoolean(NeptuneAudioLab.SMART, false) || config.localSpatialActive)
 
     private fun spatializationBehavior(config: NeptuneAudioLab.Config): Int =
         if (config.nativeSpatializationAllowed || Build.VERSION.SDK_INT < 32)
@@ -510,7 +513,7 @@ class PlayerService : MediaLibraryService() {
                     if (::localDeck.isInitialized && deck === localDeck) {
                         refreshPlaylistPreload()
                         if (events.contains(Player.EVENT_IS_PLAYING_CHANGED) &&
-                            labState.config.enabled && labPrefs.getBoolean(NeptuneAudioLab.SMART, false)) {
+                            followsAudioRoute(labState.config)) {
                             refreshAudioLab()
                         }
                     }

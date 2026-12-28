@@ -78,4 +78,10 @@
         <item>A deeper soundstage with stronger early reflections.</item>
         <item>Use the supported native spatializer without additional Neptune spatial effects.</item>
     </string-array>
+    <string name="neptune_lab_spatial_compact">Built-in speaker calibration</string>
+    <string name="neptune_lab_spatial_standard">Standard calibration</string>
+    <string name="neptune_lab_spatial_unknown_route">Unknown output; select Phone profile for speaker calibration</string>
+    <string name="neptune_lab_spatial_dsp_active">Stereo PCM processed</string>
+    <string name="neptune_lab_spatial_dsp_waiting">Waiting for stereo PCM</string>
+    <string name="neptune_lab_spatial_dsp_paused">DSP bypassed or intensity zero</string>
 </resources>

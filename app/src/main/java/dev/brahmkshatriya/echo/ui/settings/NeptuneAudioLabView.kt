@@ -418,6 +418,18 @@ internal class NeptuneAudioLabView(
                     NeptuneAudioLab.NativeSpatialStatus.UNAVAILABLE -> R.string.neptune_lab_spatial_system_unavailable
                 }
                 "${spatialDescriptions[spatialMode.ordinal]}\n${getString(status)}"
+            } else if (spatialActive && spatialMode.isLocal) {
+                val calibration = when {
+                    config.compactSpeakers -> R.string.neptune_lab_spatial_compact
+                    selection.route == null -> R.string.neptune_lab_spatial_unknown_route
+                    else -> R.string.neptune_lab_spatial_standard
+                }
+                val status = when {
+                    config.bypass || tuning.spatialIntensity == 0 -> R.string.neptune_lab_spatial_dsp_paused
+                    NeptuneAudioLab.recentSpatialPcm(config) -> R.string.neptune_lab_spatial_dsp_active
+                    else -> R.string.neptune_lab_spatial_dsp_waiting
+                }
+                "${spatialDescriptions[spatialMode.ordinal]}\n${getString(calibration)} · ${getString(status)}"
             } else spatialDescriptions[spatialMode.ordinal]
             val intensityEnabled = spatialActive && spatialMode != NeptuneAudioLab.SpatialMode.ORIGINAL &&
                 spatialMode != NeptuneAudioLab.SpatialMode.SYSTEM

@@ -6,6 +6,7 @@ import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
+import android.os.SystemClock
 import java.security.MessageDigest
 
 /** Private, global tone settings. Per-track speed/pitch and legacy FX remain separate. */
@@ -23,7 +24,9 @@ internal object NeptuneAudioLab {
         MUSIC(0.38, 0.10, 0.0),
         IMMERSIVE(0.72, 0.18, 0.10),
         CINEMA(0.48, 0.30, 0.0),
-        SYSTEM(0.0, 0.0, 0.0)
+        SYSTEM(0.0, 0.0, 0.0);
+
+        val isLocal get() = this == MUSIC || this == IMMERSIVE || this == CINEMA
     }
 
     private fun spatialMode(value: String?) = when (value) {
@@ -75,13 +78,17 @@ internal object NeptuneAudioLab {
     data class Config(
         val enabled: Boolean = false,
         val bypass: Boolean = false,
-        val tuning: Tuning = Tuning()
+        val tuning: Tuning = Tuning(),
+        val compactSpeakers: Boolean = false
     ) {
         val processing get() = enabled && !bypass
         // The master owns the legacy tone path. Bypass is DSP-only and must
         // never enable/disable an Android audio effect or reconfigure a sink.
         val suppressLegacy get() = enabled
         val spatialActive get() = enabled && tuning.spatialEnabled
+        val localSpatialActive get() = spatialActive && tuning.spatialMode.isLocal
+        val localSpatialProcessing get() =
+            processing && localSpatialActive && tuning.spatialIntensity > 0
         // Bypass must stay DSP-only. Switching it must not recreate AudioTrack.
         // Android's native spatializer is explicitly requested only in System
         // mode; when Spatial Audio is off, keep the platform default behavior.
@@ -90,6 +97,30 @@ internal object NeptuneAudioLab {
     }
     class State {
         @Volatile var config = Config()
+    }
+
+    // Lightweight, process-local diagnostic. Mark only after real stereo
+    // PCM has passed through the local stage, not just when UI settings change.
+    private data class SpatialActivity(val mode: SpatialMode, val strength: Int,
+        val compact: Boolean, val timestampMs: Long)
+    @Volatile private var spatialActivity: SpatialActivity? = null
+
+    fun markSpatialPcm(config: Config, nowMs: Long) {
+        if (!config.localSpatialProcessing) return
+        val previous = spatialActivity
+        if (previous != null && previous.mode == config.tuning.spatialMode &&
+            previous.strength == config.tuning.spatialIntensity &&
+            previous.compact == config.compactSpeakers &&
+            nowMs - previous.timestampMs < 500L) return
+        spatialActivity = SpatialActivity(config.tuning.spatialMode, config.tuning.spatialIntensity,
+            config.compactSpeakers, nowMs)
+    }
+
+    fun recentSpatialPcm(config: Config): Boolean {
+        val sample = spatialActivity ?: return false
+        return config.localSpatialProcessing && sample.mode == config.tuning.spatialMode &&
+            sample.strength == config.tuning.spatialIntensity && sample.compact == config.compactSpeakers &&
+            SystemClock.elapsedRealtime() - sample.timestampMs in 0L..3_000L
     }
 
     data class Route(val key: String, val label: String, val suggested: Profile)
@@ -186,8 +217,11 @@ internal object NeptuneAudioLab {
             prefs.getString("route_${route.key}", null)?.let(::profile) ?: route.suggested
         } else manual
         val enabled = prefs.getBoolean(ENABLED, false)
+        // Use the physical route, independently of the EQ profile. If Android
+        // cannot identify the output, the manual Phone profile is the fallback.
+        val compact = if (route != null) route.suggested == Profile.PHONE else selected == Profile.PHONE
         return Selection(route, selected, Config(enabled,
-            enabled && prefs.getBoolean(BYPASS, false), tuning(prefs, selected)))
+            enabled && prefs.getBoolean(BYPASS, false), tuning(prefs, selected), compact))
     }
 
     /** Query media routing where Android exposes it. Never guess a car from its Bluetooth name. */
@@ -205,7 +239,10 @@ internal object NeptuneAudioLab {
                     it.type != AudioDeviceInfo.TYPE_BUILTIN_EARPIECE }) return null
             available.filter { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
         }
-        val device = devices.singleOrNull() ?: return null
+        val device = if (devices.isNotEmpty() && devices.all {
+                it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER || it.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
+            }) devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER } ?: devices.first()
+            else devices.singleOrNull() ?: return null
         val suggested = when (device.type) {
             AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> Profile.PHONE
             AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET,

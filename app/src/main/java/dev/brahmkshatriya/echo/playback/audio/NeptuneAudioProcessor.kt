@@ -1,5 +1,6 @@
 package dev.brahmkshatriya.echo.playback.audio
 
+import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor.AudioFormat
@@ -56,9 +57,15 @@ internal class NeptuneAudioProcessor(
         if (active == null) {
             output.put(inputBuffer)
         } else {
-            active.update(state.config)
+            val config = state.config
+            active.update(config)
             if (active.isTransparent) output.put(inputBuffer)
-            else active.process(inputBuffer, output)
+            else {
+                val hasStereoFrame = inputAudioFormat.channelCount == 2 && inputBuffer.remaining() >= 4
+                active.process(inputBuffer, output)
+                if (hasStereoFrame && config.localSpatialProcessing)
+                    NeptuneAudioLab.markSpatialPcm(config, SystemClock.elapsedRealtime())
+            }
         }
         output.flip()
     }
@@ -146,7 +153,8 @@ internal class NeptuneAudioProcessor(
             if (c.processing && channels == 2) c.tuning.balance / 100.0 else 0.0
         private fun toneOnly(c: NeptuneAudioLab.Config) =
             c.copy(tuning = c.tuning.copy(balance = 0,
-                spatialMode = NeptuneAudioLab.SpatialMode.MUSIC, spatialIntensity = 60, spatialEnabled = false))
+                spatialMode = NeptuneAudioLab.SpatialMode.MUSIC, spatialIntensity = 60, spatialEnabled = false),
+                compactSpeakers = false)
         private var balance = balanceFor(config)
         private var balanceTarget = balance
         private var balanceFrames = 0
