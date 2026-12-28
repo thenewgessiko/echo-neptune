@@ -36,6 +36,7 @@ internal object AppDiagnostics {
     private var cpuStart = 0L
     private var waitStart = -1L
     private var waitMs = 0L
+    private var lastPlayerError: Long? = null
     private var appStatus = "unobserved"
     private var extStatus = "unobserved"
     private fun prefs(c: Context) = c.getSharedPreferences("neptune_dev_diagnostics", Context.MODE_PRIVATE)
@@ -59,6 +60,7 @@ internal object AppDiagnostics {
         cpuStart = android.os.Process.getElapsedCpuTime()
         waitStart = -1L
         waitMs = 0L
+        lastPlayerError = null
         appStatus = "unobserved"
         extStatus = "unobserved"
         if (active) record(Event.START)
@@ -81,6 +83,7 @@ internal object AppDiagnostics {
         when (e) {
             Event.APP_CURRENT, Event.APP_AVAILABLE, Event.APP_UPDATE_FAILED -> appStatus = e.name
             Event.EXT_UPDATED, Event.EXT_CHECKED, Event.EXT_UPDATE_FAILED, Event.RATE_LIMIT -> extStatus = e.name
+            Event.PLAYER_ERROR -> lastPlayerError = value
             Event.BUFFERING -> waitStart = now
             Event.BUFFER_END -> {
                 if (waitStart >= 0) waitMs += now - waitStart
@@ -98,24 +101,15 @@ internal object AppDiagnostics {
     }
 
     // Main thread, like the audio service. Snapshot only live audio values.
-    fun playback(c: Context): String {
-        val audio = NeptuneDiagnostics.session
-        val selected = NeptuneAudioLab.resolve(c)
-        val cfg = selected.config
-        val t = cfg.tuning
-        return buildString {
-            appendLine("Playback Engine | service=${audio.running} decks=${audio.decks} preloadMs=${audio.preloadMs}")
-            appendLine("Audio Lab | profile=${selected.profile} enabled=${cfg.enabled} bypass=${cfg.bypass}")
-            appendLine("EQ dB=${t.bands} preamp=${t.preamp} balance=${t.balance} headroom=${t.autoHeadroom}")
-            appendLine("Spatial Audio | enabled=${cfg.spatialActive} mode=${t.spatialMode} intensity=${t.spatialIntensity}% recentPCM=${audio.running && NeptuneAudioLab.recentSpatialPcm(cfg)}")
-        }
-    }
+    fun playback(c: Context): String =
+        NeptuneDiagnostics.session.report(NeptuneAudioLab.resolve(c))
 
     @Synchronized private fun history(): String = buildString {
         val now = SystemClock.elapsedRealtime()
         fun count(e: Event) = counts[e.ordinal]
         appendLine("Session ms: ${now - start} | Process CPU ms: ${android.os.Process.getElapsedCpuTime() - cpuStart}")
         appendLine("Updates | app=$appStatus extensions=$extStatus (numeric check durations in ms)")
+        appendLine("Memory warnings: ${count(Event.MEMORY_PRESSURE)} | Last player error code: ${lastPlayerError ?: "none"}")
         appendLine("Buffering incl. startup/seeks: ${count(Event.BUFFERING)} | ms: ${waitMs + if (waitStart >= 0) now - waitStart else 0L}")
         appendLine("Crossfade created/started/discarded: ${count(Event.STANDBY_CREATED)}/${count(Event.FADE_STARTED)}/${count(Event.FADE_DISCARDED)}")
         appendLine("Smart Recovery attempts/stable 10s: ${count(Event.RETRY)}/${count(Event.RECOVERED)}")

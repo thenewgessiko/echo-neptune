@@ -86,5 +86,4 @@
     <string name="neptune_lab_spatial_dsp_paused">DSP in bypass o intensità zero</string>
     <string name="neptune_lab_share_spatial">Usa su tutte le uscite</string>
     <string name="neptune_lab_share_info">Condivide attivazione, modalità e intensità tra telefono, cuffie, Bluetooth, auto e altre uscite stereo. Disattiva per ripristinare le impostazioni dei singoli profili.</string>
-    <string name="neptune_diagnostics_title">Diagnostica avanzata</string>
 </resources>
