@@ -93,6 +93,7 @@ open class MainActivity : AppCompatActivity() {
                     v: android.view.View, savedInstanceState: Bundle?
                 ) {
                     dev.brahmkshatriya.echo.utils.ui.NeptunePageMotion.configure(f, v)
+                    dev.brahmkshatriya.echo.utils.ui.NeptunePullRefresh.installIn(v)
                     if (f !is com.google.android.material.bottomsheet.BottomSheetDialogFragment) return
                     // Native sheet behavior owns motion and dismissal. A
                     // simultaneous window translation leaves a stale surface.
@@ -104,6 +105,7 @@ open class MainActivity : AppCompatActivity() {
             }, true
         )
         setContentView(binding.root)
+        dev.brahmkshatriya.echo.utils.ui.NeptunePullRefresh.installIn(binding.root)
         if (savedInstanceState == null && getSettings().getBoolean(dev.brahmkshatriya.echo.utils.ui.AnimationUtils.ANIMATIONS_KEY, true) &&
             intent.action == android.content.Intent.ACTION_MAIN &&
             (android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled())

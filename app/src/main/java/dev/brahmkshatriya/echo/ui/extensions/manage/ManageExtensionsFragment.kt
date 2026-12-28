@@ -70,10 +70,7 @@ class ManageExtensionsFragment : Fragment() {
         if (!mainTab) binding.toolBar.setNavigationOnClickListener {
             parentFragmentManager.popBackStack()
         }
-        binding.toolBar.setOnMenuItemClickListener {
-            viewModel.update(requireActivity(), true)
-            true
-        }
+        // Global extension updates now live in Other settings.
 
         FastScrollerHelper.applyTo(binding.recyclerView)
         binding.fabAddExtensions.setOnClickListener {

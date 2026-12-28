@@ -1,5 +1,45 @@
 # Echo Neptune changelog
 
+## v3.0.11-Stable — Neptune Audio Lab & Spatial Audio
+
+### 🎛️ Neptune Audio Lab
+- Open **Settings → Player → Audio effects** to tune a 10-band equalizer, preamp, automatic headroom and stereo balance. Save custom presets or use A/B bypass to compare the sound.
+- Use Smart Profiles to remember settings for recognized outputs. Assign the Car profile to your vehicle’s Bluetooth or USB connection. A manual profile remains available when Android cannot identify the output.
+
+### 🎧 Neptune Spatial Audio
+- Choose **Original**, **Music**, **Immersive**, **Cinema** or **System**. Music, Immersive and Cinema offer adjustable intensity and process local stereo PCM. System relies on compatible Android spatialization.
+- Added separate tuning for built-in phone speakers, stronger stereo separation for external outputs and linked peak protection during local spatial processing.
+- Enable **Use on all outputs** below the intensity slider to share the spatial switch, mode and intensity. EQ and balance stay profile-specific. Turning sharing off restores individual spatial settings.
+
+### 🎵 Playback, buffering and recovery
+- True Crossfade prepares the next compatible local track on a second player and overlaps playback for up to 10 seconds. Set the duration to zero to disable it. Unsupported transitions fall back to normal playback.
+- Smart Buffering adjusts playlist preloading to the connection and available resources. Native playlist preloading and the crossfade player avoid competing for the next track.
+- Smart Playback Recovery retries selected temporary failures with backoff and can refresh expired stream links. It preserves the queue and restores the playback position where possible. Login and rate-limit errors do not trigger automatic playback retries.
+- Lightweight playback checkpoints link the saved position to the track and provider without repeatedly rewriting the queue.
+
+### ⚡ Resource management
+- Crossfade polling pauses when playback is inactive. Audio output monitoring runs while needed during local playback.
+- Lowered speculative preloading on low-RAM devices and in power-saving mode. Low storage or memory pressure can suspend playlist preloading, and memory pressure can release an unused standby player.
+- Reduced temporary allocations when checking long queues before a crossfade.
+
+### 🔄 Settings and updates
+- **Other settings** now groups app updates and extension updates separately. Each has an automatic switch and a manual check with progress feedback.
+- Review Stable release notes in the app. Neptune checks package identity, version code and signing compatibility before offering the Android installer.
+- Improved manual refresh, GitHub rate-limit feedback and extension update handling during manual imports.
+
+### 🛠️ Diagnostics and interface
+- **Other settings → Developer → Diagnostic mode (DEV)** is off by default. View, copy or export a fresh report, or reset the session. Audio diagnostics are included in this single report.
+- Reports cover device and process resources, network, battery, playback, effects, extensions and updates. Android 11+ can also provide recent crash and ANR counts.
+- Up to 200 events and 30 significant errors are held in memory. Turning diagnostics off clears the session. Reports include device model and system data. Nothing is uploaded automatically.
+- TXT exports use `Download/Neptune-Diagnostics` on Android 10+ or the system file picker on older versions.
+- Added Fluid transitions to the diagnostic report, refreshed pull-to-refresh feedback and improved AMOLED contrast for the progress bar and playback controls on dark artwork.
+
+### 📦 Installation
+- One universal APK for Android 7.0+ (API 24). Android Auto and paired Wear OS media controls remain available.
+- To update an existing installation, use the signed **Echo-Neptune-v3.0.11-Stable-universal.apk** with the same signing key and a compatible version code. Regular Dev and Stable builds share the same application ID.
+
+---
+
 ## v3.0.10-Stable — MediaSession Fix
 
 ### ⌚ Galaxy Watch / Wear OS

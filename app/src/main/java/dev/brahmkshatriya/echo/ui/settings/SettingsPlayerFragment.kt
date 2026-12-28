@@ -58,7 +58,7 @@ class SettingsPlayerFragment : BaseSettingsFragment() {
                 TransitionPreference(context).apply {
                     key = AUDIO_FX
                     title = getString(R.string.audio_fx)
-                    summary = getString(R.string.audio_fx_summary)
+                    summary = getString(R.string.neptune_lab_player_summary)
                     layoutResource = R.layout.preference
                     isIconSpaceReserved = false
                     addPreference(this)

@@ -1,7 +1,6 @@
 package dev.brahmkshatriya.echo.playback.listener
 
 import android.content.Context
-import androidx.media3.common.DeviceInfo
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -12,23 +11,22 @@ import dev.brahmkshatriya.echo.common.clients.LikeClient
 import dev.brahmkshatriya.echo.extensions.ExtensionLoader
 import dev.brahmkshatriya.echo.extensions.ExtensionUtils.getExtension
 import dev.brahmkshatriya.echo.extensions.ExtensionUtils.isClient
-import dev.brahmkshatriya.echo.playback.MediaItemUtils
 import dev.brahmkshatriya.echo.playback.MediaItemUtils.extensionId
 import dev.brahmkshatriya.echo.playback.MediaItemUtils.isLoaded
-import dev.brahmkshatriya.echo.playback.MediaItemUtils.retries
 import dev.brahmkshatriya.echo.playback.PlayerCommands.getLikeButton
 import dev.brahmkshatriya.echo.playback.PlayerCommands.getRepeatButton
 import dev.brahmkshatriya.echo.playback.PlayerState
 import dev.brahmkshatriya.echo.playback.ResumptionUtils
 import dev.brahmkshatriya.echo.playback.exceptions.PlayerException
-import dev.brahmkshatriya.echo.utils.Serializer.rootCause
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.reflect.KClass
 
 class PlayerEventListener(
     private val context: Context,
@@ -40,6 +38,21 @@ class PlayerEventListener(
 ) : Player.Listener {
 
     private val player get() = session.player
+    private val recovery = NeptunePlaybackRecovery(context, scope, { player }) { item, cause ->
+        scope.launch { throwableFlow.emit(PlayerException(item, cause)) }
+    }
+    private var checkpointJob: Job? = null
+
+    private fun checkpoint() {
+        ResumptionUtils.saveCheckpoint(context, player, recovery.checkpointPosition(player))
+    }
+
+    fun detach() {
+        checkpoint()
+        checkpointJob?.cancel()
+        checkpointJob = null
+        recovery.reset()
+    }
 
     private fun updateCustomLayout() = scope.launch(Dispatchers.Main) {
         val item = player.currentMediaItem ?: return@launch
@@ -69,7 +82,8 @@ class PlayerEventListener(
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         updateCurrentFlow()
         updateCustomLayout()
-        ResumptionUtils.saveIndex(context, player.currentMediaItemIndex)
+        recovery.onTransition()
+        checkpoint()
     }
 
     override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
@@ -79,7 +93,11 @@ class PlayerEventListener(
 
     override fun onTimelineChanged(timeline: Timeline, reason: Int) {
         updateCurrentFlow()
-        scope.launch { ResumptionUtils.saveQueue(context, player) }
+        recovery.onTimelineChanged(reason)
+        if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) {
+            val owner = player
+            scope.launch(Dispatchers.Main.immediate) { ResumptionUtils.saveQueue(context, owner) }
+        }
     }
 
     override fun onRepeatModeChanged(repeatMode: Int) {
@@ -92,51 +110,45 @@ class PlayerEventListener(
     }
 
     override fun onPlaybackStateChanged(playbackState: Int) {
+        recovery.onPlaybackStateChanged(playbackState)
         updateCurrentFlow()
     }
 
     override fun onIsPlayingChanged(isPlaying: Boolean) {
         updateCurrentFlow()
-        ResumptionUtils.saveCurrentPos(context, player.currentPosition)
+        recovery.onIsPlayingChanged(isPlaying)
+        checkpoint()
+        checkpointJob?.cancel()
+        checkpointJob = null
+        if (isPlaying) {
+            val owner = player
+            checkpointJob = scope.launch(Dispatchers.Main) {
+                while (isActive) {
+                    delay(5_000)
+                    if (player !== owner || !owner.isPlaying) break
+                    checkpoint()
+                }
+            }
+        }
+    }
+
+    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+        if (!playWhenReady) recovery.reset()
+    }
+
+    override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
+        if (playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE) recovery.reset()
     }
 
     override fun onPositionDiscontinuity(
         oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int
     ) {
-        ResumptionUtils.saveCurrentPos(context, player.currentPosition)
+        if (reason == Player.DISCONTINUITY_REASON_SEEK) recovery.onSeek()
+        checkpoint()
     }
 
-    private val maxRetries = 3
-    private val maxSingleItemRetries = 1
-    private var currentRetries = 0
-    private var last: KClass<*>? = null
     override fun onPlayerError(error: PlaybackException) {
-        val cause = error.cause ?: error
-        val mediaItem = player.currentMediaItem
-        scope.launch { throwableFlow.emit(PlayerException(mediaItem, cause)) }
-
-        // Cast failures are handled by NeptuneCastController, which restores
-        // the existing local queue instead of retrying an unsupported remote URL.
-        if (player.deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE) return
-        val old = last
-        last = cause.rootCause::class
-        if (old != null && old == last) currentRetries++
-        else currentRetries = 0
-
-        if (mediaItem == null) return
-        val index = player.currentMediaItemIndex
-        val retries = mediaItem.retries
-
-        if (currentRetries >= maxRetries) return
-        if (retries >= maxSingleItemRetries) {
-            val hasMore = index < player.mediaItemCount - 1
-            if (!hasMore) return
-            player.seekToNextMediaItem()
-        } else {
-            val newItem = MediaItemUtils.withRetry(mediaItem)
-            player.replaceMediaItem(index, newItem)
-        }
-        player.prepare()
-        player.play()
+        checkpoint()
+        recovery.onError(error)
     }
 }

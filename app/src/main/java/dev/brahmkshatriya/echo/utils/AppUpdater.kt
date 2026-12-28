@@ -35,7 +35,7 @@ object AppUpdater {
         val url = runCatching {
             when (appType) {
                 "stable" -> {
-                    getStableUpdateUrl(BuildConfig.VERSION_NAME, githubRepo, client) ?: return null
+                    getStableUpdateUrl(BuildConfig.VERSION_NAME, githubRepo, client, app.context) ?: return null
                 }
 
                 "nightly" -> {
@@ -47,7 +47,7 @@ object AppUpdater {
                 else -> return null
             }
         }.getOrElse {
-            throwableFlow.emit(it)
+            if (NeptuneGithubReleaseLookup.rateLimitIn(it) == null) throwableFlow.emit(it)
             return null
         }
 
@@ -67,69 +67,26 @@ object AppUpdater {
         }
     }
 
-    // Stable releases use semantic version tags (v3.0.8-Stable or v3.0.8).
-    // Keep this path separate from extension updates, whose tags may use other schemes.
-    private val stableTagPattern = Regex("""^v?(\d+)\.(\d+)\.(\d+)(?:-stable)?$""", RegexOption.IGNORE_CASE)
-
-    private fun stableVersionParts(version: String): List<Int>? {
-        val match = stableTagPattern.matchEntire(version.trim()) ?: return null
-        return match.groupValues.drop(1).map { it.toIntOrNull() ?: return null }
-    }
-
-    private fun isNewerStableVersion(candidate: String, installed: String): Boolean {
-        val latest = stableVersionParts(candidate) ?: return false
-        val current = stableVersionParts(installed) ?: return false
-        for (i in current.indices) {
-            if (latest[i] != current[i]) return latest[i] > current[i]
-        }
-        return false
-    }
-
+    // Stable release selection and validation are independent of extensions.
     private suspend fun getStableUpdateUrl(
-        installed: String,
-        githubRepo: String,
-        client: OkHttpClient
+        installed: String, githubRepo: String, client: OkHttpClient, context: Context
     ): String? {
-        val request = Request.Builder()
-            .url("https://api.github.com/repos/$githubRepo/releases/latest")
-            .build()
-        val release = client.newCall(request).await().use { response ->
-            // The first Stable build may be installed before a release exists.
-            if (response.code == 404) return null
-            check(response.isSuccessful) { "Stable release check failed: HTTP ${response.code}" }
-            response.body.string().toData<GithubReleaseResponse>().getOrThrow()
-        }
-        if (!isNewerStableVersion(release.tagName, installed)) return null
-
-        val excluded = Regex("""(?:^|[-_. ])(?:unsigned|debug|dev|nightly|preview)(?:[-_. ]|$)""",
-            RegexOption.IGNORE_CASE)
-        val candidates = release.assets.filter {
-            it.name.endsWith(".apk", ignoreCase = true) && !excluded.containsMatchIn(it.name)
-        }
-        val exact = "Echo-Neptune-${release.tagName}-universal.apk"
-        return (candidates.firstOrNull { it.name.equals(exact, ignoreCase = true) }
-            ?: candidates.filter { it.name.contains("universal", ignoreCase = true) }.singleOrNull()
-            ?: candidates.singleOrNull())?.browserDownloadUrl
-            ?: throw Exception("No unambiguous Stable APK asset found")
+        val latest = NeptuneStableUpdater.fetchLatest(githubRepo, client, context) ?: return null
+        return latest.takeIf { NeptuneStableUpdater.isNewer(it.tag, installed) }?.assetUrl
     }
 
     private val githubRegex = Regex("https://api\\.github\\.com/repos/([^/]*)/([^/]*)/")
     suspend fun getGithubUpdateUrl(
         currentVersion: String,
         updateUrl: String,
-        client: OkHttpClient
+        client: OkHttpClient,
+        context: Context? = null,
+        forceNetwork: Boolean = false
     ) = run {
         val (user, repo) = githubRegex.find(updateUrl)?.destructured
             ?: throw Exception("Invalid Github URL")
-        val url = "https://api.github.com/repos/$user/$repo/releases/latest"
-        val request = Request.Builder().url(url).build()
-        val res = runCatching {
-            client.newCall(request).await().use {
-                it.body.string().toData<GithubReleaseResponse>()
-            }.getOrThrow()
-        }.getOrElse {
-            throw Exception("Failed to fetch latest release", it)
-        }
+        val res = NeptuneGithubReleaseLookup.latest("$user/$repo", client, context, forceNetwork)
+            ?: throw java.io.IOException("No published extension release found")
         if (res.tagName != currentVersion) {
             res.assets.sortedByDescending {
                 it.name.contains(Build.SUPPORTED_ABIS.first())
@@ -161,13 +118,20 @@ object AppUpdater {
         val tagName: String,
         @SerialName("created_at")
         val createdAt: String,
-        val assets: List<Asset>
+        val assets: List<Asset>,
+        val body: String? = null,
+        @SerialName("html_url")
+        val htmlUrl: String? = null,
+        val draft: Boolean = false,
+        val prerelease: Boolean = false
     ) {
         @Serializable
         data class Asset(
             val name: String,
             @SerialName("browser_download_url")
-            val browserDownloadUrl: String
+            val browserDownloadUrl: String,
+            val size: Long? = null,
+            val digest: String? = null
         )
     }
 
@@ -190,10 +154,20 @@ object AppUpdater {
         client: OkHttpClient
     ) = runIOCatching {
         val request = Request.Builder().url(url).build()
-        val res = client.newCall(request).await().body.byteStream()
         val file = context.getTempFile()
-        res.use { input -> file.outputStream().use { output -> input.copyTo(output) } }
-        file
+        try {
+            client.newCall(request).await().use { response ->
+                check(response.isSuccessful) { "Download failed: HTTP ${response.code}" }
+                response.body.byteStream().use { input ->
+                    file.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+            check(file.length() > 0) { "Empty download" }
+            file
+        } catch (error: Throwable) {
+            file.delete()
+            throw error
+        }
     }
 
     private fun unzipApk(file: File): File {
@@ -215,11 +189,13 @@ object AppUpdater {
     suspend fun getUpdateFileUrl(
         currentVersion: String,
         updateUrl: String,
-        client: OkHttpClient
+        client: OkHttpClient,
+        context: Context? = null,
+        forceNetwork: Boolean = false
     ) = runIOCatching {
         if (updateUrl.isEmpty()) return@runIOCatching null
         if (updateUrl.startsWith("https://api.github.com/repos/")) {
-            getGithubUpdateUrl(currentVersion, updateUrl, client)
+            getGithubUpdateUrl(currentVersion, updateUrl, client, context, forceNetwork)
         } else {
             throw Exception("Unsupported update url")
         }

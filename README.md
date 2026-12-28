@@ -9,12 +9,27 @@ An open-source, extension-based music player for Android, maintained by **TheNew
 - Neptune interface with Material 3, dynamic Material You colors, dark/light themes, AMOLED and customizable gradients.
 - Fluid, reversible transitions, predictive back where supported, haptic feedback and adjustable motion.
 - Player and miniplayer with animated progress, artwork gestures, quality information, lyrics, queue and track details.
-- Audio crossfade (0–10 seconds), playback preferences, per-network stream quality, audio effects and optional mute/resume behavior.
+- True Crossfade (0–10 seconds), Smart Buffering, Smart Playback Recovery, per-network stream quality and optional pause at zero volume.
+- Neptune Audio Lab with a 10-band EQ, smart output profiles, custom presets, stereo balance and Neptune Spatial Audio.
 - Google Cast playback on compatible receivers and sources.
 - Native Android Auto media browsing, search and playback through the Combine extension, with exclusive Neptune category artwork.
 - System media controls on paired Wear OS devices, with corrected track and artist information verified on Galaxy Watch.
 - Extension-based sources, configurable providers and metadata selection, and explicit confirmation for manually imported `.eapk` files.
-- Stable update checks through this repository's GitHub Releases.
+- Separate app and extension update controls, plus optional local diagnostic reports.
+
+## Playback and audio in v3.0.11
+
+In **Settings → Player**, choose the crossfade duration. For compatible local tracks, Neptune prepares a second player before the transition. A duration of zero disables overlap. With crossfade off, playlist preloading adapts to network conditions, memory and available storage. Smart Playback Recovery can retry temporary stream failures and resume near the saved position.
+
+In **Player → Audio effects**, enable **Neptune Audio Lab** to adjust the EQ, preamp, headroom and stereo balance. Use bypass for a quick comparison. Smart Profiles can remember a profile per recognized output. For a Bluetooth or USB car connection, select **Car** while connected.
+
+For **Spatial Audio**, choose Original, Music, Immersive, Cinema or System. The three adjustable modes require local stereo PCM. System depends on Android and the selected output. **Use on all outputs** shares spatial settings while preserving separate EQ and balance profiles. Crossfade and Audio Lab can disable hardware audio offload.
+
+## Other settings
+
+- **Updates** — Configure automatic checks for the app and extensions independently, or check manually. Android asks before installing an app update.
+- **Developer → Diagnostic mode (DEV)** — Opt in before reproducing an issue. Open **Diagnostic report** to review playback, crossfade, recovery, audio settings, device resources and errors. Copy the report or export a TXT file to `Download/Neptune-Diagnostics` on Android 10+. Older devices use the system file picker.
+- **Privacy** — The session keeps up to 200 events and 30 significant errors in RAM. Reset the session or disable diagnostics to clear it. Exported files remain on your device. Review device model and system details before sharing a report.
 
 ## Download and installation
 

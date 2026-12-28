@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="neptune_lab_player_summary">Neptune Audio Lab ed effetti audio globali</string>
+    <string name="neptune_lab_title">Neptune Audio Lab</string>
+    <string name="neptune_lab_intro">Equalizzatore a 10 bande per la riproduzione locale. Il Bass Boost precedente è sospeso solo quando Audio Lab è attivo. Modificando un effetto, Audio Lab si attiva automaticamente.</string>
+    <string name="neptune_lab_enable">Attiva Audio Lab</string>
+    <string name="neptune_lab_bypass">Bypass Audio Lab</string>
+    <string name="neptune_lab_bypass_summary">Confronta il suono con e senza Audio Lab. Disponibile solo quando Audio Lab è attivo. Non modifica velocità, tonalità o effetti audio di sistema.</string>
+    <string name="neptune_lab_profiles_title">Profili audio</string>
+    <string name="neptune_lab_smart">Smart Audio Profiles</string>
+    <string name="neptune_lab_profile">Profilo audio</string>
+    <string name="neptune_lab_profile_summary">Con i profili intelligenti attivi, la scelta viene associata allʼuscita riconosciuta. Seleziona Auto per lʼautoradio Bluetooth o USB. Le uscite non riconosciute usano il profilo manuale.</string>
+    <string name="neptune_lab_route">Uscita audio: %1$s</string>
+    <string name="neptune_lab_route_unknown">Uscita audio non identificabile · profilo manuale</string>
+    <string name="neptune_lab_profile_value">Profilo: %1$s</string>
+    <string name="neptune_lab_equalizer">Equalizzatore a 10 bande</string>
+    <string name="neptune_lab_preset">Seleziona preset</string>
+    <string name="neptune_lab_preset_value">Preset: %1$s</string>
+    <string name="neptune_lab_custom">Personalizzato</string>
+    <string name="neptune_lab_save_preset">Salva preset personalizzato</string>
+    <string name="neptune_lab_delete_preset">Elimina preset personalizzato</string>
+    <string name="neptune_lab_preset_name">Nome del preset</string>
+    <string name="neptune_lab_save">Salva</string>
+    <string name="neptune_lab_invalid_preset">Inserisci un nome. Puoi salvare fino a 24 preset personalizzati.</string>
+    <string name="neptune_lab_no_presets">Nessun preset personalizzato salvato.</string>
+    <string name="neptune_lab_gain">Preamp e bilanciamento</string>
+    <string name="neptune_lab_gain_value">Preamp: %1$s</string>
+    <string name="neptune_lab_headroom">Auto Headroom</string>
+    <string name="neptune_lab_headroom_summary">Compensa gli aumenti di guadagno e controlla i picchi per ridurre la distorsione. Con Audio Lab attivo la riproduzione PCM può disattivare lʼoffload audio.</string>
+    <string name="neptune_lab_balance">Bilanciamento stereo</string>
+    <string name="neptune_lab_balance_summary">Regola i canali sinistro e destro delle tracce stereo. Lʼaudio mono di sistema può unirli.</string>
+    <string name="neptune_lab_balance_value">Bilanciamento stereo: %1$s</string>
+    <string name="neptune_lab_left">Sinistra %1$d%%</string>
+    <string name="neptune_lab_right">Destra %1$d%%</string>
+    <string name="neptune_lab_center">Centro</string>
+    <string name="neptune_lab_reset">Ripristina profilo corrente</string>
+    <string-array name="neptune_lab_profiles">
+        <item>Generale</item>
+        <item>Telefono</item>
+        <item>Cuffie</item>
+        <item>Bluetooth</item>
+        <item>Auto</item>
+        <item>Speaker esterno</item>
+    </string-array>
+    <string-array name="neptune_lab_presets">
+        <item>Flat</item>
+        <item>EDM</item>
+        <item>Deep Bass</item>
+        <item>Rock</item>
+        <item>Pop</item>
+        <item>Vocal</item>
+        <item>Acoustic</item>
+        <item>Electronic</item>
+        <item>Car Audio</item>
+    </string-array>
+    <string name="neptune_lab_spatial_title">Neptune Spatial Audio</string>
+    <string name="neptune_lab_spatial_intro">Una scena sonora immersiva tramite elaborazione stereo locale o spazializzazione di sistema compatibile.</string>
+    <string name="neptune_lab_spatial_enable">Attiva Spatial Audio</string>
+    <string name="neptune_lab_spatial_mode">Modalità spaziale</string>
+    <string name="neptune_lab_spatial_mode_value">Modalità: %1$s</string>
+    <string name="neptune_lab_spatial_intensity_label">Intensità spaziale</string>
+    <string name="neptune_lab_spatial_intensity">Intensità: %1$d%%</string>
+    <string name="neptune_lab_spatial_summary">Effetti locali solo su PCM stereo. Non sono Dolby Atmos. System usa la spazializzazione Android se attiva e compatibile. Intensità solo per Music, Immersive e Cinema. Profili e preset personalizzati salvano queste impostazioni.</string>
+    <string name="neptune_lab_spatial_system_ready">Spazializzazione di sistema disponibile e attiva. Lʼelaborazione effettiva dipende da formato e uscita.</string>
+    <string name="neptune_lab_spatial_system_disabled">Attiva lʼaudio spaziale nelle impostazioni Android. Neptune non può attivarlo per te.</string>
+    <string name="neptune_lab_spatial_system_unavailable">Spazializzazione di sistema non disponibile sul dispositivo o sullʼuscita.</string>
+    <string-array name="neptune_lab_spatial_modes">
+        <item>Original</item>
+        <item>Music</item>
+        <item>Immersive</item>
+        <item>Cinema</item>
+        <item>System</item>
+    </string-array>
+    <string-array name="neptune_lab_spatial_descriptions">
+        <item>Scena stereo originale, senza elaborazione spaziale di Neptune.</item>
+        <item>Scena stereo più ampia con una profondità delicata.</item>
+        <item>Surround virtuale con maggiore ampiezza e separazione spaziale.</item>
+        <item>Scena più profonda con riflessioni iniziali più marcate.</item>
+        <item>Spazializzazione nativa compatibile, senza effetti spaziali aggiuntivi di Neptune.</item>
+    </string-array>
+    <string name="neptune_lab_spatial_compact">Calibrazione altoparlanti integrati</string>
+    <string name="neptune_lab_spatial_standard">Calibrazione standard</string>
+    <string name="neptune_lab_spatial_unknown_route">Uscita non riconosciuta; seleziona il profilo Telefono per la calibrazione speaker</string>
+    <string name="neptune_lab_spatial_dsp_active">PCM stereo elaborato</string>
+    <string name="neptune_lab_spatial_dsp_waiting">In attesa di PCM stereo</string>
+    <string name="neptune_lab_spatial_dsp_paused">DSP in bypass o intensità zero</string>
+    <string name="neptune_lab_share_spatial">Usa su tutte le uscite</string>
+    <string name="neptune_lab_share_info">Condivide attivazione, modalità e intensità tra telefono, cuffie, Bluetooth, auto e altre uscite stereo. Disattiva per ripristinare le impostazioni dei singoli profili.</string>
+</resources>

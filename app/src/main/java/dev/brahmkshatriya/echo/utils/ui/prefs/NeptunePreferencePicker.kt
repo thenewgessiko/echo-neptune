@@ -181,6 +181,19 @@ class NeptunePreferencePicker : NeptuneAnchoredDialogFragment() {
     private fun submit() {
         if (submitting) return
         submitting = true
+        // A non-Preference screen can use the exact same panel and return
+        // a stable choice via FragmentResult, only after the spring closes.
+        val resultKey = requireArguments().getString(RESULT_KEY)
+        if (resultKey != null) {
+            val choice = draft.firstOrNull() ?: run { dismiss(); return }
+            val manager = parentFragmentManager
+            dismissThen {
+                manager.setFragmentResult(resultKey, Bundle().apply {
+                    putString(RESULT_VALUE, choice)
+                })
+            }
+            return
+        }
         val host = parentFragment as? PreferenceFragmentCompat ?: run { dismiss(); return }
         val key = requireArguments().getString(KEY) ?: run { dismiss(); return }
         val selected = draft.toSet()
@@ -202,6 +215,36 @@ class NeptunePreferencePicker : NeptuneAnchoredDialogFragment() {
         private const val OPTIONS = "options"
         private const val SELECTED = "selected"
         private const val MULTIPLE = "multiple"
+        private const val RESULT_KEY = "result_key"
+        internal const val RESULT_VALUE = "choice"
+
+        /**
+         * Reuse the provider picker for single-choice lists on normal
+         * Fragment screens. No retained View or lambda is needed to deliver
+         * the result if Android recreates the dialog.
+         */
+        internal fun openForResult(
+            owner: Fragment, anchor: View, title: CharSequence,
+            labels: Array<out CharSequence>, options: Array<String>,
+            selected: Set<String>, resultKey: String
+        ) {
+            if (!owner.isAdded || !anchor.isAttachedToWindow || labels.isEmpty() ||
+                labels.size != options.size) return
+            val manager = owner.childFragmentManager
+            if (manager.isStateSaved || manager.findFragmentByTag(TAG) != null) return
+            NeptunePreferencePicker().apply {
+                arguments = Bundle().apply {
+                    putCharSequence(TITLE, title)
+                    putCharSequenceArray(LABELS, labels.map { it }.toTypedArray())
+                    putStringArray(OPTIONS, options)
+                    putStringArrayList(SELECTED, ArrayList(selected))
+                    putBoolean(MULTIPLE, false)
+                    putString(RESULT_KEY, resultKey)
+                }
+                setAnchor(anchor)
+            }.showNow(manager, TAG)
+        }
+
 
         internal fun open(preference: Preference, row: View?, labels: Array<out CharSequence>,
             options: Array<out CharSequence>, selected: Set<String>, multiple: Boolean): Boolean {

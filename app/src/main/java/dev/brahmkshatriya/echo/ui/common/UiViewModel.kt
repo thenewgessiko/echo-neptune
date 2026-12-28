@@ -528,6 +528,7 @@ class UiViewModel(
 
         fun SwipeRefreshLayout.configure(it: Insets = Insets()) {
             setProgressViewOffset(true, it.top, 72.dpToPx(context) + it.top)
+            dev.brahmkshatriya.echo.utils.ui.NeptunePullRefresh.install(this)
         }
     }
 }

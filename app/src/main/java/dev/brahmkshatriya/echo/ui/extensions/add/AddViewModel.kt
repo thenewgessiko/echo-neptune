@@ -3,7 +3,10 @@ package dev.brahmkshatriya.echo.ui.extensions.add
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.brahmkshatriya.echo.common.helpers.ContinuationCallback.Companion.await
+import dev.brahmkshatriya.echo.R
+import dev.brahmkshatriya.echo.common.models.Message
 import dev.brahmkshatriya.echo.di.App
+import dev.brahmkshatriya.echo.utils.NeptuneGithubReleaseLookup
 import dev.brahmkshatriya.echo.extensions.ExtensionLoader
 import dev.brahmkshatriya.echo.extensions.exceptions.InvalidExtensionListException
 import dev.brahmkshatriya.echo.utils.AppUpdater.downloadUpdate
@@ -101,16 +104,28 @@ class AddViewModel(
     fun download(download: Boolean) = viewModelScope.launch {
         val selected =
             if (download) getList().filter { it.isChecked }.map { it.item } else listOf()
-        val files = selected.mapNotNull { item ->
+        val files = mutableListOf<File>()
+        for (item in selected) {
             addingFlow.value = AddState.Downloading(item)
-            val url = getUpdateFileUrl("", item.updateUrl, client).getOrElse {
-                app.throwFlow.emit(it)
-                null
-            } ?: return@mapNotNull null
-            downloadUpdate(app.context, url, client).getOrElse {
+            val result = getUpdateFileUrl("", item.updateUrl, client, app.context, forceNetwork = true)
+            val error = result.exceptionOrNull()
+            if (error != null) {
+                val limited = NeptuneGithubReleaseLookup.rateLimitIn(error)
+                if (limited != null) {
+                    app.messageFlow.emit(Message(app.context.getString(
+                        R.string.neptune_github_rate_limited, limited.remainingMinutes().coerceAtLeast(1L)
+                    )))
+                    break
+                }
+                app.throwFlow.emit(error)
+                continue
+            }
+            val url = result.getOrNull() ?: continue
+            val file = downloadUpdate(app.context, url, client).getOrElse {
                 app.throwFlow.emit(it)
                 null
             }
+            if (file != null) files.add(file)
         }
         addingFlow.value = AddState.Final(files)
     }
