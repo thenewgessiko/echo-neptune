@@ -13,7 +13,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dev.brahmkshatriya.echo.AppDiagnostics
 import dev.brahmkshatriya.echo.R
 import dev.brahmkshatriya.echo.extensions.ExtensionLoader
@@ -55,9 +54,15 @@ internal fun PreferenceFragmentCompat.installDiagnostics(group: PreferenceCatego
         group.addPreference(this)
     }
     fun notifyUser(label: Int) = Toast.makeText(ctx, label, Toast.LENGTH_SHORT).show()
+    val reportTag = "neptune_diag_view"
+    var opening = false
     fun request(action: Action, token: Long, destination: Uri? = null) {
         fun valid() = AppDiagnostics.enabled && AppDiagnostics.generation == token
         if (!valid() || view == null) return
+        if (action == Action.VIEW) {
+            if (opening || childFragmentManager.findFragmentByTag(reportTag) != null) return
+            opening = true
+        }
         val app = ctx.applicationContext
         viewLifecycleOwner.lifecycleScope.launch {
             try {
@@ -65,9 +70,14 @@ internal fun PreferenceFragmentCompat.installDiagnostics(group: PreferenceCatego
                 val report = withContext(Dispatchers.IO) { AppDiagnostics.report(app, loader, audio) }
                 if (!valid()) return@launch
                 when (action) {
-                    Action.VIEW -> MaterialAlertDialogBuilder(ctx)
-                        .setTitle(R.string.nd_report).setMessage(report)
-                        .setPositiveButton(android.R.string.ok, null).show()
+                    Action.VIEW -> {
+                        val manager = childFragmentManager
+                        if (!isResumed || manager.isStateSaved ||
+                            manager.findFragmentByTag(reportTag) != null) return@launch
+                        val source = view?.findViewById<android.view.View>(reportTag.hashCode())
+                        DiagnosticReportDialog().apply { prepare(report, source) }
+                            .showNow(manager, reportTag)
+                    }
                     Action.COPY -> {
                         val clipboard = checkNotNull(app.getSystemService(ClipboardManager::class.java))
                         clipboard.setPrimaryClip(ClipData.newPlainText("Echo Neptune diagnostics", report))
@@ -84,6 +94,8 @@ internal fun PreferenceFragmentCompat.installDiagnostics(group: PreferenceCatego
                 throw cancel
             } catch (_: Exception) {
                 if (valid()) notifyUser(R.string.nd_failed)
+            } finally {
+                if (action == Action.VIEW) opening = false
             }
         }
     }
