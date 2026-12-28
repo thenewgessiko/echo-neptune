@@ -20,6 +20,7 @@ import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaController
 import androidx.media3.session.MediaLibraryService
@@ -28,6 +29,7 @@ import androidx.media3.session.SessionToken
 import dev.brahmkshatriya.echo.MainActivity.Companion.getMainActivity
 import dev.brahmkshatriya.echo.R
 import dev.brahmkshatriya.echo.common.models.ExtensionType
+import dev.brahmkshatriya.echo.common.models.NetworkConnection
 import dev.brahmkshatriya.echo.common.models.Streamable
 import dev.brahmkshatriya.echo.di.App
 import dev.brahmkshatriya.echo.download.Downloader
@@ -76,6 +78,7 @@ class PlayerService : MediaLibraryService() {
     private var sharedListeners: List<Player.Listener> = emptyList()
     private var switching = false
     private var destroying = false
+    private var stopAtEnd: () -> Boolean = { false }
 
     private var mediaSession: MediaLibrarySession? = null
     private var mutePause: NeptuneMutePause? = null
@@ -95,7 +98,10 @@ class PlayerService : MediaLibraryService() {
             MORE_BRAIN_CAPACITY, NeptuneCrossfade.KEY -> {
                 // A hardware offload stream cannot be reliably mixed with a
                 // second decoder. Keep ordinary offload behavior when disabled.
-                if (key == NeptuneCrossfade.KEY) crossfade?.refresh()
+                if (key == NeptuneCrossfade.KEY) {
+                    refreshPlaylistPreload()
+                    crossfade?.refresh()
+                }
                 decks.keys.toList().forEach { deck ->
                     deck.exo.trackSelectionParameters = deck.exo.trackSelectionParameters
                         .buildUpon()
@@ -125,6 +131,7 @@ class PlayerService : MediaLibraryService() {
             currentPlayer = { mediaSession?.player }
         )
 
+        stopAtEnd = { callback.stopAtTrackEnd }
         val session = MediaLibrarySession.Builder(this, player, callback)
             .setBitmapLoader(PlayerBitmapLoader(this, scope))
             .setSessionActivity(getPendingIntent(this))
@@ -152,11 +159,15 @@ class PlayerService : MediaLibraryService() {
             current = { localDeck },
             canUse = { !destroying && !switching && mediaSession?.player === localDeck.player &&
                 castController?.isBusy != true && !callback.stopAtTrackEnd },
+            unmetered = { app.isUnmetered },
             createStandby = { createDeck(ownsFocus = false) },
             promote = ::promoteDeck,
             finishFocus = ::enableFocus,
             release = ::releaseDeck
         ).also { it.refresh() }
+        scope.launch(Dispatchers.Main) {
+            app.networkFlow.collect { refreshPlaylistPreload() }
+        }
         // Google Play services are optional. The existing local engine is
         // created first and works unchanged even if Cast cannot initialize.
         castController = runCatching {
@@ -220,6 +231,7 @@ class PlayerService : MediaLibraryService() {
         }
         sharedListeners.forEach { target.addListener(it) }
         attachMutePause()
+        refreshPlaylistPreload()
         // The standby was already prepared/playing before it acquired the
         // session, so explicitly publish the initial state for app observers.
         if (crossfadePromotion) {
@@ -343,6 +355,43 @@ class PlayerService : MediaLibraryService() {
             .setIsSpeedChangeSupportRequired(true)
             .build()
 
+    /**
+     * Native playlist preloading is mutually exclusive with the independent
+     * crossfade decoder. Media3 schedules it only when the current playback
+     * does not need loading; cap it to a few seconds of the next item.
+     */
+    @OptIn(UnstableApi::class)
+    private fun refreshPlaylistPreload() {
+        if (destroying || !::localDeck.isInitialized) return
+        val owner = localDeck
+        val player = owner.exo
+        val next = player.nextMediaItemIndex
+        val current = player.currentMediaItem
+        val eligible = mediaSession?.player === owner.player &&
+            castController?.isBusy != true && !stopAtEnd() &&
+            NeptuneCrossfade.durationMs(app.settings) == 0L &&
+            player.isPlaying && player.playbackState == Player.STATE_READY &&
+            !player.isCurrentMediaItemLive && !player.isCurrentMediaItemDynamic &&
+            player.repeatMode != Player.REPEAT_MODE_ONE &&
+            next in 0 until player.mediaItemCount && next != player.currentMediaItemIndex &&
+            current != null && current.mediaMetadata.extras?.containsKey("state") == true &&
+            player.currentTracks.groups.any { it.type == C.TRACK_TYPE_AUDIO && it.isSelected } &&
+            player.currentTracks.groups.none { it.type == C.TRACK_TYPE_VIDEO && it.isSelected } &&
+            player.getMediaItemAt(next).mediaId != current.mediaId &&
+            player.getMediaItemAt(next).mediaMetadata.extras?.containsKey("state") == true
+        val target = when {
+            !eligible || app.networkFlow.value == NetworkConnection.NotConnected -> C.TIME_UNSET
+            app.isUnmetered -> 6_000_000L
+            else -> 3_000_000L
+        }
+        decks.keys.toList().forEach { deck ->
+            val duration = if (deck === owner) target else C.TIME_UNSET
+            if (deck.exo.preloadConfiguration.targetPreloadDurationUs != duration) {
+                deck.exo.preloadConfiguration = ExoPlayer.PreloadConfiguration(duration)
+            }
+        }
+    }
+
     @OptIn(UnstableApi::class)
     private fun createDeck(ownsFocus: Boolean): NeptuneCrossfade.Deck {
         val audioAttributes = AudioAttributes.Builder()
@@ -357,6 +406,13 @@ class PlayerService : MediaLibraryService() {
         )
         val exo = try { ExoPlayer.Builder(this, factory)
             .setRenderersFactory(RenderersFactory(this))
+            .setLoadControl(DefaultLoadControl.Builder()
+                // Fast start; rebuild a safer reserve after a network stall.
+                // Retain the track-derived byte target and prioritize the
+                // bounded time reserve for high-bitrate streams.
+                .setBufferDurationsMs(25_000, 45_000, 2_000, 4_500)
+                .setPrioritizeTimeOverSizeThresholds(true)
+                .build())
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .setAudioAttributes(audioAttributes, ownsFocus)
@@ -379,6 +435,11 @@ class PlayerService : MediaLibraryService() {
             val resources = DeckResources(localState, deckScope, effects)
             decks[deck] = resources
             exo.addListener(effects)
+            exo.addListener(object : Player.Listener {
+                override fun onEvents(player: Player, events: Player.Events) {
+                    if (::localDeck.isInitialized && deck === localDeck) refreshPlaylistPreload()
+                }
+            })
             if (ownsFocus) {
                 resources.focus = AudioFocusListener(this, player).also { player.addListener(it) }
             }

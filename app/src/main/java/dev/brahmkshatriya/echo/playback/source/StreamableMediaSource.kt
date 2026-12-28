@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.io.IOException
+import java.util.Collections
 
 @UnstableApi
 class StreamableMediaSource(
@@ -48,6 +49,7 @@ class StreamableMediaSource(
     private val scope: CoroutineScope,
     private val state: PlayerState,
     private val loader: StreamableLoader,
+    private val sourceServers: MutableMap<String, Result<Streamable.Media.Server>>,
     private val cacheFactories: Factories,
     private val factories: Factories,
     private val changeFlow: MutableSharedFlow<Pair<MediaItem, MediaItem>>,
@@ -78,6 +80,7 @@ class StreamableMediaSource(
             }
             if (!isActive || prepareGeneration != generation) return@launch
             val server = serv.getOrNull()
+            sourceServers[new.mediaId] = serv
             state.servers[new.mediaId] = serv
             state.serverChanged.emit(Unit)
             serv.exceptionOrNull()?.let { failure ->
@@ -133,6 +136,7 @@ class StreamableMediaSource(
         prepareJob?.cancel()
         prepareJob = null
         super.releaseSourceInternal()
+        sourceServers.clear()
     }
 
     override fun onChildSourceInfoRefreshed(
@@ -187,29 +191,12 @@ class StreamableMediaSource(
         private val scope: CoroutineScope,
         private val state: PlayerState,
         extensions: ExtensionLoader,
-        cache: SimpleCache,
+        private val cache: SimpleCache,
         downloadFlow: StateFlow<List<Downloader.Info>>,
         private val changeFlow: MutableSharedFlow<Pair<MediaItem, MediaItem>>,
     ) : MediaSource.Factory {
 
         private val loader = StreamableLoader(app, extensions.music, downloadFlow)
-
-        val dataSourceFactory = StreamableDataSource.Factory(app.context)
-        val streamableResolver = StreamableResolver(app.context, state.servers)
-
-        private val cacheDataSource = ResolvingDataSource.Factory(
-            CacheDataSource.Factory().setCache(cache)
-                .setUpstreamDataSourceFactory(dataSourceFactory),
-            streamableResolver
-        )
-
-        private val dataSource = ResolvingDataSource.Factory(
-            dataSourceFactory, streamableResolver
-        )
-
-        private val cacheFactories = createFactories(cacheDataSource)
-
-        private val factories = createFactories(dataSource)
 
         private fun createFactories(dataSource: ResolvingDataSource.Factory) = Factories(
             lazily { DashMediaSource.Factory(dataSource) },
@@ -244,8 +231,25 @@ class StreamableMediaSource(
             return this
         }
 
-        override fun createMediaSource(mediaItem: MediaItem) = StreamableMediaSource(
-            mediaItem, app, scope, state, loader, cacheFactories, factories, changeFlow
-        )
+        override fun createMediaSource(mediaItem: MediaItem): MediaSource {
+            // The active item and a preloaded item may resolve simultaneously.
+            // Keep each item's resolver result and HTTP defaults isolated:
+            // a speculative provider must never replace the active stream or
+            // inherit its authentication headers.
+            val sourceServers = Collections.synchronizedMap(
+                mutableMapOf<String, Result<Streamable.Media.Server>>()
+            )
+            val resolver = StreamableResolver(app.context, sourceServers)
+            val upstream = StreamableDataSource.Factory(app.context)
+            val cached = ResolvingDataSource.Factory(
+                CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(upstream),
+                resolver
+            )
+            val direct = ResolvingDataSource.Factory(upstream, resolver)
+            return StreamableMediaSource(
+                mediaItem, app, scope, state, loader, sourceServers,
+                createFactories(cached), createFactories(direct), changeFlow
+            )
+        }
     }
 }
