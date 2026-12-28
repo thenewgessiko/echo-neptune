@@ -1,5 +1,7 @@
 package dev.brahmkshatriya.echo.playback.listener
 
+import dev.brahmkshatriya.echo.AppDiagnostics
+import dev.brahmkshatriya.echo.AppDiagnostics.Event as DevEvent
 import android.content.Context
 import dev.brahmkshatriya.echo.playback.NeptuneDiagnostics
 import android.net.ConnectivityManager
@@ -124,6 +126,7 @@ internal class NeptunePlaybackRecovery(
             delay(10_000)
             if (attempt === saved && currentPlayer().isPlaying && key(currentPlayer()) == saved?.key) {
                 NeptuneDiagnostics.session.stable++
+                AppDiagnostics.record(DevEvent.RECOVERED)
                 attempt = null
             }
         }
@@ -198,6 +201,7 @@ internal class NeptunePlaybackRecovery(
             }
             saved.count++
             NeptuneDiagnostics.session.retries++
+            AppDiagnostics.record(DevEvent.RETRY)
             repairing = true
             try {
                 // Invalidate the resolved stream and let the existing provider resolve it again.

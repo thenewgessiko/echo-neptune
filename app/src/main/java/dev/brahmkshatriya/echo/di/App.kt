@@ -1,5 +1,7 @@
 package dev.brahmkshatriya.echo.di
 
+import dev.brahmkshatriya.echo.AppDiagnostics
+import dev.brahmkshatriya.echo.AppDiagnostics.Event as DevEvent
 import android.app.Application
 import android.content.Context.CONNECTIVITY_SERVICE
 import android.content.SharedPreferences
@@ -49,18 +51,21 @@ data class App(
         scope.launch {
             throwFlow.collectLatest {
                 it.printStackTrace()
+                AppDiagnostics.failure(it)
             }
         }
         val connectivityManager =
             context.getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
         val networkCallback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
+                AppDiagnostics.record(DevEvent.ONLINE)
                 val isMetered = connectivityManager.isActiveNetworkMetered
                 _networkFlow.value = if (isMetered) NetworkConnection.Metered
                 else NetworkConnection.Unmetered
             }
 
             override fun onLost(network: Network) {
+                AppDiagnostics.record(DevEvent.OFFLINE)
                 _networkFlow.value = NetworkConnection.NotConnected
             }
         }

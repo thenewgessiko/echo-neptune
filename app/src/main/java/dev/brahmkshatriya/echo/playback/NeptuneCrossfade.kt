@@ -1,5 +1,7 @@
 package dev.brahmkshatriya.echo.playback
 
+import dev.brahmkshatriya.echo.AppDiagnostics
+import dev.brahmkshatriya.echo.AppDiagnostics.Event as DevEvent
 import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
@@ -134,6 +136,7 @@ internal class NeptuneCrossfade(
         if (current() !== p.incoming) {
             if (current() === p.plan.owner) runCatching { p.plan.owner.exo.setPauseAtEndOfMediaItems(false) }
             NeptuneDiagnostics.session.discarded++
+            AppDiagnostics.record(DevEvent.FADE_DISCARDED)
             release(p.incoming)
         }
     }
@@ -231,6 +234,7 @@ internal class NeptuneCrossfade(
             p.shuffleModeEnabled, p.repeatMode, duration)
         val candidate = try { createStandby() } catch (_: Exception) { block(plan); return }
         NeptuneDiagnostics.session.prepared++
+        AppDiagnostics.record(DevEvent.STANDBY_CREATED)
         pending = Pending(plan, candidate, p.currentTimeline)
         candidate.exo.volume = 0f
         candidate.exo.playWhenReady = false
@@ -304,6 +308,7 @@ internal class NeptuneCrossfade(
             block(plan); dropPending(); return
         }
         NeptuneDiagnostics.session.promoted++
+        AppDiagnostics.record(DevEvent.FADE_STARTED)
         fade = state
         pending = null
         // User pause, seek, skip or decoder errors abort the old deck promptly.

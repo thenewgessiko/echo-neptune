@@ -1,5 +1,7 @@
 package dev.brahmkshatriya.echo.ui.extensions
 
+import dev.brahmkshatriya.echo.AppDiagnostics
+import dev.brahmkshatriya.echo.AppDiagnostics.Event as DevEvent
 import android.os.SystemClock
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -166,7 +168,9 @@ class ExtensionsViewModel(
                     ExtensionUpdateResult.FAILED -> failed = true
                 }
             }
+            if (failed) AppDiagnostics.record(DevEvent.EXT_UPDATE_FAILED, SystemClock.elapsedRealtime() - manualStartedAt)
             if (completed && !failed && !manualImportMutex.isLocked && installPromptFlow.value == null) {
+                AppDiagnostics.record(if (updated) DevEvent.EXT_UPDATED else DevEvent.EXT_CHECKED, SystemClock.elapsedRealtime() - manualStartedAt)
                 app.context.saveToCache("last_extension_update_check", System.currentTimeMillis())
                 if (force) {
                     // Show the actual request's indicator long enough to avoid
@@ -182,9 +186,11 @@ class ExtensionsViewModel(
             throw cancel
         } catch (limited: NeptuneGithubReleaseLookup.RateLimited) {
             // Stop the complete batch as soon as the shared quota is exhausted.
+            AppDiagnostics.record(DevEvent.RATE_LIMIT, SystemClock.elapsedRealtime() - manualStartedAt)
             // Startup checks stay silent; manual checks get a single banner.
             if (force) rateLimitBanner(limited)
         } catch (error: Exception) {
+            AppDiagnostics.record(DevEvent.EXT_UPDATE_FAILED, SystemClock.elapsedRealtime() - manualStartedAt)
             app.throwFlow.emit(error)
         } finally {
             if (locked) extensionUpdateMutex.unlock()

@@ -61,4 +61,16 @@
     <string name="neptune_update_close">Close</string>
     <string name="neptune_update_missing">The cached APK is no longer available. Download it again.</string>
     <string name="neptune_update_install_incomplete">Installation was not completed. You can try again from app updates.</string>
+    <string name="nd_developer">Developer</string>
+    <string name="nd_mode">Diagnostic mode (DEV)</string>
+    <string name="nd_summary">Keeps 200 events and 30 errors in memory. Turning off clears the session. Reports include device model and system data. No automatic uploads.</string>
+    <string name="nd_report">Diagnostic report</string>
+    <string name="nd_copy">Copy full report</string>
+    <string name="nd_export">Export report (.txt)</string>
+    <string name="nd_reset">Reset diagnostics</string>
+    <string name="nd_copied">Report copied</string>
+    <string name="nd_saved">Saved in Download/Neptune-Diagnostics</string>
+    <string name="nd_done">Report saved</string>
+    <string name="nd_failed">Diagnostic operation failed</string>
+    <string name="nd_reset_done">Diagnostic session reset</string>
 </resources>

@@ -1,5 +1,7 @@
 package dev.brahmkshatriya.echo.playback
 
+import dev.brahmkshatriya.echo.AppDiagnostics
+import dev.brahmkshatriya.echo.AppDiagnostics.Event as DevEvent
 import android.app.Activity
 import android.app.Application
 import android.app.PendingIntent
@@ -116,6 +118,7 @@ class PlayerService : MediaLibraryService() {
         // UI_HIDDEN alone is normal for a music player.
         if (level in 10..15 || level >= 40) {
             metrics.trims++
+            AppDiagnostics.record(DevEvent.MEMORY_PRESSURE)
             trimUntil = android.os.SystemClock.elapsedRealtime() + 30_000L
             crossfade?.trimStandby()
             refreshPlaylistPreload()
@@ -570,6 +573,7 @@ class PlayerService : MediaLibraryService() {
                         mediaSession?.player === deck.player) {
                         metrics.errors++
                         metrics.lastErrorCode = error.errorCode
+                        AppDiagnostics.record(DevEvent.PLAYER_ERROR, error.errorCode.toLong())
                     }
                 }
 
@@ -579,6 +583,7 @@ class PlayerService : MediaLibraryService() {
                             player.playbackState == Player.STATE_BUFFERING)
                         if (events.contains(Player.EVENT_IS_PLAYING_CHANGED)) {
                             crossfade?.playbackChanged()
+                            AppDiagnostics.record(if (player.isPlaying) DevEvent.PLAYING else DevEvent.NOT_PLAYING)
                             if (player.isPlaying) sampleResources()
                         } else if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) {
                             sampleResources()

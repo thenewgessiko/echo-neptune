@@ -1,5 +1,7 @@
 package dev.brahmkshatriya.echo.ui.settings.update
 
+import dev.brahmkshatriya.echo.AppDiagnostics
+import dev.brahmkshatriya.echo.AppDiagnostics.Event as DevEvent
 import android.app.Application
 import android.os.SystemClock
 import android.content.Context
@@ -91,6 +93,7 @@ class NeptuneAppUpdateViewModel(application: Application) : AndroidViewModel(app
         if (!manual) updateAnchor = null
         mutableVisible.value = false
         mutableState.value = State.Checking
+        val diagnosticStart = SystemClock.elapsedRealtime()
         checkJob = viewModelScope.launch {
             try {
                 val repo = context.getString(R.string.app_github_repo)
@@ -113,10 +116,12 @@ class NeptuneAppUpdateViewModel(application: Application) : AndroidViewModel(app
                 }
                 if (latest == null || !NeptuneStableUpdater.isNewer(latest.tag, BuildConfig.VERSION_NAME)) {
                     mutableState.value = State.Current(latest?.tag)
+                    AppDiagnostics.record(DevEvent.APP_CURRENT, SystemClock.elapsedRealtime() - diagnosticStart)
                     if (manualRequested) banner(context.getString(R.string.neptune_app_no_updates_short))
                 } else {
                     val file = NeptuneStableUpdater.cached(context, latest)
                     mutableState.value = State.Available(latest, file = file)
+                    AppDiagnostics.record(DevEvent.APP_AVAILABLE, SystemClock.elapsedRealtime() - diagnosticStart)
                     // Only a newer published stable release may open the modal.
                     mutableVisible.value = true
                     if (file == null && NeptuneUpdatePreferences.appEnabled(context)) download()
@@ -126,6 +131,7 @@ class NeptuneAppUpdateViewModel(application: Application) : AndroidViewModel(app
                 throw cancel
             } catch (error: Exception) {
                 mutableState.value = State.Failed(error.message.orEmpty())
+                AppDiagnostics.record(DevEvent.APP_UPDATE_FAILED, SystemClock.elapsedRealtime() - diagnosticStart)
                 if (manualRequested) {
                     val limited = NeptuneGithubReleaseLookup.rateLimitIn(error)
                     banner(if (limited != null) context.getString(

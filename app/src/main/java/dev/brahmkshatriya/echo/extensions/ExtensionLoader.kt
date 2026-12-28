@@ -1,5 +1,7 @@
 package dev.brahmkshatriya.echo.extensions
 
+import dev.brahmkshatriya.echo.AppDiagnostics
+import dev.brahmkshatriya.echo.AppDiagnostics.Event as DevEvent
 import androidx.annotation.OptIn
 import androidx.core.content.edit
 import androidx.media3.common.util.UnstableApi
@@ -193,6 +195,7 @@ class ExtensionLoader(
     init {
         scope.launch {
             all.collect { list ->
+                AppDiagnostics.record(DevEvent.EXTENSIONS, list.size.toLong())
                 list.forEach {
                     if (!it.isEnabled) return@forEach
                     it.inject("providers", app.throwFlow) { injectProviders(this) }

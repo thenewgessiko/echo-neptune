@@ -61,4 +61,16 @@
     <string name="neptune_update_close">Chiudi</string>
     <string name="neptune_update_missing">L’APK in cache non è più disponibile. Scaricalo di nuovo.</string>
     <string name="neptune_update_install_incomplete">Installazione non completata. Puoi riprovare dagli aggiornamenti app.</string>
+    <string name="nd_developer">Sviluppatore</string>
+    <string name="nd_mode">Modalità diagnostica (DEV)</string>
+    <string name="nd_summary">Conserva in memoria 200 eventi e 30 errori. La disattivazione azzera la sessione. Il report include modello e dati di sistema. Nessun invio automatico.</string>
+    <string name="nd_report">Report diagnostico</string>
+    <string name="nd_copy">Copia report completo</string>
+    <string name="nd_export">Esporta report (.txt)</string>
+    <string name="nd_reset">Azzera diagnostica</string>
+    <string name="nd_copied">Report copiato</string>
+    <string name="nd_saved">Salvato in Download/Neptune-Diagnostics</string>
+    <string name="nd_done">Report salvato</string>
+    <string name="nd_failed">Operazione diagnostica non riuscita</string>
+    <string name="nd_reset_done">Sessione diagnostica azzerata</string>
 </resources>

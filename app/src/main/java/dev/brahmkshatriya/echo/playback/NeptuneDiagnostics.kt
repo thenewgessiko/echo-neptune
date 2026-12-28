@@ -1,5 +1,7 @@
 package dev.brahmkshatriya.echo.playback
 
+import dev.brahmkshatriya.echo.AppDiagnostics
+import dev.brahmkshatriya.echo.AppDiagnostics.Event as DevEvent
 import android.os.SystemClock
 import dev.brahmkshatriya.echo.playback.audio.NeptuneAudioLab
 
@@ -35,9 +37,11 @@ internal class NeptuneDiagnostics {
         val now = SystemClock.elapsedRealtime()
         if (active) {
             waits++
+            AppDiagnostics.record(DevEvent.BUFFERING)
             waitingSince = now
         } else {
             waited += now - waitingSince
+            AppDiagnostics.record(DevEvent.BUFFER_END)
             waitingSince = -1L
         }
     }
