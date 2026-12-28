@@ -18,6 +18,38 @@ internal object NeptuneAudioLab {
 
     val frequencies = listOf(31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
 
+    enum class SpatialMode(val width: Double, val reflections: Double, val crossfeed: Double) {
+        ORIGINAL(0.0, 0.0, 0.0),
+        MUSIC(0.38, 0.10, 0.0),
+        IMMERSIVE(0.72, 0.18, 0.10),
+        CINEMA(0.48, 0.30, 0.0),
+        SYSTEM(0.0, 0.0, 0.0)
+    }
+
+    private fun spatialMode(value: String?) = when (value) {
+        "OFF" -> SpatialMode.ORIGINAL
+        "HEADPHONES" -> SpatialMode.MUSIC
+        else -> SpatialMode.entries.firstOrNull { it.name == value } ?: SpatialMode.MUSIC
+    }
+
+    private fun oldSpatialEnabled(value: String?) = value != null && value != "OFF"
+
+    enum class NativeSpatialStatus { UNAVAILABLE, DISABLED, READY }
+
+    fun nativeSpatialStatus(context: Context): NativeSpatialStatus {
+        if (Build.VERSION.SDK_INT < 32) return NativeSpatialStatus.UNAVAILABLE
+        return runCatching {
+            val manager = context.getSystemService(AudioManager::class.java)
+                ?: return NativeSpatialStatus.UNAVAILABLE
+            val spatializer = manager.spatializer
+            when {
+                !spatializer.isAvailable -> NativeSpatialStatus.UNAVAILABLE
+                !spatializer.isEnabled -> NativeSpatialStatus.DISABLED
+                else -> NativeSpatialStatus.READY
+            }
+        }.getOrDefault(NativeSpatialStatus.UNAVAILABLE)
+    }
+
     enum class Profile { GENERAL, PHONE, HEADPHONES, BLUETOOTH, CAR, SPEAKER }
     enum class Preset(val levels: List<Int>) {
         FLAT(List(10) { 0 }),
@@ -35,7 +67,10 @@ internal object NeptuneAudioLab {
         val bands: List<Int> = Preset.FLAT.levels,
         val preamp: Int = 0,
         val autoHeadroom: Boolean = true,
-        val balance: Int = 0
+        val balance: Int = 0,
+        val spatialMode: SpatialMode = SpatialMode.MUSIC,
+        val spatialIntensity: Int = 60,
+        val spatialEnabled: Boolean = false
     )
     data class Config(
         val enabled: Boolean = false,
@@ -46,6 +81,12 @@ internal object NeptuneAudioLab {
         // The master owns the legacy tone path. Bypass is DSP-only and must
         // never enable/disable an Android audio effect or reconfigure a sink.
         val suppressLegacy get() = enabled
+        val spatialActive get() = enabled && tuning.spatialEnabled
+        // Bypass must stay DSP-only. Switching it must not recreate AudioTrack.
+        // Android's native spatializer is explicitly requested only in System
+        // mode; when Spatial Audio is off, keep the platform default behavior.
+        val nativeSpatializationAllowed get() =
+            !spatialActive || tuning.spatialMode == SpatialMode.SYSTEM
     }
     class State {
         @Volatile var config = Config()
@@ -66,9 +107,13 @@ internal object NeptuneAudioLab {
         val bands = prefs.getString(profileKey(profile, "bands"), null)
             ?.split(",")?.mapNotNull { it.toIntOrNull()?.coerceIn(-12, 12) }
             ?.takeIf { it.size == frequencies.size } ?: Preset.FLAT.levels
+        val rawMode = prefs.getString(profileKey(profile, "spatial_mode"), null)
         return Tuning(bands, prefs.getInt(profileKey(profile, "preamp"), 0).coerceIn(-12, 6),
             prefs.getBoolean(profileKey(profile, "headroom"), true),
-            prefs.getInt(profileKey(profile, "balance"), 0).coerceIn(-100, 100))
+            prefs.getInt(profileKey(profile, "balance"), 0).coerceIn(-100, 100),
+            spatialMode(rawMode),
+            prefs.getInt(profileKey(profile, "spatial_intensity"), 60).coerceIn(0, 100),
+            prefs.getBoolean(profileKey(profile, "spatial_enabled"), oldSpatialEnabled(rawMode)))
     }
 
     fun saveTuning(
@@ -80,6 +125,9 @@ internal object NeptuneAudioLab {
             .putInt(profileKey(profile, "preamp"), value.preamp)
             .putBoolean(profileKey(profile, "headroom"), value.autoHeadroom)
             .putInt(profileKey(profile, "balance"), value.balance)
+            .putString(profileKey(profile, "spatial_mode"), value.spatialMode.name)
+            .putInt(profileKey(profile, "spatial_intensity"), value.spatialIntensity)
+            .putBoolean(profileKey(profile, "spatial_enabled"), value.spatialEnabled)
         // Explicitly adjusting a DSP control should produce an audible effect
         // even on the first visit. Editing during A/B bypass preserves bypass.
         if (activate && !prefs.getBoolean(ENABLED, false)) {
@@ -101,7 +149,8 @@ internal object NeptuneAudioLab {
         if (safeName.isBlank() || (safeName !in names && names.size >= 24)) return false
         names.add(safeName)
         val encoded = listOf(tuning.bands.joinToString(","), tuning.preamp.toString(),
-            tuning.autoHeadroom.toString(), tuning.balance.toString()).joinToString(";")
+            tuning.autoHeadroom.toString(), tuning.balance.toString(), tuning.spatialMode.name,
+            tuning.spatialIntensity.toString(), tuning.spatialEnabled.toString()).joinToString(";")
         prefs.edit().putStringSet(CUSTOM_NAMES, names).putString(customKey(safeName), encoded).apply()
         return true
     }
@@ -111,7 +160,10 @@ internal object NeptuneAudioLab {
         val bands = parts[0].split(",").map { it.toInt().coerceIn(-12, 12) }
         if (bands.size != frequencies.size) return null
         Tuning(bands, parts[1].toInt().coerceIn(-12, 6), parts[2].toBoolean(),
-            parts[3].toInt().coerceIn(-100, 100))
+            parts[3].toInt().coerceIn(-100, 100),
+            spatialMode(parts.getOrNull(4)),
+            parts.getOrNull(5)?.toIntOrNull()?.coerceIn(0, 100) ?: 60,
+            parts.getOrNull(6)?.toBooleanStrictOrNull() ?: oldSpatialEnabled(parts.getOrNull(4)))
     }.getOrNull()
 
     fun deleteCustom(prefs: SharedPreferences, name: String) {

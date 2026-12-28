@@ -50,6 +50,13 @@ internal class NeptuneAudioLabView(
     private val headroomSwitch = MaterialSwitch(context)
     private val profileButton = button()
     private val presetButton = button()
+    private val spatialSwitch = MaterialSwitch(context)
+    private val spatialButton = button()
+    private val spatialModes = resources.getStringArray(R.array.neptune_lab_spatial_modes)
+    private val spatialDescriptions = resources.getStringArray(R.array.neptune_lab_spatial_descriptions)
+    private val spatialDescription = text("", 13f, secondary)
+    private lateinit var spatialSlider: Slider
+    private lateinit var spatialLabel: TextView
     private val routeText = text("", 13f, secondary)
     private val curve = CurveView(context)
     private val bandSliders = mutableListOf<Slider>()
@@ -140,6 +147,34 @@ internal class NeptuneAudioLabView(
             val delete = button(getString(R.string.neptune_lab_delete_preset), filled = false)
             delete.setOnClickListener { deletePreset(delete) }
             addView(delete, full(top = 4))
+        }
+        card {
+            heading(getString(R.string.neptune_lab_spatial_title))
+            addView(text(getString(R.string.neptune_lab_spatial_intro), 14f, secondary))
+            switchRow(getString(R.string.neptune_lab_spatial_enable), spatialSwitch) { enabled ->
+                val slot = selection.profile
+                val tuning = NeptuneAudioLab.tuning(prefs, slot).copy(spatialEnabled = enabled)
+                NeptuneAudioLab.saveTuning(prefs, slot, tuning, activate = enabled)
+            }
+            addView(spatialButton, full(top = 8))
+            spatialButton.setOnClickListener {
+                val live = NeptuneAudioLab.resolve(context, prefs)
+                if (!live.config.spatialActive) return@setOnClickListener
+                val profile = live.profile.name
+                NeptunePreferencePicker.openForResult(owner, spatialButton,
+                    getString(R.string.neptune_lab_spatial_mode), spatialModes,
+                    NeptuneAudioLab.SpatialMode.entries.map { "spatial:$profile:${it.name}" }.toTypedArray(),
+                    setOf("spatial:$profile:${live.config.tuning.spatialMode.name}"), PICKER_RESULT)
+            }
+            addView(spatialDescription, full(top = 6))
+            spatialLabel = text("", 15f, themeColor)
+            addView(spatialLabel, full(top = 12))
+            spatialSlider = slider(0f, 100f, 5f, 60f) { value ->
+                change { t -> t.copy(spatialIntensity = value) }
+            }
+            spatialSlider.contentDescription = getString(R.string.neptune_lab_spatial_intensity_label)
+            addView(spatialSlider, full())
+            addView(text(getString(R.string.neptune_lab_spatial_summary), 13f, secondary))
         }
         card {
             heading(getString(R.string.neptune_lab_gain))
@@ -290,6 +325,18 @@ internal class NeptuneAudioLabView(
                 } else NeptuneAudioLab.loadCustom(prefs, name) ?: return
                 NeptuneAudioLab.saveTuning(prefs, profile, tuning, activate = true)
             }
+            "spatial" -> {
+                val profile = NeptuneAudioLab.Profile.entries.firstOrNull {
+                    it.name == value.substringBefore(':')
+                } ?: return
+                val mode = NeptuneAudioLab.SpatialMode.entries.firstOrNull {
+                    it.name == value.substringAfter(':', "")
+                } ?: return
+                val tuning = NeptuneAudioLab.tuning(prefs, profile)
+                // A stale picker result must not re-enable a disabled effect.
+                if (!prefs.getBoolean(NeptuneAudioLab.ENABLED, false) || !tuning.spatialEnabled) return
+                NeptuneAudioLab.saveTuning(prefs, profile, tuning.copy(spatialMode = mode))
+            }
             "delete" -> NeptuneAudioLab.deleteCustom(prefs, value)
         }
     }
@@ -356,6 +403,29 @@ internal class NeptuneAudioLabView(
             }
             balanceLabel.text = context.getString(R.string.neptune_lab_balance_value, balance)
             if (balanceSlider.value != tuning.balance.toFloat()) balanceSlider.value = tuning.balance.toFloat()
+            val spatialMode = tuning.spatialMode
+            spatialButton.text = context.getString(R.string.neptune_lab_spatial_mode_value,
+                spatialModes[spatialMode.ordinal])
+            val spatialActive = config.spatialActive
+            spatialSwitch.isChecked = spatialActive
+            spatialButton.isEnabled = spatialActive
+            spatialButton.alpha = if (spatialActive) 1f else 0.48f
+            spatialDescription.alpha = if (spatialActive) 1f else 0.60f
+            spatialDescription.text = if (spatialActive && spatialMode == NeptuneAudioLab.SpatialMode.SYSTEM) {
+                val status = when (NeptuneAudioLab.nativeSpatialStatus(context)) {
+                    NeptuneAudioLab.NativeSpatialStatus.READY -> R.string.neptune_lab_spatial_system_ready
+                    NeptuneAudioLab.NativeSpatialStatus.DISABLED -> R.string.neptune_lab_spatial_system_disabled
+                    NeptuneAudioLab.NativeSpatialStatus.UNAVAILABLE -> R.string.neptune_lab_spatial_system_unavailable
+                }
+                "${spatialDescriptions[spatialMode.ordinal]}\n${getString(status)}"
+            } else spatialDescriptions[spatialMode.ordinal]
+            val intensityEnabled = spatialActive && spatialMode != NeptuneAudioLab.SpatialMode.ORIGINAL &&
+                spatialMode != NeptuneAudioLab.SpatialMode.SYSTEM
+            spatialSlider.isEnabled = intensityEnabled
+            spatialLabel.alpha = if (intensityEnabled) 1f else 0.48f
+            spatialLabel.text = context.getString(R.string.neptune_lab_spatial_intensity, tuning.spatialIntensity)
+            if (spatialSlider.value != tuning.spatialIntensity.toFloat())
+                spatialSlider.value = tuning.spatialIntensity.toFloat()
             curve.setBands(tuning.bands)
             legacySuppressionChanged(config.suppressLegacy)
         } finally {

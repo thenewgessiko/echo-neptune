@@ -145,7 +145,8 @@ internal class NeptuneAudioProcessor(
         private fun balanceFor(c: NeptuneAudioLab.Config): Double =
             if (c.processing && channels == 2) c.tuning.balance / 100.0 else 0.0
         private fun toneOnly(c: NeptuneAudioLab.Config) =
-            c.copy(tuning = c.tuning.copy(balance = 0))
+            c.copy(tuning = c.tuning.copy(balance = 0,
+                spatialMode = NeptuneAudioLab.SpatialMode.MUSIC, spatialIntensity = 60, spatialEnabled = false))
         private var balance = balanceFor(config)
         private var balanceTarget = balance
         private var balanceFrames = 0
@@ -157,12 +158,15 @@ internal class NeptuneAudioProcessor(
         private var limiterGain = 1.0
         private var requested = toneOnly(config)
         private var lastConfig = config
+        private val spatial = if (channels == 2) NeptuneSpatialStage(rate, config) else null
         val isTransparent get() = current.transparent && next == null &&
-            balance == 0.0 && balanceTarget == 0.0 && limiterGain >= 0.99999
+            balance == 0.0 && balanceTarget == 0.0 && limiterGain >= 0.99999 &&
+            (spatial == null || spatial.isTransparent)
 
         fun update(config: NeptuneAudioLab.Config) {
             if (lastConfig != config) {
                 lastConfig = config
+                spatial?.update(config)
                 val pan = balanceFor(config)
                 if (pan != balanceTarget) {
                     balanceTarget = pan
@@ -198,9 +202,16 @@ internal class NeptuneAudioProcessor(
                     val x = input.getShort() / 32768.0
                     val a = current.sample(channel, x)
                     val y = if (target == null) a else a * (1.0 - blend) + target.sample(channel, x) * blend
+                    frame[channel] = if (y.isFinite()) y else 0.0
+                }
+                // Spatial processing precedes balance: full L/R still mutes the
+                // opposite output, even when reflections or crossfeed are on.
+                spatial?.process(frame)
+                for (channel in 0 until channels) {
                     val sideGain = if (channels == 2) {
                         if (channel == 0) left else right
                     } else 1.0
+                    val y = frame[channel]
                     val safe = if (y.isFinite()) y * sideGain else 0.0
                     frame[channel] = safe
                     peak = maxOf(peak, kotlin.math.abs(safe))

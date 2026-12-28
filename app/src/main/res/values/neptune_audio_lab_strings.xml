@@ -53,4 +53,29 @@
         <item>Electronic</item>
         <item>Car Audio</item>
     </string-array>
+    <string name="neptune_lab_spatial_title">Neptune Spatial Audio</string>
+    <string name="neptune_lab_spatial_intro">An immersive soundstage using local stereo processing or supported system spatialization.</string>
+    <string name="neptune_lab_spatial_enable">Enable Spatial Audio</string>
+    <string name="neptune_lab_spatial_mode">Spatial mode</string>
+    <string name="neptune_lab_spatial_mode_value">Mode: %1$s</string>
+    <string name="neptune_lab_spatial_intensity_label">Spatial intensity</string>
+    <string name="neptune_lab_spatial_intensity">Intensity: %1$d%%</string>
+    <string name="neptune_lab_spatial_summary">Local effects require stereo PCM. They are not Dolby Atmos. System uses Android spatialization if enabled and compatible. Intensity applies only to Music, Immersive and Cinema. Profiles and custom presets remember these settings.</string>
+    <string name="neptune_lab_spatial_system_ready">System spatializer available and enabled. Actual processing depends on format and output.</string>
+    <string name="neptune_lab_spatial_system_disabled">Enable spatial audio in Android settings. Neptune cannot enable it for you.</string>
+    <string name="neptune_lab_spatial_system_unavailable">System spatializer unavailable on this device or output.</string>
+    <string-array name="neptune_lab_spatial_modes">
+        <item>Original</item>
+        <item>Music</item>
+        <item>Immersive</item>
+        <item>Cinema</item>
+        <item>System</item>
+    </string-array>
+    <string-array name="neptune_lab_spatial_descriptions">
+        <item>Original stereo image, without spatial processing from Neptune.</item>
+        <item>A wider stereo image with subtle depth.</item>
+        <item>Virtual surround with stronger width and spatial separation.</item>
+        <item>A deeper soundstage with stronger early reflections.</item>
+        <item>Use the supported native spatializer without additional Neptune spatial effects.</item>
+    </string-array>
 </resources>

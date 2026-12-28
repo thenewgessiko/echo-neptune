@@ -44,7 +44,7 @@ android {
                 signingConfig = null
             }
             // Development iteration resets for each new release series; bump for each dev build.
-            versionNameSuffix = "-dev.4"
+            versionNameSuffix = "-dev.5"
         }
         release {
             isMinifyEnabled = true

@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.os.Build
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -76,6 +77,7 @@ class PlayerService : MediaLibraryService() {
         val scope: CoroutineScope,
         val effects: EffectsListener,
         var focus: AudioFocusListener? = null,
+        var ownsNativeFocus: Boolean = false,
     )
     private val decks = linkedMapOf<NeptuneCrossfade.Deck, DeckResources>()
     private var crossfade: NeptuneCrossfade? = null
@@ -308,6 +310,7 @@ class PlayerService : MediaLibraryService() {
         val resources = decks[deck] ?: return
         // The second decoder now owns the standard Media3 focus/noisy handling.
         deck.exo.setAudioAttributes(deck.exo.audioAttributes, true)
+        resources.ownsNativeFocus = true
         if (resources.focus == null) {
             val focus = AudioFocusListener(this, deck.player)
             resources.focus = focus
@@ -366,6 +369,8 @@ class PlayerService : MediaLibraryService() {
             // Keep PCM during A/B bypass while the Lab is enabled. Reconfigure
             // offload only on master enable/disable, not on every EQ adjustment.
             if (previous.enabled != next.enabled) applyOffloadPolicy()
+            if (previous.nativeSpatializationAllowed != next.nativeSpatializationAllowed)
+                applyNativeSpatializationPolicy()
         }
         val followRoute = next.enabled && labPrefs.getBoolean(NeptuneAudioLab.SMART, false)
         if (!followRoute) {
@@ -379,6 +384,27 @@ class PlayerService : MediaLibraryService() {
                         mediaSession?.player === localDeck.player) refreshAudioLab()
                 }
             }
+        }
+    }
+
+    private fun spatializationBehavior(config: NeptuneAudioLab.Config): Int =
+        if (config.nativeSpatializationAllowed || Build.VERSION.SDK_INT < 32)
+            C.SPATIALIZATION_BEHAVIOR_AUTO else C.SPATIALIZATION_BEHAVIOR_NEVER
+
+    private fun deckAudioAttributes(config: NeptuneAudioLab.Config) = AudioAttributes.Builder()
+        .setUsage(C.USAGE_MEDIA)
+        .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+        .setSpatializationBehavior(spatializationBehavior(config))
+        .build()
+
+    // Changing the native AudioTrack attributes may briefly reconfigure it.
+    // Only do so on a real policy change, never for intensity, EQ or bypass.
+    private fun applyNativeSpatializationPolicy() {
+        if (Build.VERSION.SDK_INT < 32) return
+        val attributes = deckAudioAttributes(labState.config)
+        decks.toList().forEach { (deck, resources) ->
+            if (deck.exo.audioAttributes != attributes)
+                deck.exo.setAudioAttributes(attributes, resources.ownsNativeFocus)
         }
     }
 
@@ -442,10 +468,7 @@ class PlayerService : MediaLibraryService() {
 
     @OptIn(UnstableApi::class)
     private fun createDeck(ownsFocus: Boolean): NeptuneCrossfade.Deck {
-        val audioAttributes = AudioAttributes.Builder()
-            .setUsage(C.USAGE_MEDIA)
-            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-            .build()
+        val audioAttributes = deckAudioAttributes(labState.config)
         val localState = PlayerState()
         val deckScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineName("NeptuneDeck"))
         val changeFlow = MutableSharedFlow<Pair<MediaItem, MediaItem>>()
@@ -479,7 +502,7 @@ class PlayerService : MediaLibraryService() {
             val player = ShufflePlayer(exo)
             val deck = NeptuneCrossfade.Deck(exo, player)
             val effects = EffectsListener(exo, this, localState.session, labState.config.suppressLegacy)
-            val resources = DeckResources(localState, deckScope, effects)
+            val resources = DeckResources(localState, deckScope, effects, ownsNativeFocus = ownsFocus)
             decks[deck] = resources
             exo.addListener(effects)
             exo.addListener(object : Player.Listener {

@@ -53,4 +53,29 @@
         <item>Electronic</item>
         <item>Car Audio</item>
     </string-array>
+    <string name="neptune_lab_spatial_title">Neptune Spatial Audio</string>
+    <string name="neptune_lab_spatial_intro">Una scena sonora immersiva tramite elaborazione stereo locale o spazializzazione di sistema compatibile.</string>
+    <string name="neptune_lab_spatial_enable">Attiva Spatial Audio</string>
+    <string name="neptune_lab_spatial_mode">Modalità spaziale</string>
+    <string name="neptune_lab_spatial_mode_value">Modalità: %1$s</string>
+    <string name="neptune_lab_spatial_intensity_label">Intensità spaziale</string>
+    <string name="neptune_lab_spatial_intensity">Intensità: %1$d%%</string>
+    <string name="neptune_lab_spatial_summary">Effetti locali solo su PCM stereo. Non sono Dolby Atmos. System usa la spazializzazione Android se attiva e compatibile. Intensità solo per Music, Immersive e Cinema. Profili e preset personalizzati salvano queste impostazioni.</string>
+    <string name="neptune_lab_spatial_system_ready">Spazializzazione di sistema disponibile e attiva. Lʼelaborazione effettiva dipende da formato e uscita.</string>
+    <string name="neptune_lab_spatial_system_disabled">Attiva lʼaudio spaziale nelle impostazioni Android. Neptune non può attivarlo per te.</string>
+    <string name="neptune_lab_spatial_system_unavailable">Spazializzazione di sistema non disponibile sul dispositivo o sullʼuscita.</string>
+    <string-array name="neptune_lab_spatial_modes">
+        <item>Original</item>
+        <item>Music</item>
+        <item>Immersive</item>
+        <item>Cinema</item>
+        <item>System</item>
+    </string-array>
+    <string-array name="neptune_lab_spatial_descriptions">
+        <item>Scena stereo originale, senza elaborazione spaziale di Neptune.</item>
+        <item>Scena stereo più ampia con una profondità delicata.</item>
+        <item>Surround virtuale con maggiore ampiezza e separazione spaziale.</item>
+        <item>Scena più profonda con riflessioni iniziali più marcate.</item>
+        <item>Spazializzazione nativa compatibile, senza effetti spaziali aggiuntivi di Neptune.</item>
+    </string-array>
 </resources>
