@@ -21,28 +21,35 @@ import kotlin.math.sqrt
 internal class NeptuneAudioProcessor(
     private val state: NeptuneAudioLab.State
 ) : BaseAudioProcessor() {
-    private var format = AudioFormat.NOT_SET
     private var engine: Engine? = null
 
     override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat {
-        format = inputAudioFormat
         return if (inputAudioFormat.encoding == C.ENCODING_PCM_16BIT &&
             inputAudioFormat.channelCount in 1..8 && inputAudioFormat.sampleRate > 0
         ) inputAudioFormat else AudioFormat.NOT_SET
     }
 
     override fun onFlush() {
+        // BaseAudioProcessor applies the pending format only on flush. Keep
+        // using the old engine while Media3 drains the preceding stream.
+        val format = inputAudioFormat
         engine = if (format.encoding == C.ENCODING_PCM_16BIT &&
             format.channelCount in 1..8 && format.sampleRate > 0
         ) Engine(format.sampleRate, format.channelCount, state.config) else null
     }
 
     override fun onReset() {
-        format = AudioFormat.NOT_SET
         engine = null
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
+        // Media3 routinely queues EMPTY_BUFFER while probing/draining the
+        // pipeline. BaseAudioProcessor initially uses that same singleton
+        // for its output; replaceOutputBuffer(0) would return the very input
+        // object and ByteBuffer.put(inputBuffer) throws. No input means no
+        // work: do not touch either buffer or advance the filter transition.
+        if (!inputBuffer.hasRemaining()) return
+
         val active = engine
         val output = replaceOutputBuffer(inputBuffer.remaining()).order(ByteOrder.nativeOrder())
         inputBuffer.order(ByteOrder.nativeOrder())
