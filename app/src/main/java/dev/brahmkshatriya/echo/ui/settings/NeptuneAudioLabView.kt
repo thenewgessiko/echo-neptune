@@ -50,6 +50,7 @@ internal class NeptuneAudioLabView(
     private val headroomSwitch = MaterialSwitch(context)
     private val profileButton = button()
     private val presetButton = button()
+    private val shareSpatialSwitch = MaterialSwitch(context)
     private val spatialSwitch = MaterialSwitch(context)
     private val spatialButton = button()
     private val spatialModes = resources.getStringArray(R.array.neptune_lab_spatial_modes)
@@ -151,6 +152,10 @@ internal class NeptuneAudioLabView(
         card {
             heading(getString(R.string.neptune_lab_spatial_title))
             addView(text(getString(R.string.neptune_lab_spatial_intro), 14f, secondary))
+            switchRow(getString(R.string.neptune_lab_share_spatial), shareSpatialSwitch) { enabled ->
+                NeptuneAudioLab.shareSpatial(prefs, NeptuneAudioLab.resolve(context, prefs).profile, enabled)
+            }
+            addView(text(getString(R.string.neptune_lab_share_info), 13f, secondary))
             switchRow(getString(R.string.neptune_lab_spatial_enable), spatialSwitch) { enabled ->
                 val slot = selection.profile
                 val tuning = NeptuneAudioLab.tuning(prefs, slot).copy(spatialEnabled = enabled)
@@ -407,6 +412,7 @@ internal class NeptuneAudioLabView(
             spatialButton.text = context.getString(R.string.neptune_lab_spatial_mode_value,
                 spatialModes[spatialMode.ordinal])
             val spatialActive = config.spatialActive
+            shareSpatialSwitch.isChecked = prefs.getBoolean(NeptuneAudioLab.SHARE_SPATIAL, false)
             spatialSwitch.isChecked = spatialActive
             spatialButton.isEnabled = spatialActive
             spatialButton.alpha = if (spatialActive) 1f else 0.48f

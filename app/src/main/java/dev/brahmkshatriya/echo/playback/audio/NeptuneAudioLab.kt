@@ -15,15 +15,16 @@ internal object NeptuneAudioLab {
     const val ENABLED = "enabled"
     const val BYPASS = "bypass"
     const val SMART = "smart_profiles"
+    const val SHARE_SPATIAL = "share_spatial"
     private const val MANUAL = "manual_profile"
 
     val frequencies = listOf(31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
 
     enum class SpatialMode(val width: Double, val reflections: Double, val crossfeed: Double) {
         ORIGINAL(0.0, 0.0, 0.0),
-        MUSIC(0.38, 0.10, 0.0),
-        IMMERSIVE(0.72, 0.18, 0.10),
-        CINEMA(0.48, 0.30, 0.0),
+        MUSIC(0.78, 0.24, 0.0),
+        IMMERSIVE(1.48, 0.50, 0.08),
+        CINEMA(1.04, 0.66, 0.0),
         SYSTEM(0.0, 0.0, 0.0);
 
         val isLocal get() = this == MUSIC || this == IMMERSIVE || this == CINEMA
@@ -134,17 +135,34 @@ internal object NeptuneAudioLab {
 
     private fun profileKey(profile: Profile, key: String) = "${profile.name.lowercase()}_$key"
 
+    private fun spatialKey(shared: Boolean, profile: Profile, key: String) =
+        if (shared) "shared_$key" else profileKey(profile, key)
+
+    private fun SharedPreferences.Editor.writeSpatial(
+        shared: Boolean, profile: Profile, value: Tuning
+    ) = putString(spatialKey(shared, profile, "spatial_mode"), value.spatialMode.name)
+        .putInt(spatialKey(shared, profile, "spatial_intensity"), value.spatialIntensity)
+        .putBoolean(spatialKey(shared, profile, "spatial_enabled"), value.spatialEnabled)
+
+    fun shareSpatial(prefs: SharedPreferences, profile: Profile, enabled: Boolean) {
+        val editor = prefs.edit().putBoolean(SHARE_SPATIAL, enabled)
+        // Seed from the live profile. Disabling restores all per-profile settings.
+        if (enabled) editor.writeSpatial(true, profile, tuning(prefs, profile))
+        editor.apply()
+    }
+
     fun tuning(prefs: SharedPreferences, profile: Profile): Tuning {
         val bands = prefs.getString(profileKey(profile, "bands"), null)
             ?.split(",")?.mapNotNull { it.toIntOrNull()?.coerceIn(-12, 12) }
             ?.takeIf { it.size == frequencies.size } ?: Preset.FLAT.levels
-        val rawMode = prefs.getString(profileKey(profile, "spatial_mode"), null)
+        val shared = prefs.getBoolean(SHARE_SPATIAL, false)
+        val rawMode = prefs.getString(spatialKey(shared, profile, "spatial_mode"), null)
         return Tuning(bands, prefs.getInt(profileKey(profile, "preamp"), 0).coerceIn(-12, 6),
             prefs.getBoolean(profileKey(profile, "headroom"), true),
             prefs.getInt(profileKey(profile, "balance"), 0).coerceIn(-100, 100),
             spatialMode(rawMode),
-            prefs.getInt(profileKey(profile, "spatial_intensity"), 60).coerceIn(0, 100),
-            prefs.getBoolean(profileKey(profile, "spatial_enabled"), oldSpatialEnabled(rawMode)))
+            prefs.getInt(spatialKey(shared, profile, "spatial_intensity"), 60).coerceIn(0, 100),
+            prefs.getBoolean(spatialKey(shared, profile, "spatial_enabled"), oldSpatialEnabled(rawMode)))
     }
 
     fun saveTuning(
@@ -156,9 +174,7 @@ internal object NeptuneAudioLab {
             .putInt(profileKey(profile, "preamp"), value.preamp)
             .putBoolean(profileKey(profile, "headroom"), value.autoHeadroom)
             .putInt(profileKey(profile, "balance"), value.balance)
-            .putString(profileKey(profile, "spatial_mode"), value.spatialMode.name)
-            .putInt(profileKey(profile, "spatial_intensity"), value.spatialIntensity)
-            .putBoolean(profileKey(profile, "spatial_enabled"), value.spatialEnabled)
+            .writeSpatial(prefs.getBoolean(SHARE_SPATIAL, false), profile, value)
         // Explicitly adjusting a DSP control should produce an audible effect
         // even on the first visit. Editing during A/B bypass preserves bypass.
         if (activate && !prefs.getBoolean(ENABLED, false)) {

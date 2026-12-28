@@ -3,6 +3,7 @@ package dev.brahmkshatriya.echo.ui.player
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import dev.brahmkshatriya.echo.MainActivity.Companion.isAmoled
 import android.graphics.Outline
 import android.graphics.drawable.Animatable
 import android.graphics.drawable.AnimatedVectorDrawable
@@ -673,7 +674,7 @@ class PlayerFragment : Fragment() {
             adapter.onColorsUpdated()
 
             binding.run {
-                val color = if (!monet && context.isDynamic()) colors.accent else colors.background
+                val color = if (!monet && !context.isAmoled() && context.isDynamic()) colors.accent else colors.background
                 // Recoloring the artwork blur is optional; a renderer/theme
                 // failure must not stop player creation or trap app startup.
                 if (monet) {

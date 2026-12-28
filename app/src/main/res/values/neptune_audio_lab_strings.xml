@@ -84,4 +84,6 @@
     <string name="neptune_lab_spatial_dsp_active">Stereo PCM processed</string>
     <string name="neptune_lab_spatial_dsp_waiting">Waiting for stereo PCM</string>
     <string name="neptune_lab_spatial_dsp_paused">DSP bypassed or intensity zero</string>
+    <string name="neptune_lab_share_spatial">Use on all outputs</string>
+    <string name="neptune_lab_share_info">Share the spatial switch, mode and intensity across phone, headphones, Bluetooth, car and other stereo outputs. Turn off to restore individual profile settings.</string>
 </resources>

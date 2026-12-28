@@ -13,6 +13,8 @@ internal class NeptuneSpatialStage(rate: Int, config: NeptuneAudioLab.Config) {
     private val tapA = (sampleRate * 11 / 1000).coerceAtLeast(1)
     private val tapB = (sampleRate * 19 / 1000).coerceAtLeast(tapA + 1)
     private val tapC = (sampleRate * 29 / 1000).coerceAtLeast(tapB + 1)
+    private val earTap = (sampleRate * 43 / 100000).coerceAtLeast(1)
+    private var reflectionLow = 0.0
     // Allocate only after Spatial Audio is used on this stream.
     private var delay: DoubleArray? = null
     private var pos = 0
@@ -26,7 +28,7 @@ internal class NeptuneSpatialStage(rate: Int, config: NeptuneAudioLab.Config) {
     private var roomHigh = 0.0
 
     private class Params(val width: Double, val room: Double, val cross: Double,
-        val centerRoom: Double, val speakerMix: Double) {
+        val centerRoom: Double, val speakerMix: Double, val standard: Double = 0.0) {
         val off: Boolean get() = width == 0.0 && room == 0.0 && cross == 0.0 && centerRoom == 0.0
     }
 
@@ -46,8 +48,10 @@ internal class NeptuneSpatialStage(rate: Int, config: NeptuneAudioLab.Config) {
             }
             return Params(width * strength, reflection * strength, 0.0, center * strength, strength)
         }
-        // Keep the approved headphone/external-speaker DSP unchanged.
-        return Params(mode.width * strength, mode.reflections * strength, mode.crossfeed * strength, 0.0, 0.0)
+        // Keep fine control near zero and reach the full preset at 100%.
+        val mix = strength * (0.75 + 0.25 * strength)
+        return Params(mode.width * mix, mode.reflections * mix, mode.crossfeed * mix,
+            0.0, 0.0, mix)
     }
 
     private var target = params(config)
@@ -56,6 +60,8 @@ internal class NeptuneSpatialStage(rate: Int, config: NeptuneAudioLab.Config) {
     private var cross = target.cross
     private var centerRoom = target.centerRoom
     private var speakerMix = target.speakerMix
+    private var standard = target.standard
+    private var standardStep = 0.0
     private var centerStep = 0.0
     private var speakerStep = 0.0
     private var widthStep = 0.0
@@ -67,9 +73,11 @@ internal class NeptuneSpatialStage(rate: Int, config: NeptuneAudioLab.Config) {
 
     fun update(config: NeptuneAudioLab.Config) {
         val next = params(config)
-        if (next.width == target.width && next.room == target.room && next.cross == target.cross &&
+        if (next.standard == target.standard &&
+            next.width == target.width && next.room == target.room && next.cross == target.cross &&
             next.centerRoom == target.centerRoom && next.speakerMix == target.speakerMix) return
         target = next
+        standardStep = (target.standard - standard) / rampFrames
         widthStep = (target.width - width) / rampFrames
         roomStep = (target.room - room) / rampFrames
         crossStep = (target.cross - cross) / rampFrames
@@ -81,12 +89,14 @@ internal class NeptuneSpatialStage(rate: Int, config: NeptuneAudioLab.Config) {
     fun process(frame: DoubleArray) {
         if (isTransparent) return
         if (remaining > 0) {
+            standard += standardStep
             width += widthStep
             room += roomStep
             cross += crossStep
             centerRoom += centerStep
             speakerMix += speakerStep
             if (--remaining == 0) {
+                standard = target.standard
                 width = target.width
                 room = target.room
                 cross = target.cross
@@ -97,6 +107,7 @@ internal class NeptuneSpatialStage(rate: Int, config: NeptuneAudioLab.Config) {
                     // into the next activation. Off is exactly dry.
                     delay = null
                     pos = 0
+                    reflectionLow = 0.0
                     bassSide = 0.0
                     crossSide = 0.0
                     roomLow = 0.0
@@ -112,7 +123,6 @@ internal class NeptuneSpatialStage(rate: Int, config: NeptuneAudioLab.Config) {
         bassSide += bassAlpha * (side - bassSide)
         crossSide += crossAlpha * (side - crossSide)
 
-        // Keep low frequencies centered in their original stereo image.
         // Preserve the original low-frequency stereo image.
         var outSide = side + width * (side - bassSide) - cross * crossSide
 
@@ -125,7 +135,14 @@ internal class NeptuneSpatialStage(rate: Int, config: NeptuneAudioLab.Config) {
         }
         val a = if (pos >= tapA) pos - tapA else pos - tapA + history.size
         val b = if (pos >= tapB) pos - tapB else pos - tapB + history.size
-        outSide += room * 0.5 * (history[a] - history[b])
+        val early = 0.5 * (history[a] - history[b])
+        // Keep the direct vocal centered. Add a 0.43 ms differential
+        // reflection to the sides only. The mono sum cancels this signal.
+        val ear = if (pos >= earTap) pos - earTap else pos - earTap + history.size
+        reflectionLow += roomLowAlpha * (early - reflectionLow)
+        val standardFraction = standard / (standard + speakerMix).coerceAtLeast(1e-9)
+        val detail = 0.32 * (mid - history[ear]) - reflectionLow
+        outSide += room * early + detail * room * standardFraction
         var outMid = mid
         if (centerRoom > 0.0 || target.centerRoom > 0.0) {
             val c = if (pos >= tapC) pos - tapC else pos - tapC + history.size
@@ -141,13 +158,14 @@ internal class NeptuneSpatialStage(rate: Int, config: NeptuneAudioLab.Config) {
         history[pos] = mid
         if (++pos == history.size) pos = 0
 
-        // Moderate gain compensation; the existing shared peak limiter
-        // follows this stage when Auto Headroom is on.
+        // The shared stereo limiter follows this stage and balance.
         // Compact speakers need less attenuation to retain the direct vocal
         // while the limiter still catches peaks. Interpolate compensation
         // together with all parameters on route changes.
-        val gain = 1.0 / (1.0 + width * (0.45 - 0.15 * speakerMix) +
-            room * (0.35 - 0.10 * speakerMix) + centerRoom * 0.30)
+        val compactLoss = width * (0.45 - 0.15 * speakerMix) +
+            room * (0.35 - 0.10 * speakerMix) + centerRoom * 0.30
+        val standardLoss = width * 0.14 + room * 0.10
+        val gain = 1.0 / (1.0 + compactLoss + standardFraction * (standardLoss - compactLoss))
         frame[0] = (outMid + outSide) * gain
         frame[1] = (outMid - outSide) * gain
     }

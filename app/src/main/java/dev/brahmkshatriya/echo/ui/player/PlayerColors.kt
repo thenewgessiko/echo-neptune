@@ -74,7 +74,7 @@ data class PlayerColors(
                 val dominantColor = palette.run {
                     vibrantSwatch?.rgb ?: getDominantColor(0).takeIf { it != 0 }
                 } ?: return null
-                PlayerColors(default.background, dominantColor, default.onBackground)
+                default.copy(accent = dominantColor).forAmoled()
             }
         }
 
@@ -117,8 +117,28 @@ data class PlayerColors(
 
         // Old artwork colors can survive an Activity recreation in the ViewModel.
         // Consumers must always resolve Monet against their current themed context.
-        fun Context.resolvePlayerColors(artwork: PlayerColors?): PlayerColors =
-            if (isMaterialYouEnabled()) defaultPlayerColors() else artwork ?: defaultPlayerColors()
+        fun Context.resolvePlayerColors(artwork: PlayerColors?): PlayerColors {
+            val colors = if (isMaterialYouEnabled()) defaultPlayerColors() else artwork ?: defaultPlayerColors()
+            return if (isAmoled()) colors.forAmoled() else colors
+        }
+
+        private fun PlayerColors.forAmoled(): PlayerColors {
+            // Lighten dark artwork only as far as needed on the black surface.
+            fun readable(color: Int): Int {
+                val opaque = ColorUtils.setAlphaComponent(color, 255)
+                if (ColorUtils.calculateContrast(opaque, Color.BLACK) >= 4.5) return opaque
+                var low = 0f
+                var high = 1f
+                repeat(10) {
+                    val fraction = (low + high) / 2f
+                    val candidate = ColorUtils.blendARGB(opaque, Color.WHITE, fraction)
+                    if (ColorUtils.calculateContrast(candidate, Color.BLACK) >= 4.5) high = fraction
+                    else low = fraction
+                }
+                return ColorUtils.blendARGB(opaque, Color.WHITE, high)
+            }
+            return PlayerColors(Color.BLACK, readable(accent), readable(onBackground), Color.BLACK)
+        }
 
         fun getDominantColor(bitmap: Bitmap): Int {
             return Palette.from(bitmap).generate().getDominantColor(0)

@@ -224,7 +224,8 @@ internal class NeptuneAudioProcessor(
                     frame[channel] = safe
                     peak = maxOf(peak, kotlin.math.abs(safe))
                 }
-                val protect = (target ?: current).config.let { it.processing && it.tuning.autoHeadroom }
+                val protect = spatial?.isTransparent == false ||
+                    (target ?: current).config.let { it.processing && it.tuning.autoHeadroom }
                 val wanted = if (protect && peak > 0.9999) 0.9999 / peak else 1.0
                 limiterGain = if (wanted < limiterGain) wanted
                     else (limiterGain + release).coerceAtMost(wanted)
