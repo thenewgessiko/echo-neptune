@@ -18,6 +18,7 @@ import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import dev.brahmkshatriya.echo.R
 import dev.brahmkshatriya.echo.databinding.DialogPlayerAudioFxBinding
 import dev.brahmkshatriya.echo.databinding.FragmentAudioFxBinding
+import dev.brahmkshatriya.echo.playback.audio.NeptuneAudioLab
 import dev.brahmkshatriya.echo.playback.listener.EffectsListener.Companion.BASS_BOOST
 import dev.brahmkshatriya.echo.playback.listener.EffectsListener.Companion.CHANGE_PITCH
 import dev.brahmkshatriya.echo.playback.listener.EffectsListener.Companion.CUSTOM_EFFECTS
@@ -99,6 +100,7 @@ class AudioEffectsBottomSheet : BottomSheetDialogFragment() {
             speedRecycler.adapter = adapter
             adapter.submitList(List(speedRange.size) { index -> index to (index % 2 == 0) }, speed)
 
+            pitchSwitch.setOnCheckedChangeListener(null)
             pitchSwitch.isChecked = settings.getBoolean(CHANGE_PITCH, true)
             pitch.setOnClickListener {
                 pitchSwitch.isChecked = !pitchSwitch.isChecked
@@ -106,7 +108,11 @@ class AudioEffectsBottomSheet : BottomSheetDialogFragment() {
             pitchSwitch.setOnCheckedChangeListener { _, isChecked ->
                 settings.edit { putBoolean(CHANGE_PITCH, isChecked) }
             }
-            bassBoostSlider.value = settings.getInt(BASS_BOOST, 0).toFloat()
+            bassBoostSlider.clearOnChangeListeners()
+            bassBoostSlider.value = settings.getInt(BASS_BOOST, 0).coerceIn(0, 10).toFloat()
+            val lab = NeptuneAudioLab.prefs(root.context)
+            bassBoostSlider.isEnabled = !lab.getBoolean(NeptuneAudioLab.ENABLED, false) &&
+                !lab.getBoolean(NeptuneAudioLab.BYPASS, false)
             bassBoostSlider.addOnChangeListener { _, value, _ ->
                 settings.edit { putInt(BASS_BOOST, value.toInt()) }
             }

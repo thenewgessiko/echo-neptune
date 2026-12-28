@@ -9,6 +9,7 @@ import androidx.fragment.app.Fragment
 import dev.brahmkshatriya.echo.R
 import dev.brahmkshatriya.echo.databinding.FragmentAudioFxBinding
 import dev.brahmkshatriya.echo.databinding.FragmentGenericCollapsableBinding
+import dev.brahmkshatriya.echo.playback.audio.NeptuneAudioLab
 import dev.brahmkshatriya.echo.playback.listener.EffectsListener.Companion.deleteGlobalFx
 import dev.brahmkshatriya.echo.playback.listener.EffectsListener.Companion.globalFx
 import dev.brahmkshatriya.echo.ui.common.UiViewModel.Companion.applyContentInsets
@@ -60,7 +61,18 @@ class AudioEffectsFragment : Fragment() {
             return binding.root
         }
 
-        fun bind() = binding.bind(requireContext().globalFx()) { onEqualizerClicked() }
+        fun bind() {
+            binding.bind(requireContext().globalFx()) { onEqualizerClicked() }
+            val host = binding.neptuneAudioLabHost
+            host.isVisible = true
+            if (host.childCount == 0) {
+                val bassSlider = binding.bassBoostSlider
+                host.addView(NeptuneAudioLabView(requireContext()) { suppressed ->
+                    bassSlider.isEnabled = !suppressed
+                }, ViewGroup.LayoutParams(-1, -2))
+            }
+            binding.bassBoostSlider.isEnabled = !NeptuneAudioLab.resolve(requireContext()).config.suppressLegacy
+        }
 
         override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
             bind()

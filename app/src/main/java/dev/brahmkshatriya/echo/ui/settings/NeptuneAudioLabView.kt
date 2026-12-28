@@ -1,0 +1,408 @@
+package dev.brahmkshatriya.echo.ui.settings
+
+import android.animation.ValueAnimator
+import android.content.Context
+import android.content.SharedPreferences
+import android.content.res.ColorStateList
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Typeface
+import android.os.Handler
+import android.os.Looper
+import android.text.InputFilter
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
+import com.google.android.material.color.MaterialColors
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.slider.Slider
+import dev.brahmkshatriya.echo.R
+import dev.brahmkshatriya.echo.playback.audio.NeptuneAudioLab
+import kotlin.math.roundToInt
+
+/** The global Lab lives inside Settings > Player > Audio effects. */
+internal class NeptuneAudioLabView(
+    context: Context,
+    private val legacySuppressionChanged: (Boolean) -> Unit
+) : LinearLayout(context) {
+    private val prefs = NeptuneAudioLab.prefs(context)
+    private var selection = NeptuneAudioLab.resolve(context, prefs)
+    private var rendering = false
+    private val handler = Handler(Looper.getMainLooper())
+    private val themeColor get() = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface)
+    private val secondary get() = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant)
+    private val profiles = resources.getStringArray(R.array.neptune_lab_profiles)
+    private val presets = resources.getStringArray(R.array.neptune_lab_presets)
+    private val mainSwitch = MaterialSwitch(context)
+    private val bypassSwitch = MaterialSwitch(context)
+    private val smartSwitch = MaterialSwitch(context)
+    private val headroomSwitch = MaterialSwitch(context)
+    private val profileButton = button()
+    private val presetButton = button()
+    private val routeText = text("", 13f, secondary)
+    private val curve = CurveView(context)
+    private val bandSliders = mutableListOf<Slider>()
+    private val bandLabels = mutableListOf<TextView>()
+    private lateinit var preampSlider: Slider
+    private lateinit var balanceSlider: Slider
+    private lateinit var preampLabel: TextView
+    private lateinit var balanceLabel: TextView
+    private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        refresh()
+    }
+    private val poll = object : Runnable {
+        override fun run() {
+            if (!isAttachedToWindow) return
+            refresh()
+            handler.postDelayed(this, 2_000)
+        }
+    }
+
+    init {
+        orientation = VERTICAL
+        setPadding(dp(14), 0, dp(14), dp(14))
+        card {
+            heading(getString(R.string.neptune_lab_title))
+            addView(text(getString(R.string.neptune_lab_intro), 14f, secondary))
+            switchRow(getString(R.string.neptune_lab_enable), mainSwitch) {
+                prefs.edit().putBoolean(NeptuneAudioLab.ENABLED, it).apply()
+            }
+            switchRow(getString(R.string.neptune_lab_bypass), bypassSwitch) {
+                prefs.edit().putBoolean(NeptuneAudioLab.BYPASS, it).apply()
+            }
+            addView(text(getString(R.string.neptune_lab_bypass_summary), 13f, secondary))
+        }
+        card {
+            heading(getString(R.string.neptune_lab_profiles_title))
+            switchRow(getString(R.string.neptune_lab_smart), smartSwitch) {
+                prefs.edit().putBoolean(NeptuneAudioLab.SMART, it).apply()
+            }
+            addView(routeText)
+            addView(profileButton, full(top = 8))
+            profileButton.setOnClickListener {
+                val options = NeptuneAudioLab.Profile.entries
+                MaterialAlertDialogBuilder(context)
+                    .setTitle(R.string.neptune_lab_profile)
+                    .setSingleChoiceItems(profiles, selection.profile.ordinal) { dialog, which ->
+                        val live = NeptuneAudioLab.resolve(context, prefs)
+                        NeptuneAudioLab.selectProfile(prefs, live.route, options[which])
+                        dialog.dismiss()
+                    }.setNegativeButton(android.R.string.cancel, null).show()
+            }
+            addView(text(getString(R.string.neptune_lab_profile_summary), 13f, secondary))
+        }
+        card {
+            heading(getString(R.string.neptune_lab_equalizer))
+            addView(presetButton, full(top = 8))
+            presetButton.setOnClickListener { choosePreset() }
+            addView(curve, LayoutParams(-1, dp(150)).apply { topMargin = dp(8) })
+            // Two columns keep the ten individually accessible controls readable
+            // on a narrow phone, without horizontal scrolling or clipped labels.
+            for (row in 0 until 5) {
+                val line = LinearLayout(context).apply { orientation = HORIZONTAL }
+                for (column in 0..1) {
+                    val index = row * 2 + column
+                    val cell = LinearLayout(context).apply { orientation = VERTICAL }
+                    val label = text("", 14f, themeColor)
+                    val slider = slider(-12f, 12f, 1f, 0f) { value ->
+                        change { tuning ->
+                            val bands = tuning.bands.toMutableList()
+                            bands[index] = value
+                            tuning.copy(bands = bands)
+                        }
+                    }
+                    slider.contentDescription = frequencyLabel(NeptuneAudioLab.frequencies[index])
+                    bandLabels += label
+                    bandSliders += slider
+                    cell.addView(label, full())
+                    cell.addView(slider, full())
+                    line.addView(cell, LayoutParams(0, -2, 1f).apply {
+                        if (column == 1) marginStart = dp(8)
+                    })
+                }
+                addView(line, full())
+            }
+            val save = button(getString(R.string.neptune_lab_save_preset))
+            save.setOnClickListener { savePreset() }
+            addView(save, full(top = 4))
+            val delete = button(getString(R.string.neptune_lab_delete_preset), filled = false)
+            delete.setOnClickListener { deletePreset() }
+            addView(delete, full(top = 4))
+        }
+        card {
+            heading(getString(R.string.neptune_lab_gain))
+            preampLabel = text("", 15f, themeColor)
+            addView(preampLabel, full(top = 6))
+            preampSlider = slider(-12f, 6f, 1f, 0f) { change { t -> t.copy(preamp = it) } }
+            preampSlider.contentDescription = getString(R.string.neptune_lab_gain)
+            addView(preampSlider, full())
+            switchRow(getString(R.string.neptune_lab_headroom), headroomSwitch) {
+                change { t -> t.copy(autoHeadroom = it) }
+            }
+            addView(text(getString(R.string.neptune_lab_headroom_summary), 13f, secondary))
+            balanceLabel = text("", 15f, themeColor)
+            addView(balanceLabel, full(top = 12))
+            balanceSlider = slider(-100f, 100f, 5f, 0f) { change { t -> t.copy(balance = it) } }
+            balanceSlider.contentDescription = getString(R.string.neptune_lab_balance)
+            addView(balanceSlider, full())
+            val reset = button(getString(R.string.neptune_lab_reset), filled = false)
+            reset.setOnClickListener {
+                NeptuneAudioLab.saveTuning(prefs, selection.profile, NeptuneAudioLab.Tuning())
+            }
+            addView(reset, full(top = 6))
+        }
+        refresh()
+    }
+
+    private fun getString(id: Int) = context.getString(id)
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
+    private fun full(top: Int = 0) = LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) }
+
+    private fun text(value: String, size: Float, color: Int) = TextView(context).apply {
+        text = value
+        textSize = size
+        setTextColor(color)
+    }
+
+    private fun button(value: String = "", filled: Boolean = true) = MaterialButton(context).apply {
+        text = value
+        isAllCaps = false
+        minHeight = dp(48)
+        minimumHeight = dp(48)
+        insetTop = 0
+        insetBottom = 0
+        cornerRadius = dp(24)
+        if (!filled) {
+            backgroundTintList = ColorStateList.valueOf(MaterialColors.getColor(this,
+                com.google.android.material.R.attr.colorSurfaceContainerHigh))
+            setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface))
+        }
+    }
+
+    private fun card(content: LinearLayout.() -> Unit) {
+        val panel = MaterialCardView(context).apply {
+            radius = dp(24).toFloat()
+            cardElevation = 0f
+            strokeWidth = 0
+            setCardBackgroundColor(MaterialColors.getColor(this,
+                com.google.android.material.R.attr.colorSurfaceContainer))
+        }
+        val body = LinearLayout(context).apply {
+            orientation = VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            content()
+        }
+        panel.addView(body, ViewGroup.LayoutParams(-1, -2))
+        addView(panel, full(top = 10))
+    }
+
+    private fun LinearLayout.heading(value: String) {
+        addView(text(value, 20f, themeColor).apply { setTypeface(typeface, Typeface.BOLD) }, full())
+    }
+
+    private fun LinearLayout.switchRow(value: String, control: MaterialSwitch, update: (Boolean) -> Unit) {
+        val row = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(52)
+        }
+        val label = text(value, 16f, themeColor)
+        row.addView(label, LayoutParams(0, -2, 1f))
+        row.addView(control, LayoutParams(-2, -2))
+        control.contentDescription = value
+        row.setOnClickListener { control.isChecked = !control.isChecked }
+        control.setOnCheckedChangeListener { _, checked -> if (!rendering) update(checked) }
+        addView(row, full(top = 4))
+    }
+
+    private fun slider(min: Float, max: Float, step: Float, initial: Float, update: (Int) -> Unit) =
+        Slider(context).apply {
+            valueFrom = min
+            valueTo = max
+            stepSize = step
+            value = initial
+            addOnChangeListener { _, value, fromUser ->
+                if (!rendering && fromUser) update(value.roundToInt())
+            }
+        }
+
+    private fun frequencyLabel(hz: Int) = if (hz >= 1000) "${hz / 1000} kHz" else "$hz Hz"
+    private fun db(value: Int) = if (value > 0) "+$value dB" else "$value dB"
+    private fun change(update: (NeptuneAudioLab.Tuning) -> NeptuneAudioLab.Tuning) {
+        val slot = selection.profile
+        NeptuneAudioLab.saveTuning(prefs, slot, update(NeptuneAudioLab.tuning(prefs, slot)))
+    }
+
+    private fun choosePreset() {
+        val custom = NeptuneAudioLab.customNames(prefs)
+        val choices = presets.toList() + custom
+        MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.neptune_lab_preset)
+            .setItems(choices.toTypedArray()) { _, index ->
+                if (index < presets.size) change { it.copy(bands = NeptuneAudioLab.Preset.entries[index].levels) }
+                else NeptuneAudioLab.loadCustom(prefs, custom[index - presets.size])?.let { tuning ->
+                    NeptuneAudioLab.saveTuning(prefs, selection.profile, tuning)
+                }
+            }.setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    private fun savePreset() {
+        val input = EditText(context).apply {
+            hint = getString(R.string.neptune_lab_preset_name)
+            isSingleLine = true
+            filters = arrayOf(InputFilter.LengthFilter(32))
+        }
+        val container = LinearLayout(context).apply {
+            setPadding(dp(24), 0, dp(24), 0)
+            addView(input, full())
+        }
+        MaterialAlertDialogBuilder(context).setTitle(R.string.neptune_lab_save_preset)
+            .setView(container)
+            .setPositiveButton(R.string.neptune_lab_save) { _, _ ->
+                if (!NeptuneAudioLab.saveCustom(prefs, input.text.toString(), selection.config.tuning))
+                    Toast.makeText(context, R.string.neptune_lab_invalid_preset, Toast.LENGTH_SHORT).show()
+            }.setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    private fun deletePreset() {
+        val names = NeptuneAudioLab.customNames(prefs)
+        if (names.isEmpty()) {
+            Toast.makeText(context, R.string.neptune_lab_no_presets, Toast.LENGTH_SHORT).show()
+            return
+        }
+        MaterialAlertDialogBuilder(context).setTitle(R.string.neptune_lab_delete_preset)
+            .setItems(names.toTypedArray()) { _, index ->
+                NeptuneAudioLab.deleteCustom(prefs, names[index])
+            }.setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    private fun refresh() {
+        selection = NeptuneAudioLab.resolve(context, prefs)
+        val config = selection.config
+        val tuning = config.tuning
+        rendering = true
+        try {
+            mainSwitch.isChecked = config.enabled
+            bypassSwitch.isChecked = config.bypass
+            smartSwitch.isChecked = prefs.getBoolean(NeptuneAudioLab.SMART, false)
+            headroomSwitch.isChecked = tuning.autoHeadroom
+            routeText.text = selection.route?.let { context.getString(R.string.neptune_lab_route, it.label) }
+                ?: getString(R.string.neptune_lab_route_unknown)
+            profileButton.text = context.getString(R.string.neptune_lab_profile_value, profiles[selection.profile.ordinal])
+            val custom = NeptuneAudioLab.customNames(prefs).firstOrNull {
+                NeptuneAudioLab.loadCustom(prefs, it) == tuning
+            }
+            val preset = NeptuneAudioLab.Preset.entries.indexOfFirst { it.levels == tuning.bands }
+            presetButton.text = context.getString(R.string.neptune_lab_preset_value,
+                custom ?: presets.getOrNull(preset) ?: getString(R.string.neptune_lab_custom))
+            for (i in bandSliders.indices) {
+                bandLabels[i].text = "${frequencyLabel(NeptuneAudioLab.frequencies[i])}  ·  ${db(tuning.bands[i])}"
+                if (bandSliders[i].value != tuning.bands[i].toFloat()) bandSliders[i].value = tuning.bands[i].toFloat()
+            }
+            preampLabel.text = context.getString(R.string.neptune_lab_gain_value, db(tuning.preamp))
+            if (preampSlider.value != tuning.preamp.toFloat()) preampSlider.value = tuning.preamp.toFloat()
+            val balance = when {
+                tuning.balance < 0 -> context.getString(R.string.neptune_lab_left, -tuning.balance)
+                tuning.balance > 0 -> context.getString(R.string.neptune_lab_right, tuning.balance)
+                else -> getString(R.string.neptune_lab_center)
+            }
+            balanceLabel.text = context.getString(R.string.neptune_lab_balance_value, balance)
+            if (balanceSlider.value != tuning.balance.toFloat()) balanceSlider.value = tuning.balance.toFloat()
+            curve.setBands(tuning.bands)
+            legacySuppressionChanged(config.suppressLegacy)
+        } finally {
+            rendering = false
+        }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        handler.removeCallbacks(poll)
+        poll.run()
+    }
+
+    override fun onDetachedFromWindow() {
+        handler.removeCallbacks(poll)
+        prefs.unregisterOnSharedPreferenceChangeListener(listener)
+        super.onDetachedFromWindow()
+    }
+
+    private class CurveView(context: Context) : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val path = Path()
+        private var values = FloatArray(10)
+        private var target = List(10) { 0 }
+        private var animation: ValueAnimator? = null
+        private val density = resources.displayMetrics.density
+        private val primary = MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary)
+        private val muted = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant)
+        init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+
+        fun setBands(bands: List<Int>) {
+            if (target == bands) return
+            target = bands.toList()
+            animation?.cancel()
+            val initial = values.copyOf()
+            animation = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 150
+                addUpdateListener {
+                    val t = it.animatedValue as Float
+                    for (i in values.indices) values[i] = initial[i] + (target[i] - initial[i]) * t
+                    invalidate()
+                }
+                start()
+            }
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val pad = 14 * density
+            val top = pad
+            val bottom = height - 23 * density
+            val zero = (top + bottom) / 2
+            val width = (this.width - 2 * pad).coerceAtLeast(1f)
+            fun x(i: Int) = pad + width * i / 9
+            fun y(v: Float) = zero - v / 12 * (bottom - top) / 2
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = density
+            paint.color = muted
+            paint.alpha = 62
+            for (gain in listOf(-12, -6, 0, 6, 12))
+                canvas.drawLine(pad, y(gain.toFloat()), pad + width, y(gain.toFloat()), paint)
+            paint.alpha = 255
+            path.reset()
+            path.moveTo(x(0), y(values[0]))
+            for (i in 1 until values.size) {
+                val mid = (x(i - 1) + x(i)) / 2
+                path.cubicTo(mid, y(values[i - 1]), mid, y(values[i]), x(i), y(values[i]))
+            }
+            paint.color = primary
+            paint.strokeWidth = 3 * density
+            paint.strokeCap = Paint.Cap.ROUND
+            canvas.drawPath(path, paint)
+            paint.style = Paint.Style.FILL
+            for (i in values.indices) canvas.drawCircle(x(i), y(values[i]), 3.4f * density, paint)
+            paint.color = muted
+            paint.textSize = 10 * density
+            paint.textAlign = Paint.Align.CENTER
+            listOf(0 to "31", 2 to "125", 4 to "500", 6 to "2k", 9 to "16k").forEach { (i, label) ->
+                canvas.drawText(label, x(i), height - 5 * density, paint)
+            }
+        }
+
+        override fun onDetachedFromWindow() {
+            animation?.cancel()
+            super.onDetachedFromWindow()
+        }
+    }
+}

@@ -1,0 +1,163 @@
+package dev.brahmkshatriya.echo.playback.audio
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.os.Build
+import java.security.MessageDigest
+
+/** Private, global tone settings. Per-track speed/pitch and legacy FX remain separate. */
+internal object NeptuneAudioLab {
+    const val PREFS = "neptune_audio_lab"
+    const val ENABLED = "enabled"
+    const val BYPASS = "bypass"
+    const val SMART = "smart_profiles"
+    private const val MANUAL = "manual_profile"
+
+    val frequencies = listOf(31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
+
+    enum class Profile { GENERAL, PHONE, HEADPHONES, BLUETOOTH, CAR, SPEAKER }
+    enum class Preset(val levels: List<Int>) {
+        FLAT(List(10) { 0 }),
+        EDM(listOf(5, 5, 3, 0, -2, -1, 1, 3, 4, 3)),
+        DEEP_BASS(listOf(7, 6, 4, 1, 0, -1, 0, 1, 1, 0)),
+        ROCK(listOf(3, 3, 1, -1, -1, 1, 3, 3, 2, 1)),
+        POP(listOf(0, 2, 2, 1, 0, 2, 3, 2, 1, 0)),
+        VOCAL(listOf(-3, -2, -1, 0, 2, 4, 4, 2, 0, -1)),
+        ACOUSTIC(listOf(2, 2, 1, 0, 0, 1, 2, 3, 2, 1)),
+        ELECTRONIC(listOf(4, 4, 2, -1, -2, 0, 2, 4, 4, 2)),
+        CAR(listOf(3, 4, 2, -1, -1, 0, 2, 2, 1, 0))
+    }
+
+    data class Tuning(
+        val bands: List<Int> = Preset.FLAT.levels,
+        val preamp: Int = 0,
+        val autoHeadroom: Boolean = true,
+        val balance: Int = 0
+    )
+    data class Config(
+        val enabled: Boolean = false,
+        val bypass: Boolean = false,
+        val tuning: Tuning = Tuning()
+    ) {
+        val processing get() = enabled && !bypass
+        val suppressLegacy get() = enabled || bypass
+    }
+    class State {
+        @Volatile var config = Config()
+    }
+
+    data class Route(val key: String, val label: String, val suggested: Profile)
+    data class Selection(val route: Route?, val profile: Profile, val config: Config)
+
+    fun prefs(context: Context): SharedPreferences =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    private fun profile(value: String?): Profile =
+        Profile.entries.firstOrNull { it.name == value } ?: Profile.GENERAL
+
+    private fun profileKey(profile: Profile, key: String) = "${profile.name.lowercase()}_$key"
+
+    fun tuning(prefs: SharedPreferences, profile: Profile): Tuning {
+        val bands = prefs.getString(profileKey(profile, "bands"), null)
+            ?.split(",")?.mapNotNull { it.toIntOrNull()?.coerceIn(-12, 12) }
+            ?.takeIf { it.size == frequencies.size } ?: Preset.FLAT.levels
+        return Tuning(bands, prefs.getInt(profileKey(profile, "preamp"), 0).coerceIn(-12, 6),
+            prefs.getBoolean(profileKey(profile, "headroom"), true),
+            prefs.getInt(profileKey(profile, "balance"), 0).coerceIn(-100, 100))
+    }
+
+    fun saveTuning(prefs: SharedPreferences, profile: Profile, value: Tuning) {
+        prefs.edit()
+            .putString(profileKey(profile, "bands"), value.bands.joinToString(","))
+            .putInt(profileKey(profile, "preamp"), value.preamp)
+            .putBoolean(profileKey(profile, "headroom"), value.autoHeadroom)
+            .putInt(profileKey(profile, "balance"), value.balance)
+            .apply()
+    }
+
+    private const val CUSTOM_NAMES = "custom_names"
+    fun customNames(prefs: SharedPreferences) = prefs.getStringSet(CUSTOM_NAMES, emptySet())
+        .orEmpty().filter { it.isNotBlank() }.sorted()
+
+    private fun customKey(name: String) = "custom_" + MessageDigest.getInstance("SHA-256")
+        .digest(name.toByteArray()).joinToString("") { "%02x".format(it.toInt() and 255) }
+
+    fun saveCustom(prefs: SharedPreferences, name: String, tuning: Tuning): Boolean {
+        val safeName = name.trim().take(32)
+        val names = customNames(prefs).toMutableSet()
+        if (safeName.isBlank() || (safeName !in names && names.size >= 24)) return false
+        names.add(safeName)
+        val encoded = listOf(tuning.bands.joinToString(","), tuning.preamp.toString(),
+            tuning.autoHeadroom.toString(), tuning.balance.toString()).joinToString(";")
+        prefs.edit().putStringSet(CUSTOM_NAMES, names).putString(customKey(safeName), encoded).apply()
+        return true
+    }
+
+    fun loadCustom(prefs: SharedPreferences, name: String): Tuning? = runCatching {
+        val parts = prefs.getString(customKey(name), null)?.split(";") ?: return null
+        val bands = parts[0].split(",").map { it.toInt().coerceIn(-12, 12) }
+        if (bands.size != frequencies.size) return null
+        Tuning(bands, parts[1].toInt().coerceIn(-12, 6), parts[2].toBoolean(),
+            parts[3].toInt().coerceIn(-100, 100))
+    }.getOrNull()
+
+    fun deleteCustom(prefs: SharedPreferences, name: String) {
+        prefs.edit().putStringSet(CUSTOM_NAMES, customNames(prefs).toSet() - name)
+            .remove(customKey(name)).apply()
+    }
+
+    fun selectProfile(prefs: SharedPreferences, route: Route?, selected: Profile) {
+        val editor = prefs.edit()
+        if (prefs.getBoolean(SMART, false) && route != null)
+            editor.putString("route_${route.key}", selected.name)
+        else editor.putString(MANUAL, selected.name)
+        editor.apply()
+    }
+
+    fun resolve(context: Context, prefs: SharedPreferences = prefs(context)): Selection {
+        val route = currentRoute(context)
+        val manual = profile(prefs.getString(MANUAL, null))
+        val selected = if (prefs.getBoolean(SMART, false) && route != null) {
+            prefs.getString("route_${route.key}", null)?.let(::profile) ?: route.suggested
+        } else manual
+        return Selection(route, selected, Config(prefs.getBoolean(ENABLED, false),
+            prefs.getBoolean(BYPASS, false), tuning(prefs, selected)))
+    }
+
+    /** Query media routing where Android exposes it. Never guess a car from its Bluetooth name. */
+    fun currentRoute(context: Context): Route? = runCatching {
+        val manager = context.getSystemService(AudioManager::class.java) ?: return null
+        val devices = if (Build.VERSION.SDK_INT >= 33) {
+            val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
+            manager.getAudioDevicesForAttributes(attributes)
+        } else {
+            // Connected devices are not necessarily selected routes. On older
+            // Android only choose automatically when no external route exists.
+            val available = manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).toList()
+            if (available.any { it.type != AudioDeviceInfo.TYPE_BUILTIN_SPEAKER &&
+                    it.type != AudioDeviceInfo.TYPE_BUILTIN_EARPIECE }) return null
+            available.filter { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+        }
+        val device = devices.singleOrNull() ?: return null
+        val suggested = when (device.type) {
+            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> Profile.PHONE
+            AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET,
+            AudioDeviceInfo.TYPE_USB_HEADSET -> Profile.HEADPHONES
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+            AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_HEARING_AID -> Profile.BLUETOOTH
+            AudioDeviceInfo.TYPE_BLE_SPEAKER, AudioDeviceInfo.TYPE_USB_DEVICE,
+            AudioDeviceInfo.TYPE_HDMI, AudioDeviceInfo.TYPE_LINE_ANALOG -> Profile.SPEAKER
+            else -> Profile.GENERAL
+        }
+        val address = if (Build.VERSION.SDK_INT >= 28) runCatching { device.address }.getOrNull().orEmpty() else ""
+        val label = device.productName.toString().ifBlank { suggested.name }
+        val identity = "${device.type}:${address.ifBlank { label }}"
+        val key = MessageDigest.getInstance("SHA-256").digest(identity.toByteArray())
+            .joinToString("") { "%02x".format(it.toInt() and 255) }
+        Route(key, label, suggested)
+    }.getOrNull()
+}

@@ -1,15 +1,19 @@
 package dev.brahmkshatriya.echo.playback.renderer
 
 import android.content.Context
+import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.SilenceSkippingAudioProcessor
+import dev.brahmkshatriya.echo.playback.audio.NeptuneAudioLab
+import dev.brahmkshatriya.echo.playback.audio.NeptuneAudioProcessor
 
 @androidx.annotation.OptIn(UnstableApi::class)
-class RenderersFactory(
-    context: Context
+internal class RenderersFactory(
+    context: Context,
+    private val audioLab: NeptuneAudioLab.State
 ) : DefaultRenderersFactory(context) {
 
     override fun buildAudioSink(
@@ -30,7 +34,8 @@ class RenderersFactory(
             .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
             .setAudioProcessorChain(
                 DefaultAudioSink.DefaultAudioProcessorChain(
-                    emptyArray(), silenceSkippingAudioProcessor, SonicAudioProcessor()
+                    arrayOf<AudioProcessor>(NeptuneAudioProcessor(audioLab)),
+                    silenceSkippingAudioProcessor, SonicAudioProcessor()
                 )
             )
             .build()

@@ -23,7 +23,8 @@ import kotlin.math.roundToInt
 class EffectsListener(
     private val exoPlayer: ExoPlayer,
     private val context: Context,
-    private val audioSessionFlow: MutableStateFlow<Int>
+    private val audioSessionFlow: MutableStateFlow<Int>,
+    private var suppressLegacyTone: Boolean = false
 ) : Player.Listener {
 
     init {
@@ -40,10 +41,16 @@ class EffectsListener(
         oldSettings = current
         current.registerOnSharedPreferenceChangeListener(listener)
         applyPlayback(current)
-        effects.applySettings(current)
+        effects.applySettings(current, suppressLegacyTone)
     }
 
     private fun createEffects() = Effects(exoPlayer.audioSessionId)
+
+    fun setLegacyToneSuppressed(suppressed: Boolean) {
+        if (suppressLegacyTone == suppressed) return
+        suppressLegacyTone = suppressed
+        effects.applySettings(oldSettings, suppressLegacyTone)
+    }
 
     private fun applyPlayback(settings: SharedPreferences) {
         val index = settings.getInt(PLAYBACK_SPEED, speedRange.indexOf(1f))
@@ -62,7 +69,7 @@ class EffectsListener(
         audioSessionFlow.value = audioSessionId
         if (audioSessionId > 0) context.broadcastAudioSession()
         effects = createEffects()
-        effects.applySettings(oldSettings)
+        effects.applySettings(oldSettings, suppressLegacyTone)
     }
 
     class Effects(sessionId: Int) {
@@ -96,8 +103,8 @@ class EffectsListener(
             }
         }
 
-        fun applySettings(settings: SharedPreferences) {
-            applyBassBoost(settings.getInt(BASS_BOOST, 0))
+        fun applySettings(settings: SharedPreferences, suppressed: Boolean = false) {
+            applyBassBoost(if (suppressed) 0 else settings.getInt(BASS_BOOST, 0))
         }
     }
 

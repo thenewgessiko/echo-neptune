@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="neptune_lab_player_summary">Neptune Audio Lab and global audio effects</string>
+    <string name="neptune_lab_title">Neptune Audio Lab</string>
+    <string name="neptune_lab_intro">10-band equalizer for local playback. The original Bass Boost is suspended while the Lab or Bypass is enabled.</string>
+    <string name="neptune_lab_enable">Enable Audio Lab</string>
+    <string name="neptune_lab_bypass">Bypass tone effects</string>
+    <string name="neptune_lab_bypass_summary">Compare with original audio. Does not change speed, pitch or system audio effects.</string>
+    <string name="neptune_lab_profiles_title">Audio profiles</string>
+    <string name="neptune_lab_smart">Smart Audio Profiles</string>
+    <string name="neptune_lab_profile">Audio profile</string>
+    <string name="neptune_lab_profile_summary">With Smart Profiles enabled, choosing a profile assigns it to the current recognized output. Choose Car for your car Bluetooth or USB route. Unrecognized or older routes use the manual profile.</string>
+    <string name="neptune_lab_route">Audio output: %1$s</string>
+    <string name="neptune_lab_route_unknown">Audio route not identifiable · manual profile</string>
+    <string name="neptune_lab_profile_value">Profile: %1$s</string>
+    <string name="neptune_lab_equalizer">10-band equalizer</string>
+    <string name="neptune_lab_preset">Select preset</string>
+    <string name="neptune_lab_preset_value">Preset: %1$s</string>
+    <string name="neptune_lab_custom">Custom</string>
+    <string name="neptune_lab_save_preset">Save custom preset</string>
+    <string name="neptune_lab_delete_preset">Delete custom preset</string>
+    <string name="neptune_lab_preset_name">Preset name</string>
+    <string name="neptune_lab_save">Save</string>
+    <string name="neptune_lab_invalid_preset">Enter a name. Up to 24 custom presets can be saved.</string>
+    <string name="neptune_lab_no_presets">No custom presets saved.</string>
+    <string name="neptune_lab_gain">Preamp and balance</string>
+    <string name="neptune_lab_gain_value">Preamp: %1$s</string>
+    <string name="neptune_lab_headroom">Auto Headroom</string>
+    <string name="neptune_lab_headroom_summary">Compensates EQ boosts and controls peaks to reduce clipping. PCM processing may disable audio offload while the Lab is on.</string>
+    <string name="neptune_lab_balance">Stereo balance</string>
+    <string name="neptune_lab_balance_value">Stereo balance: %1$s</string>
+    <string name="neptune_lab_left">Left %1$d%%</string>
+    <string name="neptune_lab_right">Right %1$d%%</string>
+    <string name="neptune_lab_center">Center</string>
+    <string name="neptune_lab_reset">Reset current profile</string>
+    <string-array name="neptune_lab_profiles">
+        <item>General</item>
+        <item>Phone</item>
+        <item>Headphones</item>
+        <item>Bluetooth</item>
+        <item>Car</item>
+        <item>External speaker</item>
+    </string-array>
+    <string-array name="neptune_lab_presets">
+        <item>Flat</item>
+        <item>EDM</item>
+        <item>Deep Bass</item>
+        <item>Rock</item>
+        <item>Pop</item>
+        <item>Vocal</item>
+        <item>Acoustic</item>
+        <item>Electronic</item>
+        <item>Car Audio</item>
+    </string-array>
+</resources>
