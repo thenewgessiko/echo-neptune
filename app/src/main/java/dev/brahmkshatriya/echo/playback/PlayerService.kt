@@ -207,12 +207,14 @@ class PlayerService : MediaLibraryService() {
         if (previous === target) return
         mutePause?.close()
         mutePause = null
+        sharedListeners.filterIsInstance<PlayerEventListener>().forEach { it.detach() }
         sharedListeners.forEach { previous.removeListener(it) }
         try {
             session.setPlayer(target)
         } catch (e: Exception) {
             // Recover listener ownership if MediaSession rejected the replacement.
             sharedListeners.forEach { session.player.addListener(it) }
+            sharedListeners.filterIsInstance<PlayerEventListener>().forEach { it.onIsPlayingChanged(session.player.isPlaying) }
             attachMutePause()
             throw e
         }
@@ -230,6 +232,7 @@ class PlayerService : MediaLibraryService() {
             // Preserve the established Cast behavior when no local fade occurs.
             sharedListeners.filterIsInstance<PlayerEventListener>().forEach {
                 it.onMediaItemTransition(target.currentMediaItem, Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
+                it.onIsPlayingChanged(target.isPlaying)
             }
         }
     }
@@ -309,6 +312,7 @@ class PlayerService : MediaLibraryService() {
 
     override fun onDestroy() {
         destroying = true
+        sharedListeners.filterIsInstance<PlayerEventListener>().forEach { it.detach() }
         mutePause?.close()
         mutePause = null
         crossfade?.close()

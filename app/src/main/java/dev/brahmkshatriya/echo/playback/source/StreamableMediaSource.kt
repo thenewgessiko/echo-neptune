@@ -80,6 +80,11 @@ class StreamableMediaSource(
             val server = serv.getOrNull()
             state.servers[new.mediaId] = serv
             state.serverChanged.emit(Unit)
+            serv.exceptionOrNull()?.let { failure ->
+                if (failure is CancellationException) throw failure
+                if (prepareGeneration == generation) error = failure
+                return@launch
+            }
             val sources = server?.sources
             val resolvedSource = runCatching { when (sources?.size) {
                 0, null -> factories.create(new, -1, null)
@@ -117,7 +122,7 @@ class StreamableMediaSource(
                 runCatching {
                     prepareChildSource(null, resolvedSource)
                 }.getOrElse {
-                    it.printStackTrace()
+                    if (prepareGeneration == generation) error = it
                 }
             }
         }
