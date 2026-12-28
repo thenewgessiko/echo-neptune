@@ -85,6 +85,43 @@ class PlayerService : MediaLibraryService() {
     private var switching = false
     private var destroying = false
     private var stopAtEnd: () -> Boolean = { false }
+    private val metrics = NeptuneDiagnostics()
+    private var nextSample = 0L
+    private var trimUntil = 0L
+    private val power by lazy { getSystemService(android.os.PowerManager::class.java) }
+
+    // Sample on player events only. Never block the playback thread on disk stats.
+    private fun sampleResources() {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (destroying || now < nextSample) return
+        nextSample = now + 60_000L
+        metrics.powerSave = power?.isPowerSaveMode == true
+        scope.launch {
+            val sample = runCatching {
+                cache.cacheSpace / 1048576L to app.cacheDir.usableSpace / 1048576L
+            }.getOrNull() ?: return@launch
+            kotlinx.coroutines.withContext(Dispatchers.Main) {
+                if (!destroying) {
+                    metrics.cacheMiB = sample.first
+                    metrics.freeMiB = sample.second
+                    refreshPlaylistPreload()
+                }
+            }
+        }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (destroying || !::localDeck.isInitialized) return
+        // UI_HIDDEN alone is normal for a music player.
+        if (level in 10..15 || level >= 40) {
+            metrics.trims++
+            trimUntil = android.os.SystemClock.elapsedRealtime() + 30_000L
+            crossfade?.trimStandby()
+            refreshPlaylistPreload()
+        }
+    }
+
     private val labState = NeptuneAudioLab.State()
     private val labPrefs by lazy { NeptuneAudioLab.prefs(this) }
     private var labRouteJob: Job? = null
@@ -125,6 +162,10 @@ class PlayerService : MediaLibraryService() {
     @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
+        NeptuneDiagnostics.session = metrics
+        metrics.running = true
+        metrics.lowRam = getSystemService(android.app.ActivityManager::class.java)?.isLowRamDevice == true
+        metrics.cacheLimitMiB = app.settings.getInt(CACHE_SIZE, 250).coerceIn(1, 16384)
         labPrefs.registerOnSharedPreferenceChangeListener(labListener)
         refreshAudioLab()
         setListener(MediaSessionServiceListener(this, getPendingIntent(this)))
@@ -160,6 +201,7 @@ class PlayerService : MediaLibraryService() {
         setMediaNotificationProvider(notificationProvider)
 
         mediaSession = session
+        sampleResources()
         attachMutePause()
         crossfade = NeptuneCrossfade(
             app.settings,
@@ -237,6 +279,10 @@ class PlayerService : MediaLibraryService() {
             throw e
         }
         sharedListeners.forEach { target.addListener(it) }
+        metrics.buffering(target === localDeck.player && target.playWhenReady &&
+            target.playbackState == Player.STATE_BUFFERING)
+        refreshAudioLab()
+        if (!crossfadePromotion) crossfade?.playbackChanged()
         attachMutePause()
         refreshPlaylistPreload()
         // The standby was already prepared/playing before it acquired the
@@ -323,6 +369,7 @@ class PlayerService : MediaLibraryService() {
         val resources = decks[deck] ?: return
         detachFocus(deck)
         decks.remove(deck)
+        metrics.decks = decks.size
         resources.scope.cancel()
         runCatching { deck.exo.removeListener(resources.effects) }
         runCatching { resources.effects.close() }
@@ -332,6 +379,9 @@ class PlayerService : MediaLibraryService() {
 
     override fun onDestroy() {
         destroying = true
+        metrics.buffering(false)
+        metrics.running = false
+        metrics.preloadMs = 0L
         labRouteJob?.cancel()
         labRouteJob = null
         labPrefs.unregisterOnSharedPreferenceChangeListener(labListener)
@@ -372,7 +422,8 @@ class PlayerService : MediaLibraryService() {
             if (previous.nativeSpatializationAllowed != next.nativeSpatializationAllowed)
                 applyNativeSpatializationPolicy()
         }
-        val followRoute = followsAudioRoute(next)
+        val followRoute = followsAudioRoute(next) && ::localDeck.isInitialized &&
+            mediaSession?.player === localDeck.player && localDeck.exo.isPlaying
         if (!followRoute) {
             labRouteJob?.cancel()
             labRouteJob = null
@@ -458,9 +509,13 @@ class PlayerService : MediaLibraryService() {
             player.getMediaItemAt(next).mediaMetadata.extras?.containsKey("state") == true
         val target = when {
             !eligible || app.networkFlow.value == NetworkConnection.NotConnected -> C.TIME_UNSET
+            android.os.SystemClock.elapsedRealtime() < trimUntil -> C.TIME_UNSET
+            metrics.freeMiB in 0L..255L -> C.TIME_UNSET
+            metrics.powerSave || metrics.lowRam -> 1_500_000L
             app.isUnmetered -> 6_000_000L
             else -> 3_000_000L
         }
+        metrics.preloadMs = target.coerceAtLeast(0L) / 1000L
         decks.keys.toList().forEach { deck ->
             val duration = if (deck === owner) target else C.TIME_UNSET
             if (deck.exo.preloadConfiguration.targetPreloadDurationUs != duration) {
@@ -507,10 +562,27 @@ class PlayerService : MediaLibraryService() {
             val effects = EffectsListener(exo, this, localState.session, labState.config.suppressLegacy)
             val resources = DeckResources(localState, deckScope, effects, ownsNativeFocus = ownsFocus)
             decks[deck] = resources
+            metrics.decks = decks.size
             exo.addListener(effects)
             exo.addListener(object : Player.Listener {
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    if (!destroying && ::localDeck.isInitialized && deck === localDeck &&
+                        mediaSession?.player === deck.player) {
+                        metrics.errors++
+                        metrics.lastErrorCode = error.errorCode
+                    }
+                }
+
                 override fun onEvents(player: Player, events: Player.Events) {
-                    if (::localDeck.isInitialized && deck === localDeck) {
+                    if (!destroying && ::localDeck.isInitialized && deck === localDeck) {
+                        metrics.buffering(mediaSession?.player === deck.player && player.playWhenReady &&
+                            player.playbackState == Player.STATE_BUFFERING)
+                        if (events.contains(Player.EVENT_IS_PLAYING_CHANGED)) {
+                            crossfade?.playbackChanged()
+                            if (player.isPlaying) sampleResources()
+                        } else if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) {
+                            sampleResources()
+                        }
                         refreshPlaylistPreload()
                         if (events.contains(Player.EVENT_IS_PLAYING_CHANGED) &&
                             followsAudioRoute(labState.config)) {

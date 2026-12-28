@@ -83,6 +83,8 @@ internal class NeptuneCrossfade(
             if (!closed && (durationMs(settings) > 0 || pending != null || fade != null)) {
                 val imminent = pending?.let { it.starting || remaining(it.plan.owner) <= it.plan.length + 500L } == true
                 val owner = current()
+                // Resume from the player event instead of polling throughout a pause.
+                if (pending == null && fade == null && owner?.exo?.isPlaying != true) return
                 val delay = when {
                     fade != null || imminent -> 20L
                     owner == null || !owner.exo.isPlaying || !canUse() -> 750L
@@ -92,6 +94,17 @@ internal class NeptuneCrossfade(
                 handler.postDelayed(this, delay)
             }
         }
+    }
+
+    fun playbackChanged() {
+        if (closed || durationMs(settings) == 0L) return
+        handler.removeCallbacks(tick)
+        handler.post(tick)
+    }
+
+    fun trimStandby() {
+        retryAfter = SystemClock.elapsedRealtime() + 30_000L
+        if (pending?.starting == false) dropPending()
     }
 
     fun refresh() {
@@ -120,6 +133,7 @@ internal class NeptuneCrossfade(
         // against releasing the session player if a platform callback fails.
         if (current() !== p.incoming) {
             if (current() === p.plan.owner) runCatching { p.plan.owner.exo.setPauseAtEndOfMediaItems(false) }
+            NeptuneDiagnostics.session.discarded++
             release(p.incoming)
         }
     }
@@ -191,7 +205,11 @@ internal class NeptuneCrossfade(
             !p.isPlaying || !compatible(plan.owner, plan.length)) return false
         val old = p.currentMediaItem?.key() ?: return false
         if (!same(old, plan.old) || !same(p.getMediaItemAt(plan.nextIndex).key(), plan.next)) return false
-        if (fullQueue && !queue(plan.owner).zip(plan.order).all { same(it.first, it.second) }) return false
+        if (fullQueue) {
+            for (index in plan.order.indices) {
+                if (!same(p.getMediaItemAt(index).key(), plan.order[index])) return false
+            }
+        }
         return true
     }
 
@@ -212,6 +230,7 @@ internal class NeptuneCrossfade(
         val plan = Plan(owner, index, next, oldKey, nextKey, queue(owner),
             p.shuffleModeEnabled, p.repeatMode, duration)
         val candidate = try { createStandby() } catch (_: Exception) { block(plan); return }
+        NeptuneDiagnostics.session.prepared++
         pending = Pending(plan, candidate, p.currentTimeline)
         candidate.exo.volume = 0f
         candidate.exo.playWhenReady = false
@@ -284,6 +303,7 @@ internal class NeptuneCrossfade(
             old.setPauseAtEndOfMediaItems(false)
             block(plan); dropPending(); return
         }
+        NeptuneDiagnostics.session.promoted++
         fade = state
         pending = null
         // User pause, seek, skip or decoder errors abort the old deck promptly.

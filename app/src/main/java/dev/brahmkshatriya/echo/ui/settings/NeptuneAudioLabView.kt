@@ -26,6 +26,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.slider.Slider
 import dev.brahmkshatriya.echo.R
+import dev.brahmkshatriya.echo.playback.NeptuneDiagnostics
 import dev.brahmkshatriya.echo.playback.audio.NeptuneAudioLab
 import dev.brahmkshatriya.echo.utils.ui.prefs.NeptunePreferencePicker
 import kotlin.math.roundToInt
@@ -207,6 +208,22 @@ internal class NeptuneAudioLabView(
                 NeptuneAudioLab.saveTuning(prefs, selection.profile, NeptuneAudioLab.Tuning())
             }
             addView(reset, full(top = 6))
+        }
+        card {
+            val title = getString(R.string.neptune_diagnostics_title)
+            val open = button(title, filled = false)
+            open.setOnClickListener {
+                val report = NeptuneDiagnostics.session.report(NeptuneAudioLab.resolve(context, prefs))
+                MaterialAlertDialogBuilder(context)
+                    .setTitle(title)
+                    .setMessage(report)
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(android.R.string.copy) { _, _ ->
+                        val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                        clipboard?.setPrimaryClip(android.content.ClipData.newPlainText(title, report))
+                    }.show()
+            }
+            addView(open, full())
         }
         refresh()
     }
