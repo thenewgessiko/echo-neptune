@@ -1,6 +1,7 @@
 package dev.brahmkshatriya.echo.ui.settings.update
 
 import android.app.Application
+import android.os.SystemClock
 import android.content.Context
 import android.widget.Toast
 import android.view.View
@@ -21,6 +22,7 @@ import java.io.File
 import java.lang.ref.WeakReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,6 +57,7 @@ class NeptuneAppUpdateViewModel(application: Application) : AndroidViewModel(app
     private var checkJob: Job? = null
     private var downloadJob: Job? = null
     private var manualRequested = false
+    private var manualStartedAt = 0L
     private val mutableManualChecking = MutableStateFlow(false)
     val manualChecking = mutableManualChecking.asStateFlow()
     private var updateAnchor: WeakReference<View>? = null
@@ -78,6 +81,7 @@ class NeptuneAppUpdateViewModel(application: Application) : AndroidViewModel(app
             return
         }
         if (manual) {
+            if (!manualRequested) manualStartedAt = SystemClock.elapsedRealtime()
             manualRequested = true
             mutableManualChecking.value = true
         }
@@ -90,7 +94,23 @@ class NeptuneAppUpdateViewModel(application: Application) : AndroidViewModel(app
         checkJob = viewModelScope.launch {
             try {
                 val repo = context.getString(R.string.app_github_repo)
-                val latest = NeptuneStableUpdater.fetchLatest(repo, context = context)
+                val startedManually = manualRequested
+                var latest = NeptuneStableUpdater.fetchLatest(
+                    repo, context = context, forceNetwork = startedManually
+                )
+                // If a manual tap joined a background lookup, obtain fresh
+                // metadata rather than reporting a potentially cached result.
+                if (!startedManually && manualRequested) {
+                    latest = NeptuneStableUpdater.fetchLatest(
+                        repo, context = context, forceNetwork = true
+                    )
+                }
+                // A short visual minimum prevents a successful fast request
+                // from flashing the inline indicator for a single frame.
+                if (manualRequested) {
+                    val remaining = 350L - (SystemClock.elapsedRealtime() - manualStartedAt)
+                    if (remaining > 0) delay(remaining)
+                }
                 if (latest == null || !NeptuneStableUpdater.isNewer(latest.tag, BuildConfig.VERSION_NAME)) {
                     mutableState.value = State.Current(latest?.tag)
                     if (manualRequested) banner(context.getString(R.string.neptune_app_no_updates_short))

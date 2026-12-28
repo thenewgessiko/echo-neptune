@@ -1,5 +1,6 @@
 package dev.brahmkshatriya.echo.ui.extensions
 
+import android.os.SystemClock
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -34,6 +35,7 @@ import dev.brahmkshatriya.echo.utils.NeptuneGithubReleaseLookup
 import dev.brahmkshatriya.echo.utils.NeptuneUpdatePreferences
 import dev.brahmkshatriya.echo.ui.settings.update.NeptuneAppUpdateViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -125,6 +127,7 @@ class ExtensionsViewModel(
         if (installPromptFlow.value != null || manualImportMutex.isLocked) return@launch
         if (!force && !shouldCheckForExtensionUpdates()) return@launch
         if (force && mutableManualExtensionChecking.value) return@launch
+        val manualStartedAt = SystemClock.elapsedRealtime()
         if (force) mutableManualExtensionChecking.value = true
         var locked = false
         try {
@@ -157,7 +160,7 @@ class ExtensionsViewModel(
                     completed = false
                     break
                 }
-                when (updateExt(extension)) {
+                when (updateExt(extension, forceNetwork = force)) {
                     ExtensionUpdateResult.CURRENT -> Unit
                     ExtensionUpdateResult.UPDATED -> updated = true
                     ExtensionUpdateResult.FAILED -> failed = true
@@ -165,9 +168,15 @@ class ExtensionsViewModel(
             }
             if (completed && !failed && !manualImportMutex.isLocked && installPromptFlow.value == null) {
                 app.context.saveToCache("last_extension_update_check", System.currentTimeMillis())
-                if (force) message(app.context.getString(
-                    if (updated) R.string.neptune_extension_checked else R.string.neptune_extensions_no_updates_short
-                ))
+                if (force) {
+                    // Show the actual request's indicator long enough to avoid
+                    // a one-frame flash on very fast successful checks.
+                    val remaining = 350L - (SystemClock.elapsedRealtime() - manualStartedAt)
+                    if (remaining > 0) delay(remaining)
+                    message(app.context.getString(
+                        if (updated) R.string.neptune_extension_checked else R.string.neptune_extensions_no_updates_short
+                    ))
+                }
             }
         } catch (cancel: CancellationException) {
             throw cancel
@@ -228,9 +237,11 @@ class ExtensionsViewModel(
 
     private enum class ExtensionUpdateResult { CURRENT, UPDATED, FAILED }
 
-    private suspend fun updateExt(ext: Extension<*>, show: Boolean = false): ExtensionUpdateResult {
+    private suspend fun updateExt(
+        ext: Extension<*>, show: Boolean = false, forceNetwork: Boolean = false
+    ): ExtensionUpdateResult {
         return try {
-            val file = getExtensionUpdate(ext, show) ?: return ExtensionUpdateResult.CURRENT
+            val file = getExtensionUpdate(ext, show, forceNetwork) ?: return ExtensionUpdateResult.CURRENT
             // Serialize the short install phase with explicit .eapk imports, not
             // the HTTP request. A pending manual import always takes precedence.
             val locked = manualImportMutex.tryLock()
@@ -256,7 +267,7 @@ class ExtensionsViewModel(
     fun update(extension: Extension<*>) = viewModelScope.launch {
         if (manualImportMutex.isLocked || installPromptFlow.value != null) return@launch
         try {
-            extensionUpdateMutex.withLock { updateExt(extension, true) }
+            extensionUpdateMutex.withLock { updateExt(extension, show = true, forceNetwork = true) }
         } catch (limited: NeptuneGithubReleaseLookup.RateLimited) {
             rateLimitBanner(limited)
         }
@@ -366,12 +377,13 @@ class ExtensionsViewModel(
     private val client = OkHttpClient()
     private suspend fun getExtensionUpdate(
         extension: Extension<*>,
-        show: Boolean = false
+        show: Boolean = false,
+        forceNetwork: Boolean = false
     ): File? {
         val currentVersion = extension.version
         val updateUrl = extension.metadata.updateUrl ?: return null
         val url = runCatching {
-            getUpdateFileUrl(currentVersion, updateUrl, client, app.context).getOrThrow()
+            getUpdateFileUrl(currentVersion, updateUrl, client, app.context, forceNetwork).getOrThrow()
         }.getOrElse {
             if (it is CancellationException) throw it
             NeptuneGithubReleaseLookup.rateLimitIn(it)?.let { limited -> throw limited }

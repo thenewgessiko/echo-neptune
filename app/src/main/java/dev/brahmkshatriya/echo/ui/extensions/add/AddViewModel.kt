@@ -107,7 +107,7 @@ class AddViewModel(
         val files = mutableListOf<File>()
         for (item in selected) {
             addingFlow.value = AddState.Downloading(item)
-            val result = getUpdateFileUrl("", item.updateUrl, client, app.context)
+            val result = getUpdateFileUrl("", item.updateUrl, client, app.context, forceNetwork = true)
             val error = result.exceptionOrNull()
             if (error != null) {
                 val limited = NeptuneGithubReleaseLookup.rateLimitIn(error)

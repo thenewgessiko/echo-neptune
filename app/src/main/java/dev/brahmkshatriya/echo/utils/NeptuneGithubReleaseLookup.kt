@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.CacheControl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -62,7 +63,8 @@ object NeptuneGithubReleaseLookup {
     }
 
     suspend fun latest(
-        repo: String, client: OkHttpClient, context: Context? = null
+        repo: String, client: OkHttpClient, context: Context? = null,
+        forceNetwork: Boolean = false
     ): AppUpdater.GithubReleaseResponse? = withContext(Dispatchers.IO) {
         require(Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$").matches(repo))
         val key = repo.lowercase(Locale.ROOT)
@@ -74,12 +76,19 @@ object NeptuneGithubReleaseLookup {
             }
             if (blockedUntil > now) throw RateLimited(blockedUntil)
             val monotonicNow = SystemClock.elapsedRealtime()
-            cache[key]?.takeIf { monotonicNow - it.time in 0 until CACHE_TTL }
-                ?.let { return@withLock it.result }
+            // Only background checks may reuse cached release metadata.
+            // A deliberate manual check always consults GitHub, unless the
+            // shared rate-limit gate above explicitly prevents it.
+            if (!forceNetwork) {
+                cache[key]?.takeIf { monotonicNow - it.time in 0 until CACHE_TTL }
+                    ?.let { return@withLock it.result }
+            }
 
             val request = Request.Builder()
                 .url("https://api.github.com/repos/$repo/releases/latest")
-                .header("Accept", "application/vnd.github+json").build()
+                .header("Accept", "application/vnd.github+json")
+                .apply { if (forceNetwork) cacheControl(CacheControl.FORCE_NETWORK) }
+                .build()
             val release = client.newCall(request).await().use { response ->
                 val received = System.currentTimeMillis()
                 val remaining = response.header("X-RateLimit-Remaining")

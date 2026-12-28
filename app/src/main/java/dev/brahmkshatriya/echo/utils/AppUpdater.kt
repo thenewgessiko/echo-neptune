@@ -80,11 +80,12 @@ object AppUpdater {
         currentVersion: String,
         updateUrl: String,
         client: OkHttpClient,
-        context: Context? = null
+        context: Context? = null,
+        forceNetwork: Boolean = false
     ) = run {
         val (user, repo) = githubRegex.find(updateUrl)?.destructured
             ?: throw Exception("Invalid Github URL")
-        val res = NeptuneGithubReleaseLookup.latest("$user/$repo", client, context)
+        val res = NeptuneGithubReleaseLookup.latest("$user/$repo", client, context, forceNetwork)
             ?: throw java.io.IOException("No published extension release found")
         if (res.tagName != currentVersion) {
             res.assets.sortedByDescending {
@@ -189,11 +190,12 @@ object AppUpdater {
         currentVersion: String,
         updateUrl: String,
         client: OkHttpClient,
-        context: Context? = null
+        context: Context? = null,
+        forceNetwork: Boolean = false
     ) = runIOCatching {
         if (updateUrl.isEmpty()) return@runIOCatching null
         if (updateUrl.startsWith("https://api.github.com/repos/")) {
-            getGithubUpdateUrl(currentVersion, updateUrl, client, context)
+            getGithubUpdateUrl(currentVersion, updateUrl, client, context, forceNetwork)
         } else {
             throw Exception("Unsupported update url")
         }

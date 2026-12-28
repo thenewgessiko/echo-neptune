@@ -44,10 +44,11 @@ object NeptuneStableUpdater {
     }
 
     suspend fun fetchLatest(
-        repo: String, http: OkHttpClient = client, context: Context? = null
+        repo: String, http: OkHttpClient = client, context: Context? = null,
+        forceNetwork: Boolean = false
     ): Release? = withContext(Dispatchers.IO) {
         require(repo.equals("thenewgessiko/echo-neptune", true))
-        val release = NeptuneGithubReleaseLookup.latest(repo, http, context) ?: return@withContext null
+        val release = NeptuneGithubReleaseLookup.latest(repo, http, context, forceNetwork) ?: return@withContext null
         check(!release.draft && !release.prerelease && parts(release.tagName, stablePattern) != null) {
             "Latest release is not a valid Stable release"
         }
