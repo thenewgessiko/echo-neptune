@@ -340,7 +340,7 @@ internal class NeptuneAudioLabView(
     private class CurveView(context: Context) : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val path = Path()
-        private var values = FloatArray(10)
+        private val curveValues = FloatArray(10)
         private var target = List(10) { 0 }
         private var animation: ValueAnimator? = null
         private val density = resources.displayMetrics.density
@@ -352,12 +352,12 @@ internal class NeptuneAudioLabView(
             if (target == bands) return
             target = bands.toList()
             animation?.cancel()
-            val initial = values.copyOf()
+            val initial = curveValues.copyOf()
             animation = ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = 150
                 addUpdateListener {
                     val t = it.animatedValue as Float
-                    for (i in values.indices) values[i] = initial[i] + (target[i] - initial[i]) * t
+                    for (i in curveValues.indices) curveValues[i] = initial[i] + (target[i] - initial[i]) * t
                     invalidate()
                 }
                 start()
@@ -381,17 +381,17 @@ internal class NeptuneAudioLabView(
                 canvas.drawLine(pad, y(gain.toFloat()), pad + width, y(gain.toFloat()), paint)
             paint.alpha = 255
             path.reset()
-            path.moveTo(x(0), y(values[0]))
-            for (i in 1 until values.size) {
+            path.moveTo(x(0), y(curveValues[0]))
+            for (i in 1 until curveValues.size) {
                 val mid = (x(i - 1) + x(i)) / 2
-                path.cubicTo(mid, y(values[i - 1]), mid, y(values[i]), x(i), y(values[i]))
+                path.cubicTo(mid, y(curveValues[i - 1]), mid, y(curveValues[i]), x(i), y(curveValues[i]))
             }
             paint.color = primary
             paint.strokeWidth = 3 * density
             paint.strokeCap = Paint.Cap.ROUND
             canvas.drawPath(path, paint)
             paint.style = Paint.Style.FILL
-            for (i in values.indices) canvas.drawCircle(x(i), y(values[i]), 3.4f * density, paint)
+            for (i in curveValues.indices) canvas.drawCircle(x(i), y(curveValues[i]), 3.4f * density, paint)
             paint.color = muted
             paint.textSize = 10 * density
             paint.textAlign = Paint.Align.CENTER
