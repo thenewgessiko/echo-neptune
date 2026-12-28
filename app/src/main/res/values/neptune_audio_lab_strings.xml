@@ -2,10 +2,10 @@
 <resources>
     <string name="neptune_lab_player_summary">Neptune Audio Lab and global audio effects</string>
     <string name="neptune_lab_title">Neptune Audio Lab</string>
-    <string name="neptune_lab_intro">10-band equalizer for local playback. The original Bass Boost is suspended while the Lab or Bypass is enabled.</string>
+    <string name="neptune_lab_intro">Ten-band equalizer for local playback. Legacy Bass Boost is suspended only while Audio Lab is enabled. Adjusting an effect automatically enables Audio Lab.</string>
     <string name="neptune_lab_enable">Enable Audio Lab</string>
-    <string name="neptune_lab_bypass">Bypass tone effects</string>
-    <string name="neptune_lab_bypass_summary">Compare with original audio. Does not change speed, pitch or system audio effects.</string>
+    <string name="neptune_lab_bypass">Audio Lab bypass</string>
+    <string name="neptune_lab_bypass_summary">Compare audio with and without Audio Lab. Available only when Audio Lab is enabled. Does not change speed, pitch or system audio effects.</string>
     <string name="neptune_lab_profiles_title">Audio profiles</string>
     <string name="neptune_lab_smart">Smart Audio Profiles</string>
     <string name="neptune_lab_profile">Audio profile</string>
@@ -28,6 +28,7 @@
     <string name="neptune_lab_headroom">Auto Headroom</string>
     <string name="neptune_lab_headroom_summary">Compensates EQ boosts and controls peaks to reduce clipping. PCM processing may disable audio offload while the Lab is on.</string>
     <string name="neptune_lab_balance">Stereo balance</string>
+    <string name="neptune_lab_balance_summary">Adjust the left and right channels of stereo tracks. System mono audio may merge them.</string>
     <string name="neptune_lab_balance_value">Stereo balance: %1$s</string>
     <string name="neptune_lab_left">Left %1$d%%</string>
     <string name="neptune_lab_right">Right %1$d%%</string>

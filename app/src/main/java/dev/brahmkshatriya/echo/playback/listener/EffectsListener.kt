@@ -32,16 +32,70 @@ class EffectsListener(
         if (exoPlayer.audioSessionId > 0) context.broadcastAudioSession()
     }
 
+    // Keep the global instance registered for the whole lifetime of *each*
+    // deck. A per-track override must not detach the global controls.
     private val settings: SharedPreferences = context.globalFx()
-    private var oldSettings = settings
-    private fun applyCustomEffects() {
-        oldSettings.unregisterOnSharedPreferenceChangeListener(listener)
-        val current = context.getFxPrefs(settings, exoPlayer.currentMediaItem?.mediaId?.hashCode())
-            ?: settings
-        oldSettings = current
-        current.registerOnSharedPreferenceChangeListener(listener)
-        applyPlayback(current)
-        effects.applySettings(current, suppressLegacyTone)
+    private var trackSettings: SharedPreferences? = null
+    private var mediaId: String? = null
+    private val liveGlobal = mutableSetOf<String>()
+    private var effects: Effects = createEffects()
+
+    private val trackListener = OnSharedPreferenceChangeListener { _, key ->
+        if (key == null) liveGlobal.clear()
+        else liveGlobal.remove(key)
+        applyCurrentEffects()
+    }
+    private val globalListener = OnSharedPreferenceChangeListener { _, key ->
+        when {
+            key == CUSTOM_EFFECTS -> updateTrackSettings()
+            key == null || key == GLOBAL_RESET -> {
+                updateTrackSettings()
+                liveGlobal.addAll(EFFECT_KEYS)
+            }
+            key != null && key in EFFECT_KEYS -> liveGlobal.add(key)
+        }
+        applyCurrentEffects()
+    }
+
+    init {
+        settings.registerOnSharedPreferenceChangeListener(globalListener)
+        updateTrackSettings()
+        applyCurrentEffects()
+    }
+
+    private fun updateTrackSettings() {
+        val id = exoPlayer.currentMediaItem?.mediaId
+        if (mediaId != id) {
+            liveGlobal.clear()
+            mediaId = id
+        }
+        val next = context.getFxPrefs(settings, id?.hashCode())
+        if (next !== trackSettings) {
+            trackSettings?.unregisterOnSharedPreferenceChangeListener(trackListener)
+            trackSettings = next
+            next?.registerOnSharedPreferenceChangeListener(trackListener)
+        }
+    }
+
+    // Global controls take effect immediately for this playing item, without
+    // rewriting any saved per-track preset. Its saved values take effect again
+    // on a later track transition; editing that specific item also takes priority.
+    private fun prefsFor(key: String) =
+        if (key in liveGlobal) settings else trackSettings ?: settings
+
+    private fun applyCurrentEffects() {
+        val index = prefsFor(PLAYBACK_SPEED).getInt(PLAYBACK_SPEED, speedRange.indexOf(1f))
+        val speed = speedRange.getOrNull(index) ?: 1f
+        val pitch = if (prefsFor(CHANGE_PITCH).getBoolean(CHANGE_PITCH, true)) speed else 1f
+        val playback = PlaybackParameters(speed, pitch)
+        if (exoPlayer.playbackParameters != playback)
+            exoPlayer.playbackParameters = playback
+        applyTone()
+    }
+
+    private fun applyTone() {
+        effects.applyBassBoost(if (suppressLegacyTone) 0
+            else prefsFor(BASS_BOOST).getInt(BASS_BOOST, 0).coerceIn(0, 10))
     }
 
     private fun createEffects() = Effects(exoPlayer.audioSessionId)
@@ -49,62 +103,67 @@ class EffectsListener(
     fun setLegacyToneSuppressed(suppressed: Boolean) {
         if (suppressLegacyTone == suppressed) return
         suppressLegacyTone = suppressed
-        effects.applySettings(oldSettings, suppressLegacyTone)
+        applyTone()
     }
 
-    private fun applyPlayback(settings: SharedPreferences) {
-        val index = settings.getInt(PLAYBACK_SPEED, speedRange.indexOf(1f))
-        val speed = speedRange.getOrNull(index) ?: 1f
-        val pitch = if (settings.getBoolean(CHANGE_PITCH, true)) speed else 1f
-        exoPlayer.playbackParameters =
-            PlaybackParameters(speed, pitch)
+    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+        updateTrackSettings()
+        applyCurrentEffects()
     }
-
-    private var effects: Effects = createEffects()
-    private val listener = OnSharedPreferenceChangeListener { _, _ -> applyCustomEffects() }
-
-    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = applyCustomEffects()
     override fun onAudioSessionIdChanged(audioSessionId: Int) {
         release()
         audioSessionFlow.value = audioSessionId
         if (audioSessionId > 0) context.broadcastAudioSession()
         effects = createEffects()
-        effects.applySettings(oldSettings, suppressLegacyTone)
+        applyCurrentEffects()
     }
 
-    class Effects(sessionId: Int) {
-        private val equalizer = if (sessionId > 0) runCatching { Equalizer(0, sessionId) }.getOrNull() else null
-        private val gain = if (sessionId > 0) runCatching { LoudnessEnhancer(sessionId) }.getOrNull() else null
-        private fun applyBassBoost(strength: Int) = runCatching {
+    class Effects(private val sessionId: Int) {
+        // Do not open or disable native equalizers while no legacy boost was
+        // requested. This avoids interfering with an external audio effect on
+        // that session when switching Lab/Bypass or just changing speed/pitch.
+        private var equalizer: Equalizer? = null
+        private var gain: LoudnessEnhancer? = null
+        private var strengthApplied = 0
+
+        fun applyBassBoost(strength: Int) {
+            if (strength == strengthApplied || sessionId <= 0) return
             if (strength == 0) {
-                equalizer?.setEnabled(false)
-                gain?.setEnabled(false)
-                return@runCatching
+                release()
+                return
             }
-            gain?.setEnabled(true)
-            equalizer?.setEnabled(true)
-            equalizer?.apply {
-                val value =
-                    (strength * bandLevelRange.last().toDouble() / 10).roundToInt().toShort()
-                val zero = numberOfBands.toDouble() * 2 / 3
-                for (it in 0 until numberOfBands) {
-                    val v = (-(it - zero).pow(3) * value / zero.pow(3)).roundToInt()
-                    setBandLevel(it.toShort(), v.toShort())
+            if (equalizer == null) equalizer = runCatching { Equalizer(0, sessionId) }.getOrNull()
+            if (gain == null) gain = runCatching { LoudnessEnhancer(sessionId) }.getOrNull()
+            runCatching {
+                equalizer?.apply {
+                    val value =
+                        (strength * bandLevelRange.last().toDouble() / 10).roundToInt().toShort()
+                    val zero = numberOfBands.toDouble() * 2 / 3
+                    for (it in 0 until numberOfBands) {
+                        val v = (-(it - zero).pow(3) * value / zero.pow(3)).roundToInt()
+                        setBandLevel(it.toShort(), v.toShort())
+                    }
+                    setEnabled(true)
                 }
             }
-            val g = (strength.toDouble().pow(1.toDouble() / 3) * 1600).roundToInt()
-            gain?.setTargetGain(g)
+            runCatching {
+                gain?.apply {
+                    val g = (strength.toDouble().pow(1.toDouble() / 3) * 1600).roundToInt()
+                    setTargetGain(g)
+                    setEnabled(true)
+                }
+            }
+            strengthApplied = strength
         }
 
         fun release() {
-            runCatching {
-                equalizer?.release()
-                gain?.release()
-            }
-        }
-
-        fun applySettings(settings: SharedPreferences, suppressed: Boolean = false) {
-            applyBassBoost(if (suppressed) 0 else settings.getInt(BASS_BOOST, 0))
+            runCatching { equalizer?.setEnabled(false) }
+            runCatching { gain?.setEnabled(false) }
+            runCatching { equalizer?.release() }
+            runCatching { gain?.release() }
+            equalizer = null
+            gain = null
+            strengthApplied = 0
         }
     }
 
@@ -120,9 +179,20 @@ class EffectsListener(
 
         const val CHANGE_PITCH = "change_pitch"
         const val CUSTOM_EFFECTS = "custom_effects"
+        private const val GLOBAL_RESET = "global_fx_reset_revision"
+        private val EFFECT_KEYS = setOf(PLAYBACK_SPEED, CHANGE_PITCH, BASS_BOOST)
 
         fun Context.globalFx() = getSharedPreferences(GLOBAL_FX, Context.MODE_PRIVATE)!!
-        fun Context.deleteGlobalFx() = deleteSharedPreferences(GLOBAL_FX)
+        fun Context.deleteGlobalFx() {
+            // Deleting the preference file replaces the object cached by the
+            // UI, leaving active decoder listeners attached to the old one.
+            // Reset the existing instance and keep per-track preset metadata.
+            val prefs = globalFx()
+            prefs.edit {
+                EFFECT_KEYS.forEach { remove(it) }
+                putLong(GLOBAL_RESET, prefs.getLong(GLOBAL_RESET, 0L) + 1L)
+            }
+        }
         fun Context.getFxPrefs(settings: SharedPreferences, id: Int? = null): SharedPreferences? {
             if (id == null) return null
             val string = id.toString()
@@ -136,8 +206,16 @@ class EffectsListener(
             }
         }
 
-        fun Context.deleteFxPrefs(id: Int) =
-            deleteSharedPreferences("fx_$id")
+        fun Context.deleteFxPrefs(id: Int) {
+            val global = globalFx()
+            // Keep the active track preference object observable as well.
+            getSharedPreferences("fx_$id", Context.MODE_PRIVATE).edit {
+                putInt(PLAYBACK_SPEED, global.getInt(PLAYBACK_SPEED, speedRange.indexOf(1f)))
+                putBoolean(CHANGE_PITCH, global.getBoolean(CHANGE_PITCH, true))
+                putInt(BASS_BOOST, global.getInt(BASS_BOOST, 0))
+                putBoolean("init", true)
+            }
+        }
     }
 
     private fun Context.broadcastAudioSession() {
@@ -157,7 +235,9 @@ class EffectsListener(
     }
 
     fun close() {
-        oldSettings.unregisterOnSharedPreferenceChangeListener(listener)
+        settings.unregisterOnSharedPreferenceChangeListener(globalListener)
+        trackSettings?.unregisterOnSharedPreferenceChangeListener(trackListener)
+        trackSettings = null
         release()
     }
 

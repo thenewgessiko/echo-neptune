@@ -18,6 +18,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.fragment.app.Fragment
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
@@ -26,11 +27,13 @@ import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.slider.Slider
 import dev.brahmkshatriya.echo.R
 import dev.brahmkshatriya.echo.playback.audio.NeptuneAudioLab
+import dev.brahmkshatriya.echo.utils.ui.prefs.NeptunePreferencePicker
 import kotlin.math.roundToInt
 
 /** The global Lab lives inside Settings > Player > Audio effects. */
 internal class NeptuneAudioLabView(
     context: Context,
+    private val owner: Fragment,
     private val legacySuppressionChanged: (Boolean) -> Unit
 ) : LinearLayout(context) {
     private val prefs = NeptuneAudioLab.prefs(context)
@@ -73,10 +76,14 @@ internal class NeptuneAudioLabView(
             heading(getString(R.string.neptune_lab_title))
             addView(text(getString(R.string.neptune_lab_intro), 14f, secondary))
             switchRow(getString(R.string.neptune_lab_enable), mainSwitch) {
-                prefs.edit().putBoolean(NeptuneAudioLab.ENABLED, it).apply()
+                // Turning the master off (or on from off) always clears a
+                // stale bypass flag. Bypass has no independent global meaning.
+                prefs.edit().putBoolean(NeptuneAudioLab.ENABLED, it)
+                    .putBoolean(NeptuneAudioLab.BYPASS, false).apply()
             }
             switchRow(getString(R.string.neptune_lab_bypass), bypassSwitch) {
-                prefs.edit().putBoolean(NeptuneAudioLab.BYPASS, it).apply()
+                if (prefs.getBoolean(NeptuneAudioLab.ENABLED, false))
+                    prefs.edit().putBoolean(NeptuneAudioLab.BYPASS, it).apply()
             }
             addView(text(getString(R.string.neptune_lab_bypass_summary), 13f, secondary))
         }
@@ -88,14 +95,11 @@ internal class NeptuneAudioLabView(
             addView(routeText)
             addView(profileButton, full(top = 8))
             profileButton.setOnClickListener {
-                val options = NeptuneAudioLab.Profile.entries
-                MaterialAlertDialogBuilder(context)
-                    .setTitle(R.string.neptune_lab_profile)
-                    .setSingleChoiceItems(profiles, selection.profile.ordinal) { dialog, which ->
-                        val live = NeptuneAudioLab.resolve(context, prefs)
-                        NeptuneAudioLab.selectProfile(prefs, live.route, options[which])
-                        dialog.dismiss()
-                    }.setNegativeButton(android.R.string.cancel, null).show()
+                val current = NeptuneAudioLab.resolve(context, prefs).profile
+                NeptunePreferencePicker.openForResult(owner, profileButton,
+                    getString(R.string.neptune_lab_profile), profiles,
+                    NeptuneAudioLab.Profile.entries.map { "profile:${it.name}" }.toTypedArray(),
+                    setOf("profile:${current.name}"), PICKER_RESULT)
             }
             addView(text(getString(R.string.neptune_lab_profile_summary), 13f, secondary))
         }
@@ -134,7 +138,7 @@ internal class NeptuneAudioLabView(
             save.setOnClickListener { savePreset() }
             addView(save, full(top = 4))
             val delete = button(getString(R.string.neptune_lab_delete_preset), filled = false)
-            delete.setOnClickListener { deletePreset() }
+            delete.setOnClickListener { deletePreset(delete) }
             addView(delete, full(top = 4))
         }
         card {
@@ -153,6 +157,7 @@ internal class NeptuneAudioLabView(
             balanceSlider = slider(-100f, 100f, 5f, 0f) { change { t -> t.copy(balance = it) } }
             balanceSlider.contentDescription = getString(R.string.neptune_lab_balance)
             addView(balanceSlider, full())
+            addView(text(getString(R.string.neptune_lab_balance_summary), 13f, secondary))
             val reset = button(getString(R.string.neptune_lab_reset), filled = false)
             reset.setOnClickListener {
                 NeptuneAudioLab.saveTuning(prefs, selection.profile, NeptuneAudioLab.Tuning())
@@ -219,7 +224,7 @@ internal class NeptuneAudioLabView(
         row.addView(label, LayoutParams(0, -2, 1f))
         row.addView(control, LayoutParams(-2, -2))
         control.contentDescription = value
-        row.setOnClickListener { control.isChecked = !control.isChecked }
+        row.setOnClickListener { if (control.isEnabled) control.isChecked = !control.isChecked }
         control.setOnCheckedChangeListener { _, checked -> if (!rendering) update(checked) }
         addView(row, full(top = 4))
     }
@@ -239,20 +244,54 @@ internal class NeptuneAudioLabView(
     private fun db(value: Int) = if (value > 0) "+$value dB" else "$value dB"
     private fun change(update: (NeptuneAudioLab.Tuning) -> NeptuneAudioLab.Tuning) {
         val slot = selection.profile
-        NeptuneAudioLab.saveTuning(prefs, slot, update(NeptuneAudioLab.tuning(prefs, slot)))
+        NeptuneAudioLab.saveTuning(prefs, slot, update(NeptuneAudioLab.tuning(prefs, slot)), activate = true)
     }
 
     private fun choosePreset() {
+        val live = NeptuneAudioLab.resolve(context, prefs)
+        val profile = live.profile.name
         val custom = NeptuneAudioLab.customNames(prefs)
         val choices = presets.toList() + custom
-        MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.neptune_lab_preset)
-            .setItems(choices.toTypedArray()) { _, index ->
-                if (index < presets.size) change { it.copy(bands = NeptuneAudioLab.Preset.entries[index].levels) }
-                else NeptuneAudioLab.loadCustom(prefs, custom[index - presets.size])?.let { tuning ->
-                    NeptuneAudioLab.saveTuning(prefs, selection.profile, tuning)
-                }
-            }.setNegativeButton(android.R.string.cancel, null).show()
+        val options = NeptuneAudioLab.Preset.entries.map { "preset:$profile:${it.name}" } +
+            custom.map { "custom:$profile:$it" }
+        val selectedCustom = custom.firstOrNull {
+            NeptuneAudioLab.loadCustom(prefs, it) == live.config.tuning
+        }
+        val selectedPreset = NeptuneAudioLab.Preset.entries.firstOrNull {
+            it.levels == live.config.tuning.bands
+        }
+        val selected = selectedCustom?.let { "custom:$profile:$it" }
+            ?: selectedPreset?.let { "preset:$profile:${it.name}" }
+        NeptunePreferencePicker.openForResult(owner, presetButton,
+            getString(R.string.neptune_lab_preset), choices.toTypedArray(), options.toTypedArray(),
+            setOfNotNull(selected), PICKER_RESULT)
+    }
+
+    /** Called by the view-lifecycle result listener after the panel has closed. */
+    internal fun applyPickerChoice(choice: String) {
+        val action = choice.substringBefore(':')
+        val value = choice.substringAfter(':', "")
+        when (action) {
+            "profile" -> {
+                val profile = NeptuneAudioLab.Profile.entries.firstOrNull { it.name == value } ?: return
+                val live = NeptuneAudioLab.resolve(context, prefs)
+                NeptuneAudioLab.selectProfile(prefs, live.route, profile)
+            }
+            "preset", "custom" -> {
+                // Capture the profile visible when the menu opened. A Bluetooth
+                // route change during the closing spring must not edit another profile.
+                val profile = NeptuneAudioLab.Profile.entries.firstOrNull {
+                    it.name == value.substringBefore(':')
+                } ?: return
+                val name = value.substringAfter(':', "")
+                val tuning = if (action == "preset") {
+                    val preset = NeptuneAudioLab.Preset.entries.firstOrNull { it.name == name } ?: return
+                    NeptuneAudioLab.tuning(prefs, profile).copy(bands = preset.levels)
+                } else NeptuneAudioLab.loadCustom(prefs, name) ?: return
+                NeptuneAudioLab.saveTuning(prefs, profile, tuning, activate = true)
+            }
+            "delete" -> NeptuneAudioLab.deleteCustom(prefs, value)
+        }
     }
 
     private fun savePreset() {
@@ -273,16 +312,15 @@ internal class NeptuneAudioLabView(
             }.setNegativeButton(android.R.string.cancel, null).show()
     }
 
-    private fun deletePreset() {
+    private fun deletePreset(anchor: View) {
         val names = NeptuneAudioLab.customNames(prefs)
         if (names.isEmpty()) {
             Toast.makeText(context, R.string.neptune_lab_no_presets, Toast.LENGTH_SHORT).show()
             return
         }
-        MaterialAlertDialogBuilder(context).setTitle(R.string.neptune_lab_delete_preset)
-            .setItems(names.toTypedArray()) { _, index ->
-                NeptuneAudioLab.deleteCustom(prefs, names[index])
-            }.setNegativeButton(android.R.string.cancel, null).show()
+        NeptunePreferencePicker.openForResult(owner, anchor,
+            getString(R.string.neptune_lab_delete_preset), names.toTypedArray(),
+            names.map { "delete:$it" }.toTypedArray(), emptySet(), PICKER_RESULT)
     }
 
     private fun refresh() {
@@ -292,6 +330,7 @@ internal class NeptuneAudioLabView(
         rendering = true
         try {
             mainSwitch.isChecked = config.enabled
+            bypassSwitch.isEnabled = config.enabled
             bypassSwitch.isChecked = config.bypass
             smartSwitch.isChecked = prefs.getBoolean(NeptuneAudioLab.SMART, false)
             headroomSwitch.isChecked = tuning.autoHeadroom
@@ -335,6 +374,10 @@ internal class NeptuneAudioLabView(
         handler.removeCallbacks(poll)
         prefs.unregisterOnSharedPreferenceChangeListener(listener)
         super.onDetachedFromWindow()
+    }
+
+    companion object {
+        internal const val PICKER_RESULT = "neptune.audio.lab.picker"
     }
 
     private class CurveView(context: Context) : View(context) {

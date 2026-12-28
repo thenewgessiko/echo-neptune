@@ -127,16 +127,12 @@ internal class NeptuneAudioProcessor(
                 minOf(preamp, maxGain)
             }
         }
-        private val left = if (config.processing && channels == 2 && tuning.balance > 0)
-            1.0 - tuning.balance / 100.0 else 1.0
-        private val right = if (config.processing && channels == 2 && tuning.balance < 0)
-            1.0 + tuning.balance / 100.0 else 1.0
-        val transparent = filters.isEmpty() && volume == 1.0 && left == 1.0 && right == 1.0
+        val transparent = filters.isEmpty() && volume == 1.0
 
         fun sample(channel: Int, input: Double): Double {
             var out = input * volume
             for (filter in filters) out = filter.sample(channel, out)
-            return out * when (channel) { 0 -> left; 1 -> right; else -> 1.0 }
+            return out
         }
     }
 
@@ -144,16 +140,37 @@ internal class NeptuneAudioProcessor(
         private val rate: Int, private val channels: Int, config: NeptuneAudioLab.Config
     ) {
         private val fadeFrames = (rate * 25 / 1000).coerceAtLeast(1)
-        private var current = Bank(rate, channels, config)
+        // Balance is its own gain stage, not a filter-bank rebuild. Rapid
+        // slider movements immediately retarget a short click-free ramp.
+        private fun balanceFor(c: NeptuneAudioLab.Config): Double =
+            if (c.processing && channels == 2) c.tuning.balance / 100.0 else 0.0
+        private fun toneOnly(c: NeptuneAudioLab.Config) =
+            c.copy(tuning = c.tuning.copy(balance = 0))
+        private var balance = balanceFor(config)
+        private var balanceTarget = balance
+        private var balanceFrames = 0
+        private var balanceStep = 0.0
+        private var current = Bank(rate, channels, toneOnly(config))
         private var next: Bank? = null
         private var remaining = 0
         private val frame = DoubleArray(channels)
         private var limiterGain = 1.0
-        private var requested = config
-        val isTransparent get() = current.transparent && next == null && limiterGain >= 0.99999
+        private var requested = toneOnly(config)
+        private var lastConfig = config
+        val isTransparent get() = current.transparent && next == null &&
+            balance == 0.0 && balanceTarget == 0.0 && limiterGain >= 0.99999
 
         fun update(config: NeptuneAudioLab.Config) {
-            requested = config
+            if (lastConfig != config) {
+                lastConfig = config
+                val pan = balanceFor(config)
+                if (pan != balanceTarget) {
+                    balanceTarget = pan
+                    balanceFrames = fadeFrames
+                    balanceStep = (balanceTarget - balance) / fadeFrames
+                }
+                requested = toneOnly(config)
+            }
             if (next != null || current.config == requested) return
             val updated = Bank(rate, channels, requested)
             if (current.transparent && updated.transparent) {
@@ -168,6 +185,12 @@ internal class NeptuneAudioProcessor(
             val frameBytes = channels * 2
             val release = 1.0 / (rate * 0.07).coerceAtLeast(1.0)
             while (input.remaining() >= frameBytes) {
+                if (balanceFrames > 0) {
+                    balance += balanceStep
+                    if (--balanceFrames == 0) balance = balanceTarget
+                }
+                val left = if (balance > 0.0) (1.0 - balance).coerceIn(0.0, 1.0) else 1.0
+                val right = if (balance < 0.0) (1.0 + balance).coerceIn(0.0, 1.0) else 1.0
                 val target = next
                 val blend = if (target == null) 0.0 else 1.0 - remaining.toDouble() / fadeFrames
                 var peak = 0.0
@@ -175,14 +198,17 @@ internal class NeptuneAudioProcessor(
                     val x = input.getShort() / 32768.0
                     val a = current.sample(channel, x)
                     val y = if (target == null) a else a * (1.0 - blend) + target.sample(channel, x) * blend
-                    val safe = if (y.isFinite()) y else 0.0
+                    val sideGain = if (channels == 2) {
+                        if (channel == 0) left else right
+                    } else 1.0
+                    val safe = if (y.isFinite()) y * sideGain else 0.0
                     frame[channel] = safe
                     peak = maxOf(peak, kotlin.math.abs(safe))
                 }
                 val protect = (target ?: current).config.let { it.processing && it.tuning.autoHeadroom }
                 val wanted = if (protect && peak > 0.9999) 0.9999 / peak else 1.0
                 limiterGain = if (wanted < limiterGain) wanted
-                    else (limiterGain + release).coerceAtMost(1.0)
+                    else (limiterGain + release).coerceAtMost(wanted)
                 for (channel in 0 until channels) {
                     output.putShort((frame[channel] * limiterGain * 32768.0)
                         .roundToInt().coerceIn(-32768, 32767).toShort())

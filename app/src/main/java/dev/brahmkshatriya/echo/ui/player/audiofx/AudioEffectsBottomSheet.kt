@@ -111,10 +111,9 @@ class AudioEffectsBottomSheet : BottomSheetDialogFragment() {
             bassBoostSlider.clearOnChangeListeners()
             bassBoostSlider.value = settings.getInt(BASS_BOOST, 0).coerceIn(0, 10).toFloat()
             val lab = NeptuneAudioLab.prefs(root.context)
-            bassBoostSlider.isEnabled = !lab.getBoolean(NeptuneAudioLab.ENABLED, false) &&
-                !lab.getBoolean(NeptuneAudioLab.BYPASS, false)
-            bassBoostSlider.addOnChangeListener { _, value, _ ->
-                settings.edit { putInt(BASS_BOOST, value.toInt()) }
+            bassBoostSlider.isEnabled = !lab.getBoolean(NeptuneAudioLab.ENABLED, false)
+            bassBoostSlider.addOnChangeListener { _, value, fromUser ->
+                if (fromUser) settings.edit { putInt(BASS_BOOST, value.toInt()) }
             }
             equalizer.setOnClickListener { onEqualizerClicked() }
         }

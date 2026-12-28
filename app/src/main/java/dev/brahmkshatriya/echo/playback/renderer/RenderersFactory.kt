@@ -30,7 +30,9 @@ internal class RenderersFactory(
         )
 
         DefaultAudioSink.Builder(context)
-            .setEnableFloatOutput(enableFloatOutput)
+            // The custom EQ/balance and Sonic chain require PCM16. Avoid
+            // DefaultAudioSink's float path, which skips the custom chain.
+            .setEnableFloatOutput(false)
             .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
             .setAudioProcessorChain(
                 DefaultAudioSink.DefaultAudioProcessorChain(

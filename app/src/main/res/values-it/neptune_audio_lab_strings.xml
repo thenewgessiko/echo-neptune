@@ -2,10 +2,10 @@
 <resources>
     <string name="neptune_lab_player_summary">Neptune Audio Lab ed effetti audio globali</string>
     <string name="neptune_lab_title">Neptune Audio Lab</string>
-    <string name="neptune_lab_intro">Equalizzatore a 10 bande per la riproduzione locale. Il Bass Boost precedente è sospeso con Audio Lab o Bypass attivo.</string>
+    <string name="neptune_lab_intro">Equalizzatore a 10 bande per la riproduzione locale. Il Bass Boost precedente è sospeso solo quando Audio Lab è attivo. Modificando un effetto, Audio Lab si attiva automaticamente.</string>
     <string name="neptune_lab_enable">Attiva Audio Lab</string>
-    <string name="neptune_lab_bypass">Bypass effetti tonali</string>
-    <string name="neptune_lab_bypass_summary">Confronta con il suono originale. Non modifica velocità, tonalità o effetti audio di sistema.</string>
+    <string name="neptune_lab_bypass">Bypass Audio Lab</string>
+    <string name="neptune_lab_bypass_summary">Confronta il suono con e senza Audio Lab. Disponibile solo quando Audio Lab è attivo. Non modifica velocità, tonalità o effetti audio di sistema.</string>
     <string name="neptune_lab_profiles_title">Profili audio</string>
     <string name="neptune_lab_smart">Smart Audio Profiles</string>
     <string name="neptune_lab_profile">Profilo audio</string>
@@ -28,6 +28,7 @@
     <string name="neptune_lab_headroom">Auto Headroom</string>
     <string name="neptune_lab_headroom_summary">Compensa gli aumenti di guadagno e controlla i picchi per ridurre la distorsione. Con Audio Lab attivo la riproduzione PCM può disattivare lʼoffload audio.</string>
     <string name="neptune_lab_balance">Bilanciamento stereo</string>
+    <string name="neptune_lab_balance_summary">Regola i canali sinistro e destro delle tracce stereo. Lʼaudio mono di sistema può unirli.</string>
     <string name="neptune_lab_balance_value">Bilanciamento stereo: %1$s</string>
     <string name="neptune_lab_left">Sinistra %1$d%%</string>
     <string name="neptune_lab_right">Destra %1$d%%</string>

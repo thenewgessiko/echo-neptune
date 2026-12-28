@@ -43,7 +43,9 @@ internal object NeptuneAudioLab {
         val tuning: Tuning = Tuning()
     ) {
         val processing get() = enabled && !bypass
-        val suppressLegacy get() = enabled || bypass
+        // The master owns the legacy tone path. Bypass is DSP-only and must
+        // never enable/disable an Android audio effect or reconfigure a sink.
+        val suppressLegacy get() = enabled
     }
     class State {
         @Volatile var config = Config()
@@ -69,13 +71,21 @@ internal object NeptuneAudioLab {
             prefs.getInt(profileKey(profile, "balance"), 0).coerceIn(-100, 100))
     }
 
-    fun saveTuning(prefs: SharedPreferences, profile: Profile, value: Tuning) {
-        prefs.edit()
+    fun saveTuning(
+        prefs: SharedPreferences, profile: Profile, value: Tuning,
+        activate: Boolean = false
+    ) {
+        val editor = prefs.edit()
             .putString(profileKey(profile, "bands"), value.bands.joinToString(","))
             .putInt(profileKey(profile, "preamp"), value.preamp)
             .putBoolean(profileKey(profile, "headroom"), value.autoHeadroom)
             .putInt(profileKey(profile, "balance"), value.balance)
-            .apply()
+        // Explicitly adjusting a DSP control should produce an audible effect
+        // even on the first visit. Editing during A/B bypass preserves bypass.
+        if (activate && !prefs.getBoolean(ENABLED, false)) {
+            editor.putBoolean(ENABLED, true).putBoolean(BYPASS, false)
+        }
+        editor.apply()
     }
 
     private const val CUSTOM_NAMES = "custom_names"
@@ -123,8 +133,9 @@ internal object NeptuneAudioLab {
         val selected = if (prefs.getBoolean(SMART, false) && route != null) {
             prefs.getString("route_${route.key}", null)?.let(::profile) ?: route.suggested
         } else manual
-        return Selection(route, selected, Config(prefs.getBoolean(ENABLED, false),
-            prefs.getBoolean(BYPASS, false), tuning(prefs, selected)))
+        val enabled = prefs.getBoolean(ENABLED, false)
+        return Selection(route, selected, Config(enabled,
+            enabled && prefs.getBoolean(BYPASS, false), tuning(prefs, selected)))
     }
 
     /** Query media routing where Android exposes it. Never guess a car from its Bluetooth name. */

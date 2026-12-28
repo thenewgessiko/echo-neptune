@@ -19,11 +19,13 @@ import dev.brahmkshatriya.echo.ui.player.audiofx.AudioEffectsBottomSheet.Compani
 import dev.brahmkshatriya.echo.ui.player.audiofx.AudioEffectsBottomSheet.Companion.onEqualizerClicked
 import dev.brahmkshatriya.echo.utils.ui.AutoClearedValue.Companion.autoCleared
 import dev.brahmkshatriya.echo.utils.ui.FastScrollerHelper
+import dev.brahmkshatriya.echo.utils.ui.prefs.NeptunePreferencePicker
 
 class AudioEffectsFragment : Fragment() {
 
     private var binding: FragmentGenericCollapsableBinding by autoCleared()
-    private val fragment = AudioFxFragment()
+    private val fragment get() =
+        childFragmentManager.findFragmentById(R.id.genericFragmentContainer) as? AudioFxFragment
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -37,14 +39,15 @@ class AudioEffectsFragment : Fragment() {
         binding.bind(this)
         binding.extensionIcon.isVisible = false
         binding.toolBar.title = getString(R.string.audio_fx)
-        childFragmentManager.beginTransaction().replace(R.id.genericFragmentContainer, fragment)
-            .commit()
+        // Preserve the restored child and its picker during recreation.
+        if (fragment == null) childFragmentManager.beginTransaction()
+            .replace(R.id.genericFragmentContainer, AudioFxFragment()).commit()
 
         binding.toolBar.inflateMenu(R.menu.refresh_menu)
         binding.toolBar.setOnMenuItemClickListener {
             val context = requireContext()
             context.deleteGlobalFx()
-            fragment.bind()
+            fragment?.bind()
             true
         }
     }
@@ -67,7 +70,7 @@ class AudioEffectsFragment : Fragment() {
             host.isVisible = true
             if (host.childCount == 0) {
                 val bassSlider = binding.bassBoostSlider
-                host.addView(NeptuneAudioLabView(requireContext()) { suppressed ->
+                host.addView(NeptuneAudioLabView(requireContext(), this) { suppressed ->
                     bassSlider.isEnabled = !suppressed
                 }, ViewGroup.LayoutParams(-1, -2))
             }
@@ -76,6 +79,14 @@ class AudioEffectsFragment : Fragment() {
 
         override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
             bind()
+            childFragmentManager.setFragmentResultListener(
+                NeptuneAudioLabView.PICKER_RESULT, viewLifecycleOwner
+            ) { _, data ->
+                val choice = data.getString(NeptunePreferencePicker.RESULT_VALUE)
+                    ?: return@setFragmentResultListener
+                (binding.neptuneAudioLabHost.getChildAt(0) as? NeptuneAudioLabView)
+                    ?.applyPickerChoice(choice)
+            }
             binding.root.apply {
                 clipToPadding = false
                 applyInsets { applyContentInsets(it) }
