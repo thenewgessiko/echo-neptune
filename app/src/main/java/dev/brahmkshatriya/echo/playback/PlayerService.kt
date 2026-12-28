@@ -98,7 +98,7 @@ class PlayerService : MediaLibraryService() {
         metrics.powerSave = power?.isPowerSaveMode == true
         scope.launch {
             val sample = runCatching {
-                cache.cacheSpace / 1048576L to app.cacheDir.usableSpace / 1048576L
+                Pair(cache.cacheSpace / 1048576L, this@PlayerService.cacheDir.usableSpace / 1048576L)
             }.getOrNull() ?: return@launch
             kotlinx.coroutines.withContext(Dispatchers.Main) {
                 if (!destroying) {
