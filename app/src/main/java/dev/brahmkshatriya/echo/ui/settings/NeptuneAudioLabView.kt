@@ -50,6 +50,8 @@ internal class NeptuneAudioLabView(
     private val headroomSwitch = MaterialSwitch(context)
     private val profileButton = button()
     private val presetButton = button()
+    private lateinit var shareSpatialRow: LinearLayout
+    private val shareSpatialInfo = text(getString(R.string.neptune_lab_share_info), 13f, secondary)
     private val shareSpatialSwitch = MaterialSwitch(context)
     private val spatialSwitch = MaterialSwitch(context)
     private val spatialButton = button()
@@ -152,10 +154,6 @@ internal class NeptuneAudioLabView(
         card {
             heading(getString(R.string.neptune_lab_spatial_title))
             addView(text(getString(R.string.neptune_lab_spatial_intro), 14f, secondary))
-            switchRow(getString(R.string.neptune_lab_share_spatial), shareSpatialSwitch) { enabled ->
-                NeptuneAudioLab.shareSpatial(prefs, NeptuneAudioLab.resolve(context, prefs).profile, enabled)
-            }
-            addView(text(getString(R.string.neptune_lab_share_info), 13f, secondary))
             switchRow(getString(R.string.neptune_lab_spatial_enable), spatialSwitch) { enabled ->
                 val slot = selection.profile
                 val tuning = NeptuneAudioLab.tuning(prefs, slot).copy(spatialEnabled = enabled)
@@ -179,6 +177,12 @@ internal class NeptuneAudioLabView(
             }
             spatialSlider.contentDescription = getString(R.string.neptune_lab_spatial_intensity_label)
             addView(spatialSlider, full())
+            shareSpatialRow = switchRow(getString(R.string.neptune_lab_share_spatial), shareSpatialSwitch) { enabled ->
+                val live = NeptuneAudioLab.resolve(context, prefs)
+                if (live.config.spatialActive) NeptuneAudioLab.shareSpatial(prefs, live.profile, enabled)
+                else refresh()
+            }
+            addView(shareSpatialInfo)
             addView(text(getString(R.string.neptune_lab_spatial_summary), 13f, secondary))
         }
         card {
@@ -254,7 +258,7 @@ internal class NeptuneAudioLabView(
         addView(text(value, 20f, themeColor).apply { setTypeface(typeface, Typeface.BOLD) }, full())
     }
 
-    private fun LinearLayout.switchRow(value: String, control: MaterialSwitch, update: (Boolean) -> Unit) {
+    private fun LinearLayout.switchRow(value: String, control: MaterialSwitch, update: (Boolean) -> Unit): LinearLayout {
         val row = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -267,6 +271,7 @@ internal class NeptuneAudioLabView(
         row.setOnClickListener { if (control.isEnabled) control.isChecked = !control.isChecked }
         control.setOnCheckedChangeListener { _, checked -> if (!rendering) update(checked) }
         addView(row, full(top = 4))
+        return row
     }
 
     private fun slider(min: Float, max: Float, step: Float, initial: Float, update: (Int) -> Unit) =
@@ -412,6 +417,11 @@ internal class NeptuneAudioLabView(
             spatialButton.text = context.getString(R.string.neptune_lab_spatial_mode_value,
                 spatialModes[spatialMode.ordinal])
             val spatialActive = config.spatialActive
+            shareSpatialSwitch.isEnabled = spatialActive
+            shareSpatialRow.isEnabled = spatialActive
+            shareSpatialRow.isClickable = spatialActive
+            shareSpatialRow.alpha = if (spatialActive) 1f else 0.48f
+            shareSpatialInfo.alpha = if (spatialActive) 1f else 0.60f
             shareSpatialSwitch.isChecked = prefs.getBoolean(NeptuneAudioLab.SHARE_SPATIAL, false)
             spatialSwitch.isChecked = spatialActive
             spatialButton.isEnabled = spatialActive
