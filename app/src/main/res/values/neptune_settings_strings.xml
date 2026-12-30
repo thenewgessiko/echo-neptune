@@ -73,4 +73,8 @@
     <string name="nd_done">Report saved</string>
     <string name="nd_failed">Diagnostic operation failed</string>
     <string name="nd_reset_done">Diagnostic session reset</string>
+    <string name="neptune_spotify_link_invalid">Share a valid Spotify track, album, playlist or artist link.</string>
+    <string name="neptune_spotify_link_missing">Enable the Spotify extension to open Spotify links.</string>
+    <string name="neptune_spotify_link_direct">Opening with Spotify. Set Spotify as the metadata provider in Combine to use its audio providers.</string>
+    <string name="neptune_spotify_link_timeout">Spotify link loading timed out. Try opening the link again.</string>
 </resources>
