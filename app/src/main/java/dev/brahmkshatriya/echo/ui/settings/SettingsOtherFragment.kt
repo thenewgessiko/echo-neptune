@@ -107,6 +107,8 @@ class SettingsOtherFragment : BaseSettingsFragment() {
                 layoutResource = R.layout.preference_category
                 screen.addPreference(this)
             }
+            val appUpdates = category("neptune_updates", R.string.neptune_app_updates)
+            val extensionUpdates = category("neptune_extension_updates", R.string.neptune_extension_updates)
             val links = category("neptune_link_settings", R.string.neptune_links_category)
             FragmentUtils.LinkProvider.entries.forEach { provider ->
                 TransitionPreference(context).apply {
@@ -132,9 +134,6 @@ class SettingsOtherFragment : BaseSettingsFragment() {
                     }
                 }
             }
-
-            val appUpdates = category("neptune_updates", R.string.neptune_app_updates)
-            val extensionUpdates = category("neptune_extension_updates", R.string.neptune_extension_updates)
             installDiagnostics(category("neptune_developer", R.string.nd_developer))
             val transfer = category("neptune_transfer", R.string.neptune_transfer)
 
