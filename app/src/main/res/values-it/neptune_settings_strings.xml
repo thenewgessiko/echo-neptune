@@ -73,4 +73,8 @@
     <string name="nd_done">Report salvato</string>
     <string name="nd_failed">Operazione diagnostica non riuscita</string>
     <string name="nd_reset_done">Sessione diagnostica azzerata</string>
+    <string name="neptune_spotify_link_invalid">Condividi un link Spotify valido a un brano, album, playlist o artista.</string>
+    <string name="neptune_spotify_link_missing">Attiva l’estensione Spotify per aprire i link Spotify.</string>
+    <string name="neptune_spotify_link_direct">Apertura con Spotify. Imposta Spotify come provider dei metadati in Combine per usare i suoi provider audio.</string>
+    <string name="neptune_spotify_link_timeout">Tempo di caricamento del link Spotify scaduto. Riprova ad aprirlo.</string>
 </resources>
