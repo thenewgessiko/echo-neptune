@@ -143,6 +143,59 @@
                 <data android:host="spotify.app.link" />
                 <data android:host="spotify-alternate.app.link" />
             </intent-filter>
+            <!-- Deezer public content and share links; no login, partner or test hosts. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="www.deezer.com" />
+                <data android:host="deezer.com" />
+                <data android:pathPrefix="/track/" />
+                <data android:pathPrefix="/album/" />
+                <data android:pathPrefix="/playlist/" />
+                <data android:pathPrefix="/artist/" />
+                <data android:pathPattern="/../track/.*" />
+                <data android:pathPattern="/../album/.*" />
+                <data android:pathPattern="/../playlist/.*" />
+                <data android:pathPattern="/../artist/.*" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="link.deezer.com" />
+                <data android:host="link-clicks.dzcdn.net" />
+                <data android:host="deezer.page.link" />
+                <data android:host="dzr.page.link" />
+            </intent-filter>
+            <!-- YouTube Music public content links only. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="music.youtube.com" />
+                <data android:pathPrefix="/watch" />
+                <data android:pathPrefix="/playlist" />
+                <data android:pathPrefix="/browse/" />
+                <data android:pathPrefix="/channel/" />
+            </intent-filter>
+            <!-- SoundCloud public content and share links; no login, account or notification hosts. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="soundcloud.com" />
+                <data android:host="m.soundcloud.com" />
+                <data android:host="on.soundcloud.com" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -215,6 +268,59 @@
                 <data android:host="spotify.link" />
                 <data android:host="spotify.app.link" />
                 <data android:host="spotify-alternate.app.link" />
+            </intent-filter>
+            <!-- Deezer public content and share links; no login, partner or test hosts. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="www.deezer.com" />
+                <data android:host="deezer.com" />
+                <data android:pathPrefix="/track/" />
+                <data android:pathPrefix="/album/" />
+                <data android:pathPrefix="/playlist/" />
+                <data android:pathPrefix="/artist/" />
+                <data android:pathPattern="/../track/.*" />
+                <data android:pathPattern="/../album/.*" />
+                <data android:pathPattern="/../playlist/.*" />
+                <data android:pathPattern="/../artist/.*" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="link.deezer.com" />
+                <data android:host="link-clicks.dzcdn.net" />
+                <data android:host="deezer.page.link" />
+                <data android:host="dzr.page.link" />
+            </intent-filter>
+            <!-- YouTube Music public content links only. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="music.youtube.com" />
+                <data android:pathPrefix="/watch" />
+                <data android:pathPrefix="/playlist" />
+                <data android:pathPrefix="/browse/" />
+                <data android:pathPrefix="/channel/" />
+            </intent-filter>
+            <!-- SoundCloud public content and share links; no login, account or notification hosts. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="soundcloud.com" />
+                <data android:host="m.soundcloud.com" />
+                <data android:host="on.soundcloud.com" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
