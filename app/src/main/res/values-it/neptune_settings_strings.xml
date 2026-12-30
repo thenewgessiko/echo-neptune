@@ -73,4 +73,19 @@
     <string name="nd_done">Report salvato</string>
     <string name="nd_failed">Operazione diagnostica non riuscita</string>
     <string name="nd_reset_done">Sessione diagnostica azzerata</string>
+    <string name="neptune_link_invalid">Condividi un link %1$s valido a un brano, album, playlist o artista.</string>
+    <string name="neptune_link_missing">Attiva l’estensione %1$s per aprire i link %1$s.</string>
+    <string name="neptune_link_direct">Apertura con %1$s. Imposta %1$s come provider dei metadati in Combine per usare i suoi provider audio.</string>
+    <string name="neptune_link_timeout">Tempo di caricamento del link %1$s scaduto. Riprova ad aprirlo.</string>
+    <string name="neptune_link_redirect_failed">Impossibile risolvere il link breve %1$s. Condividi il suo indirizzo completo.</string>
+    <string name="neptune_link_share_invalid">Condividi un link Spotify, Deezer, YouTube Music o SoundCloud valido.</string>
+    <string name="neptune_links_category">Link esterni</string>
+    <string name="neptune_spotify_links">Apri link Spotify in Neptune</string>
+    <string name="neptune_deezer_links">Apri link Deezer in Neptune</string>
+    <string name="neptune_ytmusic_links">Apri link YouTube Music in Neptune</string>
+    <string name="neptune_soundcloud_links">Apri link SoundCloud in Neptune</string>
+    <string name="neptune_links_active">%1$d di %2$d domini attivi. Tocca per gestire gli altri link %3$s.</string>
+    <string name="neptune_links_inactive">%1$d di %2$d domini attivi. Tocca, consenti i link supportati e seleziona %4$s.</string>
+    <string name="neptune_links_unknown">Link %1$s: tocca per aprire le impostazioni Android e attivare i link supportati.</string>
+    <string name="neptune_links_legacy">Tocca per gestire l’apertura dei link nelle impostazioni Android.</string>
 </resources>

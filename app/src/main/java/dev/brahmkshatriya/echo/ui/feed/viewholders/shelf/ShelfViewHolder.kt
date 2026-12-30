@@ -116,7 +116,6 @@ sealed class ShelfViewHolder<T : ShelfType>(view: View) : ScrollAnimViewHolder(v
     class ThreeTracks(
         parent: ViewGroup,
         listener: FeedClickListener,
-        getAllTracks: () -> List<Track>,
         binding: ItemShelfListsThreeTracksBinding = ItemShelfListsThreeTracksBinding.inflate(
             LayoutInflater.from(parent.context), parent, false
         ),
@@ -124,32 +123,41 @@ sealed class ShelfViewHolder<T : ShelfType>(view: View) : ScrollAnimViewHolder(v
         private val bindings = listOf(binding.track1, binding.track2, binding.track3)
 
         private var shelf: ShelfType.ThreeTracks? = null
+        // A shared RecycledViewPool can move this holder between different adapters.
+        // Keep the queue from the current bind, never a creation-time adapter callback.
+        private var trackQueue: List<Track> = emptyList()
+        private var queueOffset = 0
 
         init {
             bindings.forEachIndexed { index, binding ->
                 binding.coverContainer.cover.clipToOutline = true
-                val actualIndex = shelf?.number?.let { it * 3 + index } ?: index
                 binding.root.setOnClickListener { view ->
-                    val tracks = getAllTracks()
-                    val pos = shelf?.number?.let { it * 3 + index } ?: index
-                    val track = tracks.getOrNull(index)
-                    if (track?.isPlayable != Track.Playable.Yes) listener.onMediaClicked(
-                        view, shelf?.extensionId, track, shelf?.context
-                    ) else listener.onTracksClicked(
-                        view, shelf?.extensionId, shelf?.context, tracks, pos
-                    )
+                    val row = shelf ?: return@setOnClickListener
+                    val track = row.tracks.toList().getOrNull(index) ?: return@setOnClickListener
+                    if (track.isPlayable != Track.Playable.Yes) {
+                        listener.onMediaClicked(view, row.extensionId, track, row.context)
+                    } else {
+                        val pos = queueOffset + index
+                        if (trackQueue.getOrNull(pos) == track) {
+                            listener.onTracksClicked(view, row.extensionId, row.context, trackQueue, pos)
+                        } else {
+                            listener.onTracksClicked(view, row.extensionId, row.context, listOf(track), 0)
+                        }
+                    }
                 }
-                binding.root.setOnLongClickListener {
+                binding.root.setOnLongClickListener { view ->
+                    val row = shelf ?: return@setOnLongClickListener false
+                    val track = row.tracks.toList().getOrNull(index) ?: return@setOnLongClickListener false
                     listener.onMediaLongClicked(
-                        it, shelf?.extensionId, shelf?.tracks?.toList()?.getOrNull(index),
-                        shelf?.context, shelf?.tabId, actualIndex
+                        view, row.extensionId, track, row.context, row.tabId, queueOffset + index
                     )
                     true
                 }
-                binding.more.setOnClickListener {
+                binding.more.setOnClickListener { view ->
+                    val row = shelf ?: return@setOnClickListener
+                    val track = row.tracks.toList().getOrNull(index) ?: return@setOnClickListener
                     listener.onMediaLongClicked(
-                        it, shelf?.extensionId, shelf?.tracks?.toList()?.getOrNull(index),
-                        shelf?.context, shelf?.tabId, actualIndex
+                        view, row.extensionId, track, row.context, row.tabId, queueOffset + index
                     )
                 }
             }
@@ -158,6 +166,8 @@ sealed class ShelfViewHolder<T : ShelfType>(view: View) : ScrollAnimViewHolder(v
         override fun bind(index: Int, list: List<ShelfType.ThreeTracks>) {
             val shelf = list[index]
             this.shelf = shelf
+            trackQueue = list.flatMap { it.tracks.toList().filterNotNull() }
+            queueOffset = list.take(index).sumOf { row -> row.tracks.toList().count { it != null } }
             val number = shelf.number
             val tracks = shelf.tracks.toList()
             bindings.forEachIndexed { index, view ->

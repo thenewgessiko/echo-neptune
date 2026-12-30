@@ -125,7 +125,9 @@ open class MainActivity : AppCompatActivity() {
         checkAppPermissions { extensionLoader.setPermGranted() }
         // An external extension file must reach its confirmation before
         // a normal startup update can replace the same installed extension.
-        configureExtensionsUpdater(checkOnStart = intent?.data?.scheme != "file")
+        val pendingExtensionFile = intent?.data?.scheme == "file" &&
+            intent.data?.path?.let { java.io.File(it).isFile } == true
+        configureExtensionsUpdater(checkOnStart = !pendingExtensionFile)
         NeptuneDefaultExtensionsWorker.enqueueIfNeeded(applicationContext)
         supportFragmentManager.commit {
             if (savedInstanceState != null) return@commit

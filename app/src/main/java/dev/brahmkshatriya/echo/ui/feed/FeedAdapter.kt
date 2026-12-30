@@ -68,16 +68,24 @@ class FeedAdapter(
     }
 
     fun getAllTracks(feed: FeedType): Pair<List<Track>, Int> {
-        if (!isPlayButtonShown) return listOfNotNull(feed.toTrack()) to 0
+        val selected = feed.toTrack() ?: return emptyList<Track>() to -1
+        val fallback = listOf(selected) to 0
+        if (!isPlayButtonShown) return fallback
         val list = snapshot().mapNotNull { it }
-        val index = list.indexOfFirst { it.id == feed.id }
-        if (index == -1) return listOf<Track>() to -1
-        val from = list.take(index).indexOfLast { it.type != feed.type }
-        val to = list.drop(index + 1).indexOfFirst { it.type != feed.type }
-        val feeds = list.subList(from + 1, if (to == -1) list.size else index + to + 1)
-        val tracks = feeds.mapNotNull { it.toTrack() }
-        val newIndex = tracks.indexOfFirst { it.id == feed.id }
-        return tracks to newIndex
+        // Prefer the exact bound item, not an ID that can repeat in another shelf.
+        val index = list.indexOfFirst { it === feed }.takeIf { it >= 0 }
+            ?: list.indexOf(feed).takeIf { it >= 0 }
+            ?: return fallback
+        fun sameGroup(item: FeedType): Boolean =
+            item.type == feed.type && item.feedId == feed.feedId &&
+                item.extensionId == feed.extensionId && item.tabId == feed.tabId &&
+                item.context == feed.context
+        val from = list.take(index).indexOfLast { !sameGroup(it) } + 1
+        val after = list.drop(index + 1).indexOfFirst { !sameGroup(it) }
+        val to = if (after == -1) list.size else index + after + 1
+        val tracks = list.subList(from, to).mapNotNull { it.toTrack() }
+        val newIndex = list.subList(from, index).count { it.toTrack() != null }
+        return if (tracks.getOrNull(newIndex) == selected) tracks to newIndex else fallback
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): FeedViewHolder<*> {

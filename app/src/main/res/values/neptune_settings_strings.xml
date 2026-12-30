@@ -73,4 +73,19 @@
     <string name="nd_done">Report saved</string>
     <string name="nd_failed">Diagnostic operation failed</string>
     <string name="nd_reset_done">Diagnostic session reset</string>
+    <string name="neptune_link_invalid">Share a valid %1$s link to a track, album, playlist or artist.</string>
+    <string name="neptune_link_missing">Enable the %1$s extension to open %1$s links.</string>
+    <string name="neptune_link_direct">Opening with %1$s. Set %1$s as the metadata provider in Combine to use its audio providers.</string>
+    <string name="neptune_link_timeout">%1$s link loading timed out. Try opening the link again.</string>
+    <string name="neptune_link_redirect_failed">Could not resolve the short %1$s link. Share its full address instead.</string>
+    <string name="neptune_link_share_invalid">Share a valid Spotify, Deezer, YouTube Music or SoundCloud link.</string>
+    <string name="neptune_links_category">External links</string>
+    <string name="neptune_spotify_links">Open Spotify links in Neptune</string>
+    <string name="neptune_deezer_links">Open Deezer links in Neptune</string>
+    <string name="neptune_ytmusic_links">Open YouTube Music links in Neptune</string>
+    <string name="neptune_soundcloud_links">Open SoundCloud links in Neptune</string>
+    <string name="neptune_links_active">%1$d of %2$d domains enabled. Tap to manage other %3$s links.</string>
+    <string name="neptune_links_inactive">%1$d of %2$d domains enabled. Tap, allow supported links, and select %4$s.</string>
+    <string name="neptune_links_unknown">%1$s links: tap to open Android app settings and enable supported links.</string>
+    <string name="neptune_links_legacy">Tap to manage link opening in Android app settings.</string>
 </resources>

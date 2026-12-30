@@ -240,6 +240,7 @@ class PlayerCallback(
         val item = args.getSerialized<EchoMediaItem>("item")?.getOrNull() ?: return@future error
         val loaded = args.getBoolean("loaded", false)
         val shuffle = args.getBoolean("shuffle", false)
+        val startFromBeginning = args.getBoolean("startFromBeginning", false)
         val extension = extensions.music.getExtension(extId) ?: return@future error
         when (item) {
             is Track -> {
@@ -249,7 +250,8 @@ class PlayerCallback(
                 player.with {
                     setMediaItem(mediaItem)
                     prepare()
-                    seekTo(item.playedDuration ?: 0)
+                    if (startFromBeginning) shuffleModeEnabled = false
+                    seekTo(if (startFromBeginning) 0L else item.playedDuration ?: 0L)
                     play()
                 }
             }
@@ -260,7 +262,8 @@ class PlayerCallback(
                     return@future error
                 }
 
-                val result = if (shuffle) extension.get { tracks.loadAll() }
+                val result = if (shuffle || startFromBeginning)
+                    extension.get { tracks.loadAll() }
                 else runCatching {
                     val (list, continuation) = extension.get { tracks.loadPage(null) }.getOrThrow()
                     if (continuation != null) scope.launch {
@@ -280,6 +283,12 @@ class PlayerCallback(
                     throwableFlow.emit(it)
                     return@future error
                 }
+                if (list.isEmpty()) {
+                    throwableFlow.emit(IllegalStateException(
+                        context.getString(R.string.no_x_found, context.getString(R.string.tracks))
+                    ))
+                    return@future error
+                }
                 player.with {
                     setMediaItems(list.map {
                         MediaItemUtils.build(
@@ -287,7 +296,8 @@ class PlayerCallback(
                         )
                     })
                     shuffleModeEnabled = shuffle
-                    seekTo(0, list.firstOrNull()?.playedDuration ?: 0)
+                    seekTo(0, if (startFromBeginning) 0L else list.firstOrNull()?.playedDuration ?: 0L)
+                    if (startFromBeginning) prepare()
                     play()
                 }
             }

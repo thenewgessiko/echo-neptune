@@ -10,7 +10,6 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import dev.brahmkshatriya.echo.common.models.EchoMediaItem
 import dev.brahmkshatriya.echo.common.models.Shelf
-import dev.brahmkshatriya.echo.common.models.Track
 import dev.brahmkshatriya.echo.databinding.ItemShelfListsBinding
 import dev.brahmkshatriya.echo.playback.PlayerState
 import dev.brahmkshatriya.echo.ui.feed.FeedClickListener
@@ -44,9 +43,8 @@ class HorizontalListViewHolder(
         val endPadding = if (feed.shelf is Shelf.Lists.Tracks) 8 else 20
         binding.root.updatePaddingRelative(end = endPadding.dpToPx(binding.root.context))
         adapter.flatCovers = feed.feedId == "home" || feed.feedId == "library"
-        adapter.tracks = feed.shelf.list.filterIsInstance<Track>()
         val items = if (feed.feedId == "home" && feed.shelf is Shelf.Lists.Tracks) {
-            adapter.tracks.map { ShelfType.Media(feed.extensionId, feed.context, feed.tabId, it) }
+            feed.shelf.list.map { ShelfType.Media(feed.extensionId, feed.context, feed.tabId, it) }
         } else feed.shelf.toShelfType(feed.extensionId, feed.context, feed.tabId)
         adapter.submitList(items) {
             binding.root.adapter = adapter
@@ -110,7 +108,6 @@ class HorizontalListViewHolder(
     class Adapter(
         private val listener: FeedClickListener
     ) : ListAdapter<ShelfType, ShelfViewHolder<*>>(DiffCallback) {
-        var tracks: List<Track> = emptyList()
         var flatCovers = false
         override fun getItemViewType(position: Int) = currentList[position].type.ordinal
         override fun onCreateViewHolder(
@@ -118,9 +115,7 @@ class HorizontalListViewHolder(
         ) = when (ShelfType.Enum.entries[viewType]) {
             ShelfType.Enum.Category -> ShelfViewHolder.Category(parent, listener)
             ShelfType.Enum.Media -> ShelfViewHolder.Media(parent, listener)
-            ShelfType.Enum.ThreeTracks -> ShelfViewHolder.ThreeTracks(
-                parent, listener, { tracks }
-            )
+            ShelfType.Enum.ThreeTracks -> ShelfViewHolder.ThreeTracks(parent, listener)
         }
 
         override fun onBindViewHolder(
