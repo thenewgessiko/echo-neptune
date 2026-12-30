@@ -1,5 +1,30 @@
 # Echo Neptune changelog
 
+## v3.0.12-Stable — External Music Links
+
+### 🔗 Open music links in Neptune
+- Spotify, Deezer, YouTube Music and SoundCloud links now open in Neptune. Tap a shared link, or share a track, album, playlist or artist to Neptune from another app.
+- Spotify links use the native `spotify:kind:id` form. Deezer and SoundCloud short share links are resolved first, and only links on the service's own hosts are followed.
+- YouTube Music support covers `music.youtube.com` only: tracks, playlists, albums and artists. Neptune does not claim YouTube, login or account links.
+- Neptune uses Combine when its metadata provider matches the link service, or the dedicated Deezer, YouTube Music or SoundCloud extension directly. Enable the matching extension to open its links.
+- A link opened on a cold start plays from the beginning and is not replaced by the saved queue.
+
+### ⚙️ External link settings
+- **Other settings → External links** lists each service with a switch and the number of active domains. Tap a row to open Android's link settings for Neptune.
+- Added English and Italian messages for invalid links, short-link failures, timeouts and missing extensions.
+
+### 🛠️ Fixes
+- Fixed the "Extension file is missing" error shown when an imported `.eapk` was reopened. Neptune now imports a staged extension file once and ignores stale file intents.
+- Startup extension update checks now wait when a pending extension import exists.
+- Fixed search carousel track clicks and queue positions when item IDs repeat across shelves.
+- Ordered autoplay and queue playback now use the exact selected feed item.
+
+### 📦 Installation
+- One universal APK for Android 7.0+ (API 24).
+- To update an existing installation, use the signed **Echo-Neptune-v3.0.12-Stable-universal.apk** with the same signing key and a compatible version code. Regular Dev and Stable builds share the same application ID.
+
+---
+
 ## v3.0.11-Stable — Neptune Audio Lab & Spatial Audio
 
 ### 🎛️ Neptune Audio Lab
