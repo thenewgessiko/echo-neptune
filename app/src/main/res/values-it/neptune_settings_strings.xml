@@ -77,4 +77,11 @@
     <string name="neptune_spotify_link_missing">Attiva l’estensione Spotify per aprire i link Spotify.</string>
     <string name="neptune_spotify_link_direct">Apertura con Spotify. Imposta Spotify come provider dei metadati in Combine per usare i suoi provider audio.</string>
     <string name="neptune_spotify_link_timeout">Tempo di caricamento del link Spotify scaduto. Riprova ad aprirlo.</string>
+    <string name="neptune_spotify_link_redirect_failed">Impossibile risolvere il link breve Spotify. Condividi il suo indirizzo completo open.spotify.com.</string>
+    <string name="neptune_links_category">Link esterni</string>
+    <string name="neptune_spotify_links">Apri link Spotify in Neptune</string>
+    <string name="neptune_spotify_links_active">%1$d di %2$d domini attivi. Tocca per gestire gli altri link Spotify.</string>
+    <string name="neptune_spotify_links_inactive">%1$d di %2$d domini attivi. Tocca, consenti i link supportati e seleziona open.spotify.com.</string>
+    <string name="neptune_spotify_links_unknown">Tocca per aprire le impostazioni Android e attivare i link Spotify supportati.</string>
+    <string name="neptune_spotify_links_legacy">Tocca per gestire l’apertura dei link nelle impostazioni Android.</string>
 </resources>
