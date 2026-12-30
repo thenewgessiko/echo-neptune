@@ -105,6 +105,10 @@ object FragmentUtils {
         }
     }
 
+    // An extension file URI stays in the activity intent. Track the files already
+    // handed to the installer so a recreated activity does not import them twice.
+    private val handledExtensionFiles = mutableSetOf<String>()
+
     fun MainActivity.setupIntents(
         uiViewModel: UiViewModel,
     ) {
@@ -147,8 +151,14 @@ object FragmentUtils {
         when (uri?.scheme) {
             "echo" -> runCatching { openItemFragmentFromUri(uri) }
             "file" -> {
-                val viewModel by viewModel<ExtensionsViewModel>()
-                viewModel.installWithPrompt(listOf(uri.toFile()))
+                // The launched activity keeps the file URI in its intent. After the
+                // staged import is installed or dismissed the file is gone, so a
+                // recreated activity must not report it as a missing extension.
+                val file = uri.toFile()
+                if (file.isFile && handledExtensionFiles.add(file.canonicalPath)) {
+                    val viewModel by viewModel<ExtensionsViewModel>()
+                    viewModel.installWithPrompt(listOf(file))
+                }
             }
         }
     }
