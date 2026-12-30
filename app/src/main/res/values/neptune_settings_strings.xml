@@ -77,4 +77,11 @@
     <string name="neptune_spotify_link_missing">Enable the Spotify extension to open Spotify links.</string>
     <string name="neptune_spotify_link_direct">Opening with Spotify. Set Spotify as the metadata provider in Combine to use its audio providers.</string>
     <string name="neptune_spotify_link_timeout">Spotify link loading timed out. Try opening the link again.</string>
+    <string name="neptune_spotify_link_redirect_failed">Could not resolve the Spotify short link. Share its full open.spotify.com address instead.</string>
+    <string name="neptune_links_category">External links</string>
+    <string name="neptune_spotify_links">Open Spotify links in Neptune</string>
+    <string name="neptune_spotify_links_active">%1$d of %2$d domains enabled. Tap to manage other Spotify links.</string>
+    <string name="neptune_spotify_links_inactive">%1$d of %2$d domains enabled. Tap, allow supported links, and select open.spotify.com.</string>
+    <string name="neptune_spotify_links_unknown">Tap to open Android app settings and enable supported Spotify links.</string>
+    <string name="neptune_spotify_links_legacy">Tap to manage link opening in Android app settings.</string>
 </resources>
