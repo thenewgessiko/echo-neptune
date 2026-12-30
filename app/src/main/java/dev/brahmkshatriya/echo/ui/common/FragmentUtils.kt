@@ -31,12 +31,16 @@ import dev.brahmkshatriya.echo.ui.extensions.ExtensionsViewModel
 import dev.brahmkshatriya.echo.ui.extensions.WebViewUtils.onWebViewIntent
 import dev.brahmkshatriya.echo.ui.media.MediaFragment
 import dev.brahmkshatriya.echo.ui.player.PlayerViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
 import java.net.URI
+import javax.net.ssl.HttpsURLConnection
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import dev.brahmkshatriya.echo.utils.ui.NeptunePageMotion
 
@@ -141,24 +145,28 @@ object FragmentUtils {
         }
     }
 
-    // Let Android resolve the domain assignment. Never turn arbitrary shared text
-    // or an unrelated website into a playback request.
-    private val spotifyUrl = Regex("""https?://open\.spotify\.com/[^\s<>"']+""", RegexOption.IGNORE_CASE)
+    // Only public content hosts. Never intercept Spotify login or test domains.
+    private val spotifyDirectHosts = setOf("open.spotify.com", "spotify.com", "www.spotify.com")
+    private val spotifyShortHosts = setOf("spotify.link", "spotify.app.link", "spotify-alternate.app.link")
+    internal val spotifyHosts = spotifyDirectHosts + spotifyShortHosts
+    private val spotifyUrl = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
     private val spotifyPath = Regex("""^/(?:intl-[A-Za-z]{2}(?:-[A-Za-z]{2})?/)?(?:embed/)?(track|album|playlist|artist)/([A-Za-z0-9]{22})/?$""")
+    private val spotifyNativeId = Regex("""^spotify:(track|album|playlist|artist):([A-Za-z0-9]{22})$""")
+
+    private fun spotifyHost(uri: URI): String? {
+        if (!uri.scheme.equals("https", true) && !uri.scheme.equals("http", true)) return null
+        // Exact authority check also rejects credentials, IP addresses and explicit ports.
+        return spotifyHosts.firstOrNull { it.equals(uri.rawAuthority, true) }
+    }
 
     private fun isSpotifyLinkIntent(intent: Intent): Boolean =
         (intent.action == Intent.ACTION_VIEW &&
-            intent.data?.host.equals("open.spotify.com", ignoreCase = true) &&
-            (intent.data?.scheme.equals("https", ignoreCase = true) ||
-                intent.data?.scheme.equals("http", ignoreCase = true))) ||
+            spotifyHosts.any { it.equals(intent.data?.host, true) } &&
+            (intent.data?.scheme.equals("https", true) ||
+                intent.data?.scheme.equals("http", true))) ||
             intent.action == Intent.ACTION_SEND
 
-    private fun parseSpotifyLink(value: String): EchoMediaItem? {
-        val uri = runCatching { URI(value.trim()) }.getOrNull() ?: return null
-        if (!uri.scheme.equals("https", true) && !uri.scheme.equals("http", true)) return null
-        if (!uri.rawAuthority.equals("open.spotify.com", true)) return null
-        val (kind, id) = spotifyPath.matchEntire(uri.rawPath ?: return null)?.destructured
-            ?: return null
+    private fun spotifyMedia(kind: String, id: String): EchoMediaItem? {
         val spotifyId = "spotify:$kind:$id"
         return when (kind) {
             "track" -> Track(spotifyId, "")
@@ -169,14 +177,83 @@ object FragmentUtils {
         }
     }
 
-    private fun spotifyItem(intent: Intent): EchoMediaItem? {
-        if (intent.action == Intent.ACTION_VIEW)
-            return intent.data?.toString()?.let(::parseSpotifyLink)
-        val shared = runCatching { intent.getCharSequenceExtra(Intent.EXTRA_TEXT) }
-            .getOrNull()?.toString()?.take(16_384).orEmpty()
-        return spotifyUrl.findAll(shared).mapNotNull { match ->
-            parseSpotifyLink(match.value.trimEnd('.', ',', ')', ']', '}', '!', '?'))
-        }.firstOrNull()
+    private fun parseSpotifyLink(uri: URI): EchoMediaItem? {
+        if (spotifyHost(uri) !in spotifyDirectHosts) return null
+        val (kind, id) = spotifyPath.matchEntire(uri.rawPath ?: return null)?.destructured
+            ?: return null
+        return spotifyMedia(kind, id)
+    }
+
+    private fun spotifyCandidates(intent: Intent): List<URI> {
+        val values = if (intent.action == Intent.ACTION_VIEW)
+            listOfNotNull(intent.data?.toString())
+        else {
+            val shared = runCatching { intent.getCharSequenceExtra(Intent.EXTRA_TEXT) }
+                .getOrNull()?.toString()?.take(16_384).orEmpty()
+            spotifyUrl.findAll(shared).map {
+                it.value.trimEnd('.', ',', ')', ']', '}', '!', '?')
+            }.take(12).toList()
+        }
+        return values.mapNotNull { value ->
+            runCatching { URI(value.trim()) }.getOrNull()?.takeIf { spotifyHost(it) != null }
+        }.distinct()
+    }
+
+    // Follow public short-link redirects only. Never fetch the destination media,
+    // transmit credentials, follow login URLs or follow redirects to unrelated hosts.
+    private suspend fun resolveSpotifyShortLink(uri: URI): EchoMediaItem? =
+        withContext(Dispatchers.IO) {
+            var current = uri
+            val visited = mutableSetOf<URI>()
+            val deadline = android.os.SystemClock.elapsedRealtime() + 15_000L
+            repeat(5) {
+                kotlin.coroutines.coroutineContext.ensureActive()
+                parseSpotifyLink(current)?.let { return@withContext it }
+                if (spotifyHost(current) !in spotifyShortHosts || !visited.add(current))
+                    return@withContext null
+                val remaining = (deadline - android.os.SystemClock.elapsedRealtime()).coerceAtMost(3500L)
+                if (remaining <= 0L) return@withContext null
+                val httpsUri = URI("https:" + current.toString().substringAfter(':').substringBefore('#'))
+                val location = try {
+                    val connection = httpsUri.toURL().openConnection() as HttpsURLConnection
+                    try {
+                        connection.instanceFollowRedirects = false
+                        connection.connectTimeout = remaining.toInt()
+                        connection.readTimeout = remaining.toInt()
+                        connection.requestMethod = "GET"
+                        connection.useCaches = false
+                        if (connection.responseCode in setOf(301, 302, 303, 307, 308))
+                            connection.getHeaderField("Location")
+                        else null
+                    } finally {
+                        connection.disconnect()
+                    }
+                } catch (_: IOException) {
+                    null
+                } ?: return@withContext null
+                val native = spotifyNativeId.matchEntire(location)
+                if (native != null) {
+                    val (kind, id) = native.destructured
+                    return@withContext spotifyMedia(kind, id)
+                }
+                current = runCatching { httpsUri.resolve(location) }.getOrNull()
+                    ?: return@withContext null
+            }
+            parseSpotifyLink(current)
+        }
+
+    private suspend fun FragmentActivity.spotifyItem(intent: Intent): EchoMediaItem? {
+        val candidates = spotifyCandidates(intent)
+        candidates.firstNotNullOfOrNull(::parseSpotifyLink)?.let { return it }
+        val short = candidates.firstOrNull { spotifyHost(it) in spotifyShortHosts }
+        if (short != null) {
+            val item = withTimeoutOrNull(16_000L) { resolveSpotifyShortLink(short) }
+            if (item != null) return item
+            createSnack(getString(R.string.neptune_spotify_link_redirect_failed))
+        } else {
+            createSnack(getString(R.string.neptune_spotify_link_invalid))
+        }
+        return null
     }
 
     // Mirror Combine's existing metadata selection (ID/name, legacy set/index,
@@ -199,11 +276,7 @@ object FragmentUtils {
 
     private suspend fun FragmentActivity.openSpotifyLink(intent: Intent) {
         lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
-        val item = spotifyItem(intent)
-        if (item == null) {
-            createSnack(getString(R.string.neptune_spotify_link_invalid))
-            return
-        }
+        val item = spotifyItem(intent) ?: return
 
         val extensions by viewModel<ExtensionsViewModel>()
         val loader = extensions.extensionLoader
