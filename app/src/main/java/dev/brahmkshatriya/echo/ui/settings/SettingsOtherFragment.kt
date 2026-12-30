@@ -63,9 +63,13 @@ class SettingsOtherFragment : BaseSettingsFragment() {
 
         override fun onResume() {
             super.onResume()
-            val pref = findPreference<TransitionPreference>("neptune_spotify_links") ?: return
+            FragmentUtils.LinkProvider.entries.forEach(::updateLinkSummary)
+        }
+
+        private fun updateLinkSummary(provider: FragmentUtils.LinkProvider) {
+            val pref = findPreference<TransitionPreference>(provider.preferenceKey) ?: return
             if (android.os.Build.VERSION.SDK_INT < 31) {
-                pref.summary = getString(R.string.neptune_spotify_links_legacy)
+                pref.summary = getString(R.string.neptune_links_legacy)
                 return
             }
             val context = requireContext()
@@ -74,18 +78,18 @@ class SettingsOtherFragment : BaseSettingsFragment() {
                     ?.getDomainVerificationUserState(context.packageName)
             }.getOrNull()
             if (state == null) {
-                pref.summary = getString(R.string.neptune_spotify_links_unknown)
+                pref.summary = getString(R.string.neptune_links_unknown, provider.label)
                 return
             }
             val enabled = state.hostToStateMap.filter { (_, value) ->
                 state.isLinkHandlingAllowed &&
                     (value == DomainVerificationUserState.DOMAIN_STATE_SELECTED ||
                         value == DomainVerificationUserState.DOMAIN_STATE_VERIFIED)
-            }.keys.intersect(FragmentUtils.spotifyHosts)
+            }.keys.intersect(provider.hosts)
             pref.summary = getString(
-                if ("open.spotify.com" in enabled) R.string.neptune_spotify_links_active
-                else R.string.neptune_spotify_links_inactive,
-                enabled.size, FragmentUtils.spotifyHosts.size
+                if (provider.primaryHost in enabled) R.string.neptune_links_active
+                else R.string.neptune_links_inactive,
+                enabled.size, provider.hosts.size, provider.label, provider.primaryHost
             )
         }
 
@@ -104,25 +108,28 @@ class SettingsOtherFragment : BaseSettingsFragment() {
                 screen.addPreference(this)
             }
             val links = category("neptune_link_settings", R.string.neptune_links_category)
-            TransitionPreference(context).apply {
-                key = "neptune_spotify_links"
-                title = getString(R.string.neptune_spotify_links)
-                summary = getString(R.string.neptune_spotify_links_unknown)
-                layoutResource = R.layout.preference
-                isIconSpaceReserved = false
-                links.addPreference(this)
-                setOnPreferenceClickListener {
-                    val uri = Uri.parse("package:" + context.packageName)
-                    val action = if (android.os.Build.VERSION.SDK_INT >= 31)
-                        Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS
-                    else Settings.ACTION_APPLICATION_DETAILS_SETTINGS
-                    runCatching { startActivity(Intent(action, uri)) }
-                        .recoverCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri)) }
-                        .onFailure {
-                            android.widget.Toast.makeText(context,
-                                R.string.neptune_spotify_links_unknown, android.widget.Toast.LENGTH_LONG).show()
-                        }
-                    true
+            FragmentUtils.LinkProvider.entries.forEach { provider ->
+                TransitionPreference(context).apply {
+                    key = provider.preferenceKey
+                    title = getString(provider.titleRes)
+                    summary = getString(R.string.neptune_links_unknown, provider.label)
+                    layoutResource = R.layout.preference
+                    isIconSpaceReserved = false
+                    links.addPreference(this)
+                    setOnPreferenceClickListener {
+                        val uri = Uri.parse("package:" + context.packageName)
+                        val action = if (android.os.Build.VERSION.SDK_INT >= 31)
+                            Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS
+                        else Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+                        runCatching { startActivity(Intent(action, uri)) }
+                            .recoverCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri)) }
+                            .onFailure {
+                                android.widget.Toast.makeText(context,
+                                    context.getString(R.string.neptune_links_unknown, provider.label),
+                                    android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        true
+                    }
                 }
             }
 
