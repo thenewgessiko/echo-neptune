@@ -1,6 +1,11 @@
 package dev.brahmkshatriya.echo.ui.settings
 
 import android.content.Context
+import android.content.Intent
+import android.content.pm.verify.domain.DomainVerificationManager
+import android.content.pm.verify.domain.DomainVerificationUserState
+import android.net.Uri
+import android.provider.Settings
 import androidx.preference.PreferenceCategory
 import android.os.Bundle
 import android.view.View
@@ -13,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
 import dev.brahmkshatriya.echo.utils.ui.prefs.NeptuneUpdateCheckPreference
 import dev.brahmkshatriya.echo.R
+import dev.brahmkshatriya.echo.ui.common.FragmentUtils
 import dev.brahmkshatriya.echo.common.models.ImageHolder.Companion.toResourceImageHolder
 import dev.brahmkshatriya.echo.ui.extensions.ExtensionsViewModel
 import dev.brahmkshatriya.echo.utils.ContextUtils.SETTINGS_NAME
@@ -55,6 +61,34 @@ class SettingsOtherFragment : BaseSettingsFragment() {
             }
         }
 
+        override fun onResume() {
+            super.onResume()
+            val pref = findPreference<TransitionPreference>("neptune_spotify_links") ?: return
+            if (android.os.Build.VERSION.SDK_INT < 31) {
+                pref.summary = getString(R.string.neptune_spotify_links_legacy)
+                return
+            }
+            val context = requireContext()
+            val state = runCatching {
+                context.getSystemService(DomainVerificationManager::class.java)
+                    ?.getDomainVerificationUserState(context.packageName)
+            }.getOrNull()
+            if (state == null) {
+                pref.summary = getString(R.string.neptune_spotify_links_unknown)
+                return
+            }
+            val enabled = state.hostToStateMap.filter { (_, value) ->
+                state.isLinkHandlingAllowed &&
+                    (value == DomainVerificationUserState.DOMAIN_STATE_SELECTED ||
+                        value == DomainVerificationUserState.DOMAIN_STATE_VERIFIED)
+            }.keys.intersect(FragmentUtils.spotifyHosts)
+            pref.summary = getString(
+                if ("open.spotify.com" in enabled) R.string.neptune_spotify_links_active
+                else R.string.neptune_spotify_links_inactive,
+                enabled.size, FragmentUtils.spotifyHosts.size
+            )
+        }
+
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
             val context = preferenceManager.context
             preferenceManager.sharedPreferencesName = SETTINGS_NAME
@@ -69,6 +103,29 @@ class SettingsOtherFragment : BaseSettingsFragment() {
                 layoutResource = R.layout.preference_category
                 screen.addPreference(this)
             }
+            val links = category("neptune_link_settings", R.string.neptune_links_category)
+            TransitionPreference(context).apply {
+                key = "neptune_spotify_links"
+                title = getString(R.string.neptune_spotify_links)
+                summary = getString(R.string.neptune_spotify_links_unknown)
+                layoutResource = R.layout.preference
+                isIconSpaceReserved = false
+                links.addPreference(this)
+                setOnPreferenceClickListener {
+                    val uri = Uri.parse("package:" + context.packageName)
+                    val action = if (android.os.Build.VERSION.SDK_INT >= 31)
+                        Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS
+                    else Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+                    runCatching { startActivity(Intent(action, uri)) }
+                        .recoverCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri)) }
+                        .onFailure {
+                            android.widget.Toast.makeText(context,
+                                R.string.neptune_spotify_links_unknown, android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    true
+                }
+            }
+
             val appUpdates = category("neptune_updates", R.string.neptune_app_updates)
             val extensionUpdates = category("neptune_extension_updates", R.string.neptune_extension_updates)
             installDiagnostics(category("neptune_developer", R.string.nd_developer))
