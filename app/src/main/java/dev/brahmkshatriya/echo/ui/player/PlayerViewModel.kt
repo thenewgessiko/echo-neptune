@@ -63,6 +63,7 @@ class PlayerViewModel(
     private val downloadFlow = downloader.flow
 
     val browser = MutableStateFlow<MediaController?>(null)
+    private val startupRecoveryFinished = MutableStateFlow(false)
     private fun withBrowser(block: suspend (MediaController) -> Unit) {
         viewModelScope.launch {
             val browser = browser.first { it != null }!!
@@ -77,10 +78,13 @@ class PlayerViewModel(
         browser.value = player
         player.addListener(PlayerUiListener(player, this))
 
-        if (player.mediaItemCount != 0) return@getController
-        if (!settings.getBoolean(KEEP_QUEUE, true)) return@getController
-
-        player.sendCustomCommand(resumeCommand, Bundle.EMPTY)
+        if (player.mediaItemCount != 0 || !settings.getBoolean(KEEP_QUEUE, true)) {
+            startupRecoveryFinished.value = true
+            return@getController
+        }
+        context.listenFuture(player.sendCustomCommand(resumeCommand, Bundle.EMPTY)) {
+            startupRecoveryFinished.value = true
+        }
     }
 
     override fun onCleared() {
@@ -235,7 +239,17 @@ class PlayerViewModel(
         }
     }
 
-    fun play(id: String, item: EchoMediaItem, loaded: Boolean) = viewModelScope.launch {
+    fun play(id: String, item: EchoMediaItem, loaded: Boolean) =
+        playInternal(id, item, loaded, false)
+
+    fun playFromLink(id: String, item: EchoMediaItem) =
+        playInternal(id, item, true, true)
+
+    private fun playInternal(
+        id: String, item: EchoMediaItem, loaded: Boolean, startFromBeginning: Boolean,
+    ) = viewModelScope.launch {
+        // A cold-start link must not race the asynchronous saved-queue restore.
+        if (startFromBeginning) startupRecoveryFinished.first { it }
         if (item !is Track) app.messageFlow.emit(
             Message(app.context.getString(R.string.playing_x, item.title))
         )
@@ -245,6 +259,7 @@ class PlayerViewModel(
                 putSerialized("item", item)
                 putBoolean("loaded", loaded)
                 putBoolean("shuffle", false)
+                putBoolean("startFromBeginning", startFromBeginning)
             })
         }
     }
