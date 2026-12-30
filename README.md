@@ -15,6 +15,7 @@ An open-source, extension-based music player for Android, maintained by **TheNew
 - Native Android Auto media browsing, search and playback through the Combine extension, with exclusive Neptune category artwork.
 - System media controls on paired Wear OS devices, with corrected track and artist information verified on Galaxy Watch.
 - Extension-based sources, configurable providers and metadata selection, and explicit confirmation for manually imported `.eapk` files.
+- Open Spotify, Deezer, YouTube Music and SoundCloud links in Neptune, with per-service link controls under **Settings → Other → External links**.
 - Separate app and extension update controls, plus optional local diagnostic reports.
 
 ## Playback and audio in v3.0.11
@@ -27,6 +28,7 @@ For **Spatial Audio**, choose Original, Music, Immersive, Cinema or System. The 
 
 ## Other settings
 
+- **External links** — See each music service, its switch and how many domains are active. Tap a row to open Android's link settings for Neptune. Android controls link association: allow supported links and select Neptune there.
 - **Updates** — Configure automatic checks for the app and extensions independently, or check manually. Android asks before installing an app update.
 - **Developer → Diagnostic mode (DEV)** — Opt in before reproducing an issue. Open **Diagnostic report** to review playback, crossfade, recovery, audio settings, device resources and errors. Copy the report or export a TXT file to `Download/Neptune-Diagnostics` on Android 10+. Older devices use the system file picker.
 - **Privacy** — The session keeps up to 200 events and 30 significant errors in RAM. Reset the session or disable diagnostics to clear it. Exported files remain on your device. Review device model and system details before sharing a report.
@@ -57,6 +59,19 @@ Before connecting to a vehicle, install and enable Combine, configure the metada
 Echo Neptune v3.0.10 corrects artist information in Android's shared playback metadata, including the media controls on a paired Samsung Galaxy Watch. Use the watch's system media controller while playing music on the connected Android phone. Playback remains on the phone or its selected audio output; a standalone watch app is not required or included.
 
 Android Auto browsing and playback introduced in v3.0.9 are retained.
+
+## Music links in v3.0.12
+
+Echo Neptune can open public music links from Spotify, Deezer, YouTube Music and SoundCloud. Tap a link, or use Android's share sheet to send a link to Neptune.
+
+- **Spotify:** track, album, playlist and artist links on `open.spotify.com` and public `spotify.com` aliases, plus `spotify:` URIs.
+- **Deezer:** track, album, playlist and artist links on `deezer.com` and `www.deezer.com`, including localized paths. Short share links are resolved first.
+- **YouTube Music:** tracks, playlists, albums and artists on `music.youtube.com` only. Neptune does not claim YouTube, login or account links.
+- **SoundCloud:** tracks, playlists and artists on `soundcloud.com`, `m.soundcloud.com` and `on.soundcloud.com`.
+
+Link playback uses Combine when its metadata provider matches the service, or the dedicated Deezer, YouTube Music or SoundCloud extension directly. Enable the matching extension to open its links. A link opened on a cold start plays from the beginning and is not replaced by the saved queue.
+
+In **Settings → Other → External links**, each service shows its switch and how many domains are active. Tap a row to open Android's link settings for Neptune. Android controls link association: open the app info page, allow supported links and select Neptune.
 
 ## Neptune Project extensions
 
