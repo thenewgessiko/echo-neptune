@@ -17,6 +17,8 @@ An open-source, extension-based music player for Android, maintained by **TheNew
 - Extension-based sources, configurable providers and metadata selection, and explicit confirmation for manually imported `.eapk` files.
 - Open Spotify, Deezer, YouTube Music and SoundCloud links in Neptune, with per-service link controls under **Settings → Other → External links**.
 - Separate app and extension update controls, plus optional local diagnostic reports.
+- Release notes in the update dialog render Markdown locally, without new libraries.
+- Compact cards in the Home grid show a rounded card surface, a bold title and no subtitle, in the style of Spotify.
 
 ## Playback and audio in v3.0.11
 
@@ -27,6 +29,8 @@ In **Player → Audio effects**, enable **Neptune Audio Lab** to adjust the EQ, 
 For **Spatial Audio**, choose Original, Music, Immersive, Cinema or System. The three adjustable modes require local stereo PCM. System depends on Android and the selected output. **Use on all outputs** shares spatial settings while preserving separate EQ and balance profiles. Crossfade and Audio Lab can disable hardware audio offload.
 
 ## Other settings
+
+Sections appear in this order: App updates → Extension updates → External links → Developer → Transfer.
 
 - **External links** — See each music service, its switch and how many domains are active. Tap a row to open Android's link settings for Neptune. Android controls link association: allow supported links and select Neptune there.
 - **Updates** — Configure automatic checks for the app and extensions independently, or check manually. Android asks before installing an app update.
@@ -72,6 +76,20 @@ Echo Neptune can open public music links from Spotify, Deezer, YouTube Music and
 Link playback uses Combine when its metadata provider matches the service, or the dedicated Deezer, YouTube Music or SoundCloud extension directly. Enable the matching extension to open its links. A link opened on a cold start plays from the beginning and is not replaced by the saved queue.
 
 In **Settings → Other → External links**, each service shows its switch and how many domains are active. Tap a row to open Android's link settings for Neptune. Android controls link association: open the app info page, allow supported links and select Neptune.
+
+## Changes in v3.0.13 and v3.0.14
+
+### Settings layout in v3.0.13
+
+In **Settings → Other**, the sections now follow this order: App updates → Extension updates → External links → Developer → Transfer. External link options and their behaviour are unchanged. Only the position of the section changed.
+
+### Markdown release notes in v3.0.14
+
+The in-app update dialog now renders Markdown locally, without new libraries. Headings, lists, quotes, links, images, code blocks, bold, italic and strikethrough text are formatted. Links open in the browser. Horizontal rules and GitHub-style callouts such as `> [!NOTE]` are handled.
+
+### Home compact grid in v3.0.14
+
+The compact cards in the Home feed, for example the "Buongiorno" grid, now show a rounded card surface, a bold title and no subtitle, in the style of Spotify. This change applies only to the compact grid of the Home feed. Carousels, category tiles, search, library and other feeds are unchanged.
 
 ## Neptune Project extensions
 

@@ -43,6 +43,19 @@
 
 ---
 
+## v3.0.13-Stable — Settings Layout
+
+### ⚙️ Other settings layout
+- **Other settings** now shows the **External links** section below app updates and extension updates, and above Developer.
+- New order: App updates → Extension updates → External links → Developer → Transfer.
+- External link options and their behaviour are unchanged. Only the position of the section changed.
+
+### 📦 Installation
+- One universal APK for Android 7.0+ (API 24).
+- To update an existing installation, use the signed **Echo-Neptune-v3.0.13-Stable-universal.apk** with the same signing key and a compatible version code. Regular Dev and Stable builds share the same application ID.
+
+---
+
 ## v3.0.11-Stable — Neptune Audio Lab & Spatial Audio
 
 ### 🎛️ Neptune Audio Lab
