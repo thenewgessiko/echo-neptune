@@ -1,5 +1,23 @@
 # Echo Neptune changelog
 
+## v3.0.14-Stable — Release Notes & Home Cards
+
+### 📝 Release notes in the update dialog
+- Release notes now render Markdown locally in the app, without new libraries. Headings, lists, quotes, links, images, code blocks, bold, italic and strikethrough text are formatted.
+- Links open in the browser. Horizontal rules and GitHub-style callouts (`> [!NOTE]`) are handled.
+
+### 🎨 Home compact grid cards
+- The compact cards in the Home feed (for example the "Buongiorno" grid) now show a visible rounded card surface, in the style of Spotify.
+- The subtitle under the title is hidden in these cards. The title is bold.
+- Only the compact grid of the Home feed changed. Carousels, category tiles, search, library and other feeds are unchanged.
+
+### 📦 Installation
+- One universal APK for Android 7.0+ (API 24).
+- To update an existing installation, use the signed **Echo-Neptune-v3.0.14-Stable-universal.apk** with the same signing key and a compatible version code. Regular Dev and Stable builds share the same application ID.
+- APK signing and GitHub release publication remain manual.
+
+---
+
 ## v3.0.12-Stable — External Music Links
 
 ### 🔗 Open music links in Neptune

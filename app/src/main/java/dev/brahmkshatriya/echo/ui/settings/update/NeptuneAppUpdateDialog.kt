@@ -2,13 +2,20 @@ package dev.brahmkshatriya.echo.ui.settings.update
 
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.text.Spannable
 import android.text.SpannableStringBuilder
+import android.text.TextPaint
+import android.text.method.LinkMovementMethod
+import android.text.style.ClickableSpan
+import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
+import android.text.style.StrikethroughSpan
 import android.text.style.StyleSpan
+import android.text.style.TypefaceSpan
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -43,11 +50,15 @@ class NeptuneAppUpdateDialog : NeptuneAnchoredDialogFragment() {
     private var close: MaterialButton? = null
     private var releaseLink: TextView? = null
     private var renderedTag: String? = null
+    private var linkColor: Int = Color.GRAY
+    private var mutedColor: Int = Color.GRAY
 
     override fun createPanelView(inflater: LayoutInflater, parent: ViewGroup): View {
         val ctx = inflater.context
         fun dp(value: Int) = (value * ctx.resources.displayMetrics.density).roundToInt()
         fun color(attr: Int) = MaterialColors.getColor(parent, attr)
+        linkColor = color(androidx.appcompat.R.attr.colorPrimary)
+        mutedColor = color(com.google.android.material.R.attr.colorOnSurfaceVariant)
         fun text(size: Float, bold: Boolean = false) = TextView(ctx).apply {
             textSize = size
             setTextColor(color(com.google.android.material.R.attr.colorOnSurface))
@@ -72,6 +83,7 @@ class NeptuneAppUpdateDialog : NeptuneAnchoredDialogFragment() {
         })
         notes = text(15f).apply {
             setTextIsSelectable(true)
+            movementMethod = LinkMovementMethod.getInstance()
             setPadding(0, dp(4), 0, dp(8))
         }
         scroll = object : ScrollView(ctx) {
@@ -172,23 +184,210 @@ class NeptuneAppUpdateDialog : NeptuneAnchoredDialogFragment() {
         }
     }
 
-    // Render Markdown headings and bullets locally. All release-note lines are
-    // retained; no network HTML, WebView, executable markup, or truncation.
+    // Render GitHub-flavored Markdown locally: headings, lists, quotes, rules,
+    // emphasis, inline code and links. All release-note lines are retained; no
+    // network HTML, WebView, executable markup, or truncation.
+    private val headingPattern = Regex("""^(#{1,6})\s+(.+?)\s*#*\s*$""")
+    private val bulletPattern = Regex("""^(\s*)[-*+]\s+(.*)$""")
+    private val orderedPattern = Regex("""^(\s*)(\d+)[.)]\s+(.*)$""")
+    private val rulePattern = Regex("""^\s*([-*_])(\s*\1){2,}\s*$""")
+    private val quotePattern = Regex("""^\s*>\s?(.*)$""")
+    private val calloutPattern = Regex("""^\[![A-Za-z]+]\s*$""")
+    private val fencePattern = Regex("""^\s*(```|~~~).*$""")
+    // Groups: 1 code, 2-3 image, 4-5 link, 6-7 bold, 8 strike, 9-10 italic.
+    private val inlinePattern = Regex(
+        """`([^`\n]+)`""" +
+            """|!\[([^\]]*)]\(([^)\s]+)\)""" +
+            """|\[([^\]]+)]\(([^)\s]+)\)""" +
+            """|\*\*([^*\n]+)\*\*""" +
+            """|__([^_\n]+)__""" +
+            """|~~([^~\n]+)~~""" +
+            """|\*([^*\n]+)\*""" +
+            """|(?<![\w])_([^_\n]+)_(?![\w])"""
+    )
+    private val urlPattern = Regex("""https?://[^\s<>"')\]]+""")
+    private val ruleLine = "─".repeat(20)
+
     private fun formatNotes(markdown: String): CharSequence {
         val result = SpannableStringBuilder()
-        val heading = Regex("""^(#{1,6})\s+(.+)$""")
-        markdown.lineSequence().forEachIndexed { index, line ->
-            if (index > 0) result.append('\n')
-            val start = result.length
-            val match = heading.matchEntire(line)
-            val value = match?.groupValues?.get(2) ?: line.replaceFirst(Regex("""^(\s*)[-*+]\s+"""), "$1• ")
-            result.append(value)
-            if (match != null && result.length > start) {
-                result.setSpan(StyleSpan(Typeface.BOLD), start, result.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-                result.setSpan(RelativeSizeSpan(1.12f), start, result.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        var inCode = false
+        var pendingBlank = false
+        for (line in markdown.lines()) {
+            if (fencePattern.matches(line)) {
+                inCode = !inCode
+                continue
+            }
+            if (!inCode && line.isBlank()) {
+                pendingBlank = true
+                continue
+            }
+            if (inCode) {
+                newLine(result, pendingBlank).also { pendingBlank = false }
+                val start = result.length
+                result.append(line)
+                result.setSpan(TypefaceSpan("monospace"), start, result.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                continue
+            }
+            val quoteMatch = quotePattern.matchEntire(line)
+            if (quoteMatch != null) {
+                val content = quoteMatch.groupValues[1]
+                if (calloutPattern.matches(content.trim())) continue
+                if (content.isBlank()) {
+                    pendingBlank = true
+                    continue
+                }
+                newLine(result, pendingBlank).also { pendingBlank = false }
+                val start = result.length
+                result.append("▎ ")
+                appendInline(result, content, italic = true)
+                result.setSpan(ForegroundColorSpan(mutedColor), start, result.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                continue
+            }
+            if (rulePattern.matches(line)) {
+                newLine(result, pendingBlank).also { pendingBlank = false }
+                val start = result.length
+                result.append(ruleLine)
+                result.setSpan(ForegroundColorSpan(mutedColor), start, result.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                continue
+            }
+            val heading = headingPattern.matchEntire(line)
+            val bullet = bulletPattern.matchEntire(line)
+            val ordered = orderedPattern.matchEntire(line)
+            newLine(result, pendingBlank).also { pendingBlank = false }
+            when {
+                heading != null -> {
+                    val start = result.length
+                    appendInline(result, heading.groupValues[2], bold = true)
+                    if (result.length > start) {
+                        result.setSpan(RelativeSizeSpan(1.12f), start, result.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
+                }
+                bullet != null -> {
+                    result.append(bullet.groupValues[1]).append("• ")
+                    appendInline(result, bullet.groupValues[2])
+                }
+                ordered != null -> {
+                    result.append(ordered.groupValues[1]).append(ordered.groupValues[2]).append(". ")
+                    appendInline(result, ordered.groupValues[3])
+                }
+                else -> appendInline(result, line)
             }
         }
         return result
+    }
+
+    private fun newLine(result: SpannableStringBuilder, blank: Boolean) {
+        if (result.isEmpty()) return
+        result.append('\n')
+        if (blank) result.append('\n')
+    }
+
+    private fun appendInline(
+        out: SpannableStringBuilder,
+        text: String,
+        bold: Boolean = false,
+        italic: Boolean = false,
+        strike: Boolean = false,
+        code: Boolean = false,
+    ) {
+        var pos = 0
+        for (match in inlinePattern.findAll(text)) {
+            if (match.range.first > pos) {
+                appendPlain(out, text.substring(pos, match.range.first), bold, italic, strike, code)
+            }
+            val groups = match.groups
+            val codeGroup = groups[1]
+            val imageAlt = groups[2]
+            val imageUrl = groups[3]
+            val linkText = groups[4]
+            val linkUrl = groups[5]
+            val boldGroup = groups[6]
+            val boldAlt = groups[7]
+            val strikeGroup = groups[8]
+            val italicGroup = groups[9]
+            val italicAlt = groups[10]
+            when {
+                codeGroup != null -> appendStyled(out, codeGroup.value, bold, italic, strike, code = true)
+                linkText != null || imageAlt != null -> {
+                    val label = (linkText ?: imageAlt)!!.value
+                    val url = (linkUrl ?: imageUrl)!!.value
+                    val start = out.length
+                    appendInline(out, label.ifBlank { url }, bold, italic, strike, code)
+                    if (out.length > start) {
+                        out.setSpan(linkSpan(url), start, out.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
+                }
+                boldGroup != null -> appendInline(out, boldGroup.value, true, italic, strike, code)
+                boldAlt != null -> appendInline(out, boldAlt.value, true, italic, strike, code)
+                strikeGroup != null -> appendInline(out, strikeGroup.value, bold, italic, true, code)
+                italicGroup != null -> appendInline(out, italicGroup.value, bold, true, strike, code)
+                italicAlt != null -> appendInline(out, italicAlt.value, bold, true, strike, code)
+            }
+            pos = match.range.last + 1
+        }
+        if (pos < text.length) appendPlain(out, text.substring(pos), bold, italic, strike, code)
+    }
+
+    private fun appendPlain(
+        out: SpannableStringBuilder,
+        text: String,
+        bold: Boolean,
+        italic: Boolean,
+        strike: Boolean,
+        code: Boolean,
+    ) {
+        var pos = 0
+        for (match in urlPattern.findAll(text)) {
+            if (match.range.first > pos) {
+                appendStyled(out, text.substring(pos, match.range.first), bold, italic, strike, code)
+            }
+            val trimmed = match.value.trimEnd('.', ',', ';', ':', '!', '?')
+            val start = out.length
+            appendStyled(out, trimmed, bold, italic, strike, code)
+            if (out.length > start) {
+                out.setSpan(linkSpan(trimmed), start, out.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            val trailing = match.value.substring(trimmed.length)
+            if (trailing.isNotEmpty()) appendStyled(out, trailing, bold, italic, strike, code)
+            pos = match.range.last + 1
+        }
+        if (pos < text.length) appendStyled(out, text.substring(pos), bold, italic, strike, code)
+    }
+
+    private fun appendStyled(
+        out: SpannableStringBuilder,
+        text: String,
+        bold: Boolean,
+        italic: Boolean,
+        strike: Boolean,
+        code: Boolean,
+    ) {
+        if (text.isEmpty()) return
+        val start = out.length
+        out.append(text)
+        val end = out.length
+        if (bold || italic) {
+            val style = when {
+                bold && italic -> Typeface.BOLD_ITALIC
+                bold -> Typeface.BOLD
+                else -> Typeface.ITALIC
+            }
+            out.setSpan(StyleSpan(style), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        if (strike) out.setSpan(StrikethroughSpan(), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        if (code) out.setSpan(TypefaceSpan("monospace"), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+
+    private fun linkSpan(url: String): ClickableSpan = object : ClickableSpan() {
+        override fun onClick(widget: View) {
+            if (!url.startsWith("http://") && !url.startsWith("https://")) return
+            runCatching { widget.context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+        }
+
+        override fun updateDrawState(ds: TextPaint) {
+            ds.color = linkColor
+            ds.isUnderlineText = true
+        }
     }
 
     override fun dismiss() {
@@ -206,6 +405,8 @@ class NeptuneAppUpdateDialog : NeptuneAnchoredDialogFragment() {
         close = null
         releaseLink = null
         renderedTag = null
+        linkColor = Color.GRAY
+        mutedColor = Color.GRAY
         super.onDestroyView()
     }
 }

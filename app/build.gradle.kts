@@ -12,7 +12,7 @@ val hasGoogleServices = file("google-services.json").exists()
 val gitHash = execute("git", "rev-parse", "HEAD").take(7)
 val gitCount = execute("git", "rev-list", "--count", "HEAD").toInt()
 // Release version is independent of the monotonically increasing Android versionCode.
-val version = "3.0.13"
+val version = "3.0.14"
 val neptuneAbis = listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
 
 android {
@@ -44,7 +44,7 @@ android {
                 signingConfig = null
             }
             // Development iteration resets for each new release series; bump for each dev build.
-            versionNameSuffix = "-dev.1"
+            versionNameSuffix = "-dev.2"
         }
         release {
             isMinifyEnabled = true
