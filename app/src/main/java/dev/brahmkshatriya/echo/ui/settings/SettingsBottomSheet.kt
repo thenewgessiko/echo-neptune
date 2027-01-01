@@ -205,12 +205,13 @@ class SettingsBottomSheet : NeptuneAnchoredDialogFragment() {
             }
         }
 
-        binding.currentAccountName.setOnClickListener {
-            dismissThen { LoginUserListBottomSheet().show(parentFragmentManager, null) }
+        fun openAccountSelector(anchor: View) {
+            val manager = parentFragmentManager
+            val selector = LoginUserListBottomSheet.newInstance(anchor)
+            dismissThen { selector.show(manager, null) }
         }
-        binding.accountsCont.setOnClickListener {
-            dismissThen { LoginUserListBottomSheet().show(parentFragmentManager, null) }
-        }
+        binding.currentAccountName.setOnClickListener { openAccountSelector(it) }
+        binding.accountsCont.setOnClickListener { openAccountSelector(it) }
         observe(viewModel.allUsersWithClient) { (ext, isLoginClient, all) ->
             binding.currentExtensionName.run {
                 isVisible = !isLoginClient
