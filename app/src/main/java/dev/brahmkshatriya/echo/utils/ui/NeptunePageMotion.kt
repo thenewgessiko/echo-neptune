@@ -20,7 +20,6 @@ import dev.brahmkshatriya.echo.ui.player.FluidCurve
 import dev.brahmkshatriya.echo.ui.player.FluidSpring
 import dev.brahmkshatriya.echo.ui.player.motionEnabled
 import dev.brahmkshatriya.echo.ui.player.motionMs
-import java.lang.ref.WeakReference
 import kotlin.math.ceil
 import kotlin.math.hypot
 import kotlin.math.max
@@ -40,25 +39,36 @@ object NeptunePageMotion {
         }
     }
 
-    private fun origin(anchor: View?, host: View?): Origin {
-        if (anchor == null || host == null || !anchor.isAttachedToWindow ||
-            anchor.width <= 0 || anchor.height <= 0 || host.width <= 0 || host.height <= 0
-        ) return Origin.center
+    /** Capture absolute activation coordinates before a dialog or player closes. */
+    fun captureActivation(anchor: View?): FloatArray? {
+        if (anchor == null || !anchor.isAttachedToWindow || !anchor.isShown ||
+            anchor.width <= 0 || anchor.height <= 0) return null
         val source = anchor.findViewById<View>(R.id.cover)?.takeIf {
             it.isShown && it.width > 0 && it.height > 0
         } ?: anchor
-        val a = IntArray(2)
-        val b = IntArray(2)
-        source.getLocationOnScreen(a)
-        host.getLocationOnScreen(b)
+        // Global visible bounds include transforms and clipping at carousel edges.
+        val visible = Rect()
+        if (!source.getGlobalVisibleRect(visible) && !anchor.getGlobalVisibleRect(visible))
+            return null
+        val root = IntArray(2)
+        source.rootView.getLocationOnScreen(root)
+        return floatArrayOf(visible.exactCenterX() + root[0], visible.exactCenterY() + root[1])
+    }
+
+    private fun origin(host: View?, activation: FloatArray?): Origin {
+        if (host == null || host.width <= 0 || host.height <= 0 ||
+            activation == null || activation.size != 2 || !activation.all { it.isFinite() })
+            return Origin.center
+        val location = IntArray(2)
+        host.getLocationOnScreen(location)
         return Origin(
-            ((a[0] + source.width / 2f - b[0]) / host.width).coerceIn(0f, 1f),
-            ((a[1] + source.height / 2f - b[1]) / host.height).coerceIn(0f, 1f)
+            ((activation[0] - location[0]) / host.width).coerceIn(0f, 1f),
+            ((activation[1] - location[1]) / host.height).coerceIn(0f, 1f)
         )
     }
 
-    fun prepare(old: Fragment?, destination: Fragment, anchor: View?) {
-        val coords = origin(anchor, old?.view)
+    fun prepare(old: Fragment?, destination: Fragment, anchor: View?, activation: FloatArray? = null) {
+        val coords = origin(old?.view, activation ?: captureActivation(anchor))
         destination.arguments = Bundle(destination.arguments ?: Bundle()).apply {
             putFloatArray(KEY, floatArrayOf(coords.x, coords.y))
         }
@@ -67,13 +77,12 @@ object NeptunePageMotion {
             it.exitTransition = Underlay(false)
             it.reenterTransition = Underlay(true)
         }
-        val weak = anchor?.let { WeakReference(it) }
-        install(destination, coords, weak)
+        install(destination, coords)
     }
 
-    private fun install(fragment: Fragment, coords: Origin, anchor: WeakReference<View>? = null) {
-        fragment.enterTransition = PageTransition(true, coords, null)
-        fragment.returnTransition = PageTransition(false, coords, anchor)
+    private fun install(fragment: Fragment, coords: Origin) {
+        fragment.enterTransition = PageTransition(true, coords)
+        fragment.returnTransition = PageTransition(false, coords)
         fragment.exitTransition = Underlay(false)
         fragment.reenterTransition = Underlay(true)
         fragment.sharedElementEnterTransition = null
@@ -118,18 +127,16 @@ object NeptunePageMotion {
     private const val PAGE_MS = 490L
     private class PageTransition(
         private val entering: Boolean,
-        private val coords: Origin,
-        private val anchor: WeakReference<View>?
+        private val coords: Origin
     ) : Visibility() {
         init { mode = if (entering) MODE_IN else MODE_OUT }
         override fun isSeekingSupported() = true
 
         private fun animatePage(view: View): Animator? {
             if (!view.motionEnabled()) return null
-            // A recycled/detached destination origin is not a valid target.
-            val location = if (!entering && anchor != null &&
-                anchor.get()?.isAttachedToWindow != true) Origin.center else coords
-            val mask = PageMask(view, location.x, location.y)
+            // The very same saved origin is used in both directions. The original
+            // holder may no longer be attached (or may now represent another item).
+            val mask = PageMask(view, coords.x, coords.y)
             val start = if (entering) 0f else 1f
             val end = 1f - start
             // Seeking may set a play time before Animator.onAnimationStart.
@@ -137,11 +144,11 @@ object NeptunePageMotion {
             mask.render(start)
             addListener(object : TransitionListenerAdapter() {
                 override fun onTransitionEnd(transition: Transition) {
-                    mask.restore()
+                    mask.dispose()
                     transition.removeListener(this)
                 }
                 override fun onTransitionCancel(transition: Transition) {
-                    mask.restore()
+                    mask.dispose()
                     transition.removeListener(this)
                 }
             })
@@ -150,7 +157,7 @@ object NeptunePageMotion {
                 interpolator = FluidCurve(.90f)
                 addUpdateListener { mask.render(it.animatedValue as Float) }
                 addListener(object : AnimatorListenerAdapter() {
-                    override fun onAnimationCancel(animation: Animator) { mask.restore() }
+                    override fun onAnimationCancel(animation: Animator) { mask.dispose() }
                 })
             }
         }
@@ -169,10 +176,12 @@ object NeptunePageMotion {
         private var previousBounds: Rect? = null
         private var zeroClip = false
         private var active = false
+        private var claimed = false
+        private var disposed = false
         private var fraction = 1f
         private val detach = object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) = Unit
-            override fun onViewDetachedFromWindow(v: View) = restore()
+            override fun onViewDetachedFromWindow(v: View) = dispose()
         }
         private val outline = object : ViewOutlineProvider() {
             override fun getOutline(v: View, outline: Outline) {
@@ -186,15 +195,21 @@ object NeptunePageMotion {
         }
 
         fun render(progress: Float) {
+            if (disposed) return
             fraction = progress.coerceIn(0f, 1f)
-            if (fraction >= .999f) { restore(); return }
+            if (!claimed) {
+                // Retain ownership until the transition ends, even at full
+                // size: a predictive gesture can seek back from this frame.
+                (target.getTag(R.id.neptune_page_mask) as? PageMask)?.dispose()
+                target.setTag(R.id.neptune_page_mask, this)
+                target.addOnAttachStateChangeListener(detach)
+                claimed = true
+            }
+            if (fraction >= 1f) { restore(); return }
             if (!active) {
-                (target.getTag(R.id.neptune_page_mask) as? PageMask)?.restore()
                 previous = target.outlineProvider
                 previousClip = target.clipToOutline
                 previousBounds = target.clipBounds?.let { Rect(it) }
-                target.setTag(R.id.neptune_page_mask, this)
-                target.addOnAttachStateChangeListener(detach)
                 target.outlineProvider = outline
                 target.clipToOutline = true
                 active = true
@@ -207,12 +222,21 @@ object NeptunePageMotion {
             target.invalidateOutline()
         }
 
-        fun restore() {
+        fun dispose() {
+            disposed = true
+            restore()
+            if (claimed) {
+                claimed = false
+                target.removeOnAttachStateChangeListener(detach)
+                if (target.getTag(R.id.neptune_page_mask) === this)
+                    target.setTag(R.id.neptune_page_mask, null)
+            }
+        }
+
+        private fun restore() {
             if (!active) return
             active = false
-            target.removeOnAttachStateChangeListener(detach)
             if (target.getTag(R.id.neptune_page_mask) !== this) return
-            target.setTag(R.id.neptune_page_mask, null)
             target.outlineProvider = previous
             target.clipToOutline = previousClip
             target.clipBounds = previousBounds
@@ -231,14 +255,14 @@ object NeptunePageMotion {
             if (cancelled || !page.isShown || !page.motionEnabled()) return@doOnPreDraw
             spring = FluidSpring(page, 0f, damping = .90f, onFrame = mask::render).also {
                 it.snap(0f)
-                it.animateTo(1f, mask::restore)
+                it.animateTo(1f, mask::dispose)
             }
         }
         return {
             cancelled = true
             pending.removeListener()
             spring?.cancel()
-            mask.restore()
+            mask.dispose()
         }
     }
 }
