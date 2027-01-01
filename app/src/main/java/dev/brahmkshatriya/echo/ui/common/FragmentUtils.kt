@@ -55,9 +55,10 @@ import dev.brahmkshatriya.echo.utils.ui.NeptunePageMotion
 object FragmentUtils {
     inline fun <reified T : Fragment> Fragment.openFragment(
         view: View? = null, bundle: Bundle? = null,
+        activation: FloatArray? = null,
     ) {
         val viewModel by activityViewModels<UiViewModel>()
-        openFragment<T>(id, parentFragmentManager, viewModel, view, bundle)
+        openFragment<T>(id, parentFragmentManager, viewModel, view, bundle, activation)
     }
 
     inline fun <reified T : Fragment> openFragment(
@@ -66,14 +67,17 @@ object FragmentUtils {
         viewModel: UiViewModel,
         view: View? = null,
         bundle: Bundle? = null,
+        activation: FloatArray? = null,
     ) {
+        if (manager.isStateSaved) return
+        val fragment = createFragment<T>(bundle)
+        val old = manager.findFragmentById(cont)
+        // Capture the source before collapsing the player or changing layout.
+        NeptunePageMotion.prepare(old, fragment, view, activation)
         viewModel.collapsePlayer()
         manager.commit {
             setReorderingAllowed(true)
             addToBackStack(null)
-            val fragment = createFragment<T>(bundle)
-            val old = manager.findFragmentById(cont)
-            NeptunePageMotion.prepare(old, fragment, view)
             if (old != null) hide(old)
             add(cont, fragment)
             setPrimaryNavigationFragment(fragment)
@@ -85,13 +89,14 @@ object FragmentUtils {
     ): T = T::class.java.getDeclaredConstructor().newInstance().apply { arguments = bundle }
 
     inline fun <reified T : Fragment> FragmentActivity.openFragment(
-        view: View? = null, bundle: Bundle? = null, cont: Int = R.id.navHostFragment
+        view: View? = null, bundle: Bundle? = null, cont: Int = R.id.navHostFragment,
+        activation: FloatArray? = null,
     ) {
         val oldFragment = supportFragmentManager.findFragmentById(cont)
         if (oldFragment == null) {
             val viewModel by viewModel<UiViewModel>()
-            openFragment<T>(cont, supportFragmentManager, viewModel, view, bundle)
-        } else oldFragment.openFragment<T>(view, bundle)
+            openFragment<T>(cont, supportFragmentManager, viewModel, view, bundle, activation)
+        } else oldFragment.openFragment<T>(view, bundle, activation)
     }
 
     inline fun <reified F : Fragment> Fragment.addIfNull(
