@@ -4,7 +4,9 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.graphics.Rect
+import android.graphics.Outline
 import android.graphics.drawable.Drawable
+import android.os.Build
 import android.os.Bundle
 import androidx.core.view.doOnPreDraw
 import dev.brahmkshatriya.echo.MainActivity
@@ -14,6 +16,7 @@ import dev.brahmkshatriya.echo.MainActivity.Companion.COLOR_KEY
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.commitNow
@@ -46,7 +49,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 import kotlin.math.max
 import kotlin.math.abs
-import kotlin.math.roundToInt
+import kotlin.math.floor
+import kotlin.math.PI
+import kotlin.math.sin
 
 class MainFragment : Fragment() {
 
@@ -63,7 +68,82 @@ class MainFragment : Fragment() {
     private var shownIndex = -1
     private var cancelTabMotion: (() -> Unit)? = null
     private val tags = listOf("home", "search", "library", "extensions")
-    private data class Swipe(val from: Int, val to: Int, val direction: Int, val outgoing: Fragment, val incoming: Fragment?, var fraction: Float = 0f)
+    private data class Swipe(
+        val from: Int,
+        val to: Int,
+        val direction: Int,
+        val outgoing: Fragment,
+        val incoming: Fragment?,
+        val exitSurface: SwipeSurface,
+        val enterSurface: SwipeSurface?,
+        var fraction: Float = 0f
+    )
+
+    /**
+     * The moving page owns its own rounded, opaque-content window. Only the
+     * compositor transforms and clips it: no re-layout, bitmap snapshot,
+     * crossfade or FragmentManager animation during the gesture.
+     */
+    private class SwipeSurface(private val page: View) : ViewOutlineProvider() {
+        private val oldOutline = page.outlineProvider
+        private val oldClipToOutline = page.clipToOutline
+        private val oldClipBounds = page.clipBounds
+        private val oldPivotWasExplicit = if (Build.VERSION.SDK_INT >= 28) page.isPivotSet else true
+        private val oldPivotX = page.pivotX
+        private val oldPivotY = page.pivotY
+        private val wasUnmeasured = page.width == 0 || page.height == 0
+        private val visible = Rect(0, 0, page.width, page.height)
+        private var radius = 0f
+
+        init {
+            page.outlineProvider = this
+            page.clipToOutline = true
+        }
+
+        override fun getOutline(view: View, outline: Outline) {
+            if (visible.isEmpty) outline.setEmpty()
+            else outline.setRoundRect(visible, radius.coerceAtMost(
+                minOf(visible.width(), visible.height()) / 2f
+            ))
+        }
+
+        fun render(direction: Float, x: Float, sx: Float, sy: Float, visibleWidth: Int, corner: Float) {
+            val width = page.width
+            val height = page.height
+            val extent = visibleWidth.coerceIn(0, width)
+            val show = extent > 0 && height > 0
+            // Mirror all geometry for the opposite physical swipe direction.
+            page.pivotX = if (direction > 0f) 0f else width.toFloat()
+            page.pivotY = height / 2f
+            page.translationX = direction * x
+            page.scaleX = sx
+            page.scaleY = sy
+            val left = if (direction > 0f) 0 else width - extent
+            val right = left + extent
+            if (visible.left != left || visible.right != right || visible.bottom != height || radius != corner) {
+                visible.set(left, 0, right, height)
+                radius = corner
+                // The rectangular clip enforces exclusivity even on devices
+                // where a rounded outline is not hardware-clippable.
+                page.clipBounds = visible
+                page.invalidateOutline()
+            }
+            page.visibility = if (show) View.VISIBLE else View.INVISIBLE
+        }
+
+        fun restore() {
+            page.outlineProvider = oldOutline
+            page.clipToOutline = oldClipToOutline
+            page.clipBounds = oldClipBounds
+            if (Build.VERSION.SDK_INT >= 28 && !oldPivotWasExplicit) {
+                page.resetPivot()
+            } else {
+                page.pivotX = if (wasUnmeasured) page.width / 2f else oldPivotX
+                page.pivotY = if (wasUnmeasured) page.height / 2f else oldPivotY
+            }
+            page.invalidateOutline()
+        }
+    }
     private var swipe: Swipe? = null
     private var settle: ValueAnimator? = null
     private var warmGeneration = 0
@@ -220,7 +300,7 @@ class MainFragment : Fragment() {
         if (!viewModel.floatingNavigationActive || manager.isStateSaved || swipe != null) return false
         val from = shownIndex.takeIf { it in tags.indices } ?: return false
         val outgoing = manager.findFragmentByTag(tags[from]) ?: return false
-        if (outgoing.view == null) return false
+        val outgoingView = outgoing.view ?: return false
         warmGeneration++
         val step = if (root.layoutDirection == View.LAYOUT_DIRECTION_RTL) -physicalDirection else physicalDirection
         val to = from + step
@@ -228,15 +308,15 @@ class MainFragment : Fragment() {
         cancelTabMotion = null
         clearPageMotion(outgoing)
         val incoming = if (to in tags.indices) prepareTab(to) ?: return false else null
-        val active = Swipe(from, to, physicalDirection, outgoing, incoming)
+        incoming?.let(::clearPageMotion)
+        val incomingView = incoming?.view
+        if (incoming != null && incomingView == null) return false
+        val active = Swipe(from, to, physicalDirection, outgoing, incoming,
+            SwipeSurface(outgoingView), incomingView?.let(::SwipeSurface))
         swipe = active
-        // Position the next page completely outside the viewport before exposing it.
-        incoming?.let { next ->
-            clearPageMotion(next)
-        }
-        incoming?.view?.let {
-            it.translationX = physicalDirection * root.width.toFloat()
-            it.visibility = View.VISIBLE
+        // A warm page is measured but not drawn until its private window opens.
+        incomingView?.let {
+            it.visibility = View.INVISIBLE
             if (it.width == 0 || it.height == 0) root.doOnPreDraw {
                 if (swipe === active) renderSwipe(active.fraction)
             }
@@ -252,44 +332,62 @@ class MainFragment : Fragment() {
         active.fraction = p
         val outgoing = active.outgoing.view ?: return
         val incoming = active.incoming?.view
-        val w = root.width.coerceAtLeast(1)
+        val w = root.width.coerceAtLeast(1).toFloat()
         val d = active.direction.toFloat()
         if (!root.motionEnabled()) {
             incoming?.visibility = View.INVISIBLE
             return
         }
+        val dp = root.resources.displayMetrics.density
         if (incoming == null) {
-            // Small elastic feedback only at the first/last page.
-            outgoing.translationX = -d * w * .045f * p / (1f + p)
+            // Compress the final page against the boundary, then spring back.
+            val pressure = p / (1f + p)
+            active.exitSurface.render(d, -w * .065f * pressure,
+                1f - .035f * pressure, 1f - .025f * pressure,
+                outgoing.width, 22f * dp * pressure)
             return
         }
-        // Never expose an unmeasured destination or move the source before it
-        // is ready. Both pages are opaque and share exactly one pixel boundary.
-        if (incoming.width == 0 || incoming.height == 0) return
-        val offset = (w * p).roundToInt()
-        outgoing.translationX = -d * offset
-        incoming.translationX = d * (w - offset)
-        incoming.visibility = View.VISIBLE
+        // Keep the source still until the destination has a measured surface.
+        if (incoming.width == 0 || incoming.height == 0 || outgoing.width == 0) return
+        val wave = if (p <= 0f || p >= 1f) 0f else sin(PI * p).toFloat()
+        val split = w * (1f - p)
+        val gap = minOf(8f * dp * wave, 2f * minOf(split, w - split))
+        val outScale = 1f - .075f * wave
+        // The source recedes with parallax instead of sliding rigidly alongside
+        // the destination. Its moving mask meets (but never crosses) the seam.
+        val travel = w * (.50f * p + .50f * p * p * p)
+        val exitExtent = floor((split - gap / 2f + travel) / outScale).toInt()
+            .coerceIn(0, outgoing.width)
+        active.exitSurface.render(d, -travel, outScale,
+            1f - .055f * wave, if (p >= 1f) 0 else exitExtent, 26f * dp * wave)
+        // The next page unfolds from the finger-driven seam, remaining
+        // completely opaque and independently rounded throughout the exchange.
+        active.enterSurface?.render(d, split + gap / 2f,
+            .94f + .06f * p, .94f + .06f * p - .025f * wave,
+            if (p <= 0f) 0 else incoming.width, 28f * dp * (1f - p))
         viewModel.navigationGesture.value = UiViewModel.NavigationGesture(active.from, active.to, p)
     }
 
-    private fun finishSwipe(commit: Boolean) {
+    private fun finishSwipe(commit: Boolean, releaseSpeed: Float) {
         val active = swipe ?: return
         val root = view ?: return
         val accepted = commit && active.incoming != null
         if (accepted) root.neptuneHaptic()
         stopSettle()
         val target = if (accepted) 1f else 0f
-        if (!root.motionEnabled() || !root.isAttachedToWindow || abs(active.fraction - target) < .001f) {
+        val distance = abs(active.fraction - target)
+        if (!root.motionEnabled() || !root.isAttachedToWindow || distance < .001f) {
             completeSwipe(accepted)
             return
         }
-        // A bounded release uses Neptune's motion curve, never a spring that
-        // keeps the gesture locked while it asymptotically reaches its target.
+        // A bounded damped-spring response honors animation speed and fling
+        // direction without an indefinitely settling gesture or ghost frame.
+        val toward = if (accepted) releaseSpeed else -releaseSpeed
+        val velocityFactor = (1f - .10f * toward.coerceIn(0f, 3f)).coerceAtLeast(.70f)
         val animator = ValueAnimator.ofFloat(active.fraction, target).apply {
-            duration = (root.context.motionMs(240L) * (.55f + .45f * abs(active.fraction - target))).toLong()
-                .coerceAtLeast(1L)
-            interpolator = FluidCurve(.90f)
+            duration = (root.context.motionMs(380L) * (.58f + .42f * distance) * velocityFactor)
+                .toLong().coerceAtLeast(1L)
+            interpolator = FluidCurve(.84f)
             addUpdateListener { if (swipe === active) renderSwipe(it.animatedValue as Float) }
         }
         settle = animator
@@ -334,6 +432,8 @@ class MainFragment : Fragment() {
             it.view?.visibility = View.INVISIBLE
             resetSwipeView(it.view)
         }
+        active.exitSurface.restore()
+        active.enterSurface?.restore()
         shown?.view?.let {
             resetSwipeView(it)
             it.visibility = View.VISIBLE

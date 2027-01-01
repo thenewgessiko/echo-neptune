@@ -16,7 +16,7 @@ class NeptuneNavigationGestureLayout(context: Context, attrs: AttributeSet) : Fr
     var canStart: ((Float) -> Boolean)? = null
     var begin: ((Int) -> Boolean)? = null
     var update: ((Float) -> Unit)? = null
-    var end: ((Boolean) -> Unit)? = null
+    var end: ((Boolean, Float) -> Unit)? = null
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private val density = resources.displayMetrics.density
     private var startX = 0f
@@ -30,7 +30,7 @@ class NeptuneNavigationGestureLayout(context: Context, attrs: AttributeSet) : Fr
         if (dragging && event.actionMasked != MotionEvent.ACTION_DOWN) return true
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                if (dragging) end?.invoke(false)
+                if (dragging) end?.invoke(false, 0f)
                 reset()
                 if (canStart?.invoke(event.y) != true) return false
                 val insets = ViewCompat.getRootWindowInsets(this)
@@ -77,7 +77,7 @@ class NeptuneNavigationGestureLayout(context: Context, attrs: AttributeSet) : Fr
         return false
     }
 
-    // One pixel of finger movement corresponds to one pixel of page movement.
+    // One pixel of finger movement corresponds to one pixel of the reveal seam.
     private fun progress(dx: Float) = (-dx * direction / width.coerceAtLeast(1)).coerceIn(0f, 1f)
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -93,7 +93,7 @@ class NeptuneNavigationGestureLayout(context: Context, attrs: AttributeSet) : Fr
         val index = event.findPointerIndex(pointer)
         if (index < 0 || event.actionMasked == MotionEvent.ACTION_POINTER_DOWN ||
             event.actionMasked == MotionEvent.ACTION_CANCEL) {
-            end?.invoke(false)
+            end?.invoke(false, 0f)
             reset()
             return true
         }
@@ -106,7 +106,8 @@ class NeptuneNavigationGestureLayout(context: Context, attrs: AttributeSet) : Fr
                 val speed = -(velocity?.getXVelocity(pointer) ?: 0f) * direction
                 val p = progress(dx)
                 update?.invoke(p)
-                end?.invoke(p >= .32f || (p > .07f && speed > 720f * density))
+                end?.invoke(p >= .32f || (p > .07f && speed > 720f * density),
+                    speed / width.coerceAtLeast(1))
                 reset()
             }
         }
@@ -122,7 +123,7 @@ class NeptuneNavigationGestureLayout(context: Context, attrs: AttributeSet) : Fr
     }
 
     override fun onDetachedFromWindow() {
-        if (dragging) end?.invoke(false)
+        if (dragging) end?.invoke(false, 0f)
         reset()
         super.onDetachedFromWindow()
     }
