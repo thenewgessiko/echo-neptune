@@ -14,6 +14,7 @@ import androidx.core.view.isVisible
 import dev.brahmkshatriya.echo.ui.player.NeptuneAnchoredDialogFragment
 import dev.brahmkshatriya.echo.ui.player.pressMotion
 import androidx.core.content.ContextCompat
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dev.brahmkshatriya.echo.R
 import dev.brahmkshatriya.echo.common.models.ImportType
@@ -92,7 +93,8 @@ class ExtensionInstallerBottomSheet : NeptuneAnchoredDialogFragment() {
     @SuppressLint("SetTextI18n")
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         finishing = false
-        val neutralText = ContextCompat.getColor(requireContext(), R.color.neptune_popup_text)
+        val neutralText = MaterialColors.getColor(requireContext(), R.attr.neptunePopupText,
+            ContextCompat.getColor(requireContext(), R.color.neptune_popup_text))
         binding.topAppBar.setTitleTextColor(neutralText)
         binding.topAppBar.setNavigationIconTint(neutralText)
         binding.topAppBar.setNavigationOnClickListener { dismiss() }
