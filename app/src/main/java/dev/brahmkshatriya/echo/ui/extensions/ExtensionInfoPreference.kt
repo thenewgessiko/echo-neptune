@@ -113,7 +113,7 @@ class ExtensionInfoPreference(
                 binding.login.setOnClickListener {
                     ext ?: return@setOnClickListener
                     requireActivity().openFragment<LoginFragment>(
-                        null,
+                        it,
                         LoginFragment.getBundle(ext.id, ext.name, ext.type)
                     )
                 }
