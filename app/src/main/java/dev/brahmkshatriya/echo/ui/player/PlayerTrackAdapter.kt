@@ -185,7 +185,7 @@ class PlayerTrackAdapter(
             releaseCover()
             val generation = coverGeneration
             val old = item?.unloadedCover?.getCachedDrawable(binding.root.context)
-            binding.playerTrackCover.setImageDrawable(old ?: ResourcesCompat.getDrawable(resources, R.drawable.art_music, context.theme))
+            binding.playerTrackCover.setImageDrawable(old ?: ResourcesCompat.getDrawable(binding.root.resources, R.drawable.art_music, binding.root.context.theme))
             coverRequest = item?.track?.cover.loadWithThumb(binding.playerTrackCover, old) {
                 if (generation != coverGeneration) return@loadWithThumb
                 val image = it
