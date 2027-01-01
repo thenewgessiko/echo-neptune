@@ -1,6 +1,7 @@
 package dev.brahmkshatriya.echo.ui.extensions.list
 
 import android.content.res.ColorStateList
+import dev.brahmkshatriya.echo.utils.ui.NeptunePageMotion
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -62,7 +63,8 @@ class ExtensionsListBottomSheet : NeptuneAnchoredDialogFragment() {
         }
 
         binding.manageExtension.setOnClickListener {
-            dismissThen { requireActivity().openFragment<ManageExtensionsFragment>() }
+            val origin = NeptunePageMotion.captureActivation(it)
+            dismissThen { requireActivity().openFragment<ManageExtensionsFragment>(activation = origin) }
         }
 
         val viewModel = when (type) {
@@ -74,9 +76,11 @@ class ExtensionsListBottomSheet : NeptuneAnchoredDialogFragment() {
         binding.topAppBar.setOnMenuItemClickListener {
             val extension =
                 viewModel.currentSelectionFlow.value ?: return@setOnMenuItemClickListener false
+            val origin = NeptunePageMotion.captureActivation(
+                binding.topAppBar.findViewById<View>(it.itemId) ?: binding.topAppBar)
             dismissThen {
                 requireActivity().openFragment<ExtensionInfoFragment>(
-                    null, ExtensionInfoFragment.getBundle(extension)
+                    bundle = ExtensionInfoFragment.getBundle(extension), activation = origin
                 )
             }
             true
