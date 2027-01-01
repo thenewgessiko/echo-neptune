@@ -4,7 +4,10 @@ import android.annotation.SuppressLint
 import dev.brahmkshatriya.echo.utils.ui.NeptunePageMotion
 import android.content.res.ColorStateList
 import android.animation.ValueAnimator
-import android.view.animation.DecelerateInterpolator
+import androidx.core.graphics.ColorUtils
+import dev.brahmkshatriya.echo.ui.player.FluidCurve
+import dev.brahmkshatriya.echo.ui.player.motionMs
+import dev.brahmkshatriya.echo.ui.player.neptuneHaptic
 import android.os.Handler
 import android.os.Looper
 import androidx.core.content.ContextCompat
@@ -59,6 +62,14 @@ class QualitySelectionBottomSheet : NeptuneAnchoredDialogFragment() {
     private var volumeAnimation: ValueAnimator? = null
     private var desiredVolume = -1
     private var lastDeviceName: String? = null
+
+    private class ChoiceState(
+        val options: List<*>,
+        val labels: List<String>,
+        var selected: Int?,
+        var onChoose: (MaterialButton, Int) -> Unit,
+        var motion: ValueAnimator? = null
+    )
     private val volumePoll = object : Runnable {
         override fun run() {
             if (!isAdded || view == null) return
@@ -75,6 +86,10 @@ class QualitySelectionBottomSheet : NeptuneAnchoredDialogFragment() {
 
     override fun onStop() {
         handler.removeCallbacks(volumePoll)
+        listOf(binding.streamableServerGroup, binding.streamableSourceGroup,
+            binding.streamableBackgroundGroup, binding.streamableSubtitleGroup,
+            binding.trackAudiosGroup, binding.trackVideosGroup, binding.trackSubtitlesGroup)
+            .forEach { (it.tag as? ChoiceState)?.motion?.end() }
         volumeAnimation?.cancel()
         volumeAnimation = null
         touchingVolume = false
@@ -97,8 +112,8 @@ class QualitySelectionBottomSheet : NeptuneAnchoredDialogFragment() {
             binding.volumePercent.text = "$value%"
         } else {
             volumeAnimation = ValueAnimator.ofFloat(binding.volumeSlider.value, value.toFloat()).apply {
-                duration = 180L
-                interpolator = DecelerateInterpolator()
+                duration = ctx.motionMs(180L)
+                interpolator = FluidCurve(.90f)
                 addUpdateListener {
                     val current = (it.animatedValue as Float).coerceIn(0f, 100f)
                     binding.volumeSlider.value = current
@@ -144,6 +159,7 @@ class QualitySelectionBottomSheet : NeptuneAnchoredDialogFragment() {
             override fun onStartTrackingTouch(slider: Slider) {
                 touchingVolume = true
                 volumeAnimation?.cancel()
+                slider.neptuneHaptic()
             }
             override fun onStopTrackingTouch(slider: Slider) {
                 touchingVolume = false
@@ -286,6 +302,7 @@ class QualitySelectionBottomSheet : NeptuneAnchoredDialogFragment() {
             (textView.id in listOf(R.id.streamable_server, R.id.streamableSource) && list.isNotEmpty())
         (textView.parent as View).isVisible = visible
         if (!visible) {
+            (chipGroup.tag as? ChoiceState)?.motion?.cancel()
             chipGroup.tag = null
             chipGroup.removeAllViews()
             return
@@ -303,12 +320,49 @@ class QualitySelectionBottomSheet : NeptuneAnchoredDialogFragment() {
         val selectedText = MaterialColors.getColor(chipGroup,
             com.google.android.material.R.attr.colorOnPrimaryContainer, neutralText)
         val labels = list.map(text)
-        val signature = Triple(list, labels, selected)
-        // Avoid re-inflating identical sections during the anchored opening spring.
-        if (chipGroup.tag == signature) return
-        chipGroup.tag = signature
+        val choose: (MaterialButton, Int) -> Unit = { button, index -> onClick(button, list[index]) }
+
+        fun renderSelection(state: ChoiceState, selection: Int?, animate: Boolean) {
+            state.motion?.cancel()
+            state.motion = null
+            state.selected = selection
+            val rows = (0 until chipGroup.childCount).map { chipGroup.getChildAt(it) as MaterialButton }
+            val fromBackgrounds = rows.map { it.backgroundTintList?.defaultColor ?: neutral }
+            val fromTexts = rows.map { it.currentTextColor }
+            rows.forEachIndexed { index, button -> button.isSelected = index == selection }
+            fun frame(value: Float) {
+                val p = value.coerceIn(0f, 1f)
+                rows.forEachIndexed { index, button ->
+                    val chosen = index == selection
+                    button.backgroundTintList = ColorStateList.valueOf(ColorUtils.blendARGB(
+                        fromBackgrounds[index], if (chosen) selectedBg else neutral, p))
+                    button.setTextColor(ColorUtils.blendARGB(
+                        fromTexts[index], if (chosen) selectedText else neutralText, p))
+                }
+            }
+            if (animate && chipGroup.isShown && chipGroup.motionEnabled()) {
+                state.motion = ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = chipGroup.context.motionMs(230L)
+                    interpolator = FluidCurve(.90f)
+                    addUpdateListener { frame(it.animatedValue as Float) }
+                    start()
+                }
+            } else frame(1f)
+        }
+
+        // Reuse the same buttons when only the active quality/server changes.
+        // No disappearing rows during the optimistic selection or provider response.
+        val existing = chipGroup.tag as? ChoiceState
+        if (existing != null && existing.options == list && existing.labels == labels) {
+            existing.onChoose = choose
+            if (existing.selected != selected) renderSelection(existing, selected, true)
+            return
+        }
+        existing?.motion?.cancel()
+        val state = ChoiceState(list.toList(), labels, selected, choose)
+        chipGroup.tag = state
         chipGroup.removeAllViews()
-        list.forEachIndexed { index, t ->
+        list.forEachIndexed { index, _ ->
             val button = layoutInflater.inflate(R.layout.neptune_quality_choice, chipGroup, false) as MaterialButton
             button.text = labels[index]
             button.isSelected = index == selected
@@ -317,17 +371,9 @@ class QualitySelectionBottomSheet : NeptuneAnchoredDialogFragment() {
             button.pressMotion()
             chipGroup.addView(button)
             button.setOnClickListener {
-                if (index != selected) {
-                    // Update the visible selection immediately; actual server
-                    // and source state are still driven by the existing player.
-                    (0 until chipGroup.childCount).forEach { i ->
-                        val choice = chipGroup.getChildAt(i) as MaterialButton
-                        choice.isSelected = i == index
-                        choice.backgroundTintList = ColorStateList.valueOf(if (i == index) selectedBg else neutral)
-                        choice.setTextColor(if (i == index) selectedText else neutralText)
-                    }
-                    chipGroup.tag = null
-                    onClick(button, t)
+                if (index != state.selected) {
+                    renderSelection(state, index, true)
+                    state.onChoose(button, index)
                 }
             }
         }
