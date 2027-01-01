@@ -217,20 +217,24 @@ class PlayerFragment : Fragment() {
                     Triple(-collapsedTopPadding, offset, offset)
                 }
             }
-            val collapsedInv = 1 - collapsedOffset
+            fun smooth(value: Float): Float {
+                val p = value.coerceIn(0f, 1f)
+                return p * p * (3f - 2f * p)
+            }
+            val collapsedInv = 1 - collapsedOffset.coerceIn(0f, 1f)
             binding.viewPager.isUserInputEnabled = offset < .01f
             binding.playerCollapsedContainer.root.run {
                 if (collapsedOffset < .99f) resetSlide()
                 translationY = collapsedY - collapseHeight * collapsedInv * 2
-                alpha = collapsedOffset * 2
+                alpha = smooth((collapsedOffset - .32f) / .68f)
                 isVisible = collapsedOffset > 0f
                 translationZ = 2f * collapsedOffset
             }
             binding.bgCollapsed.run {
                 translationY = collapsedY - collapseHeight * collapsedInv * 2
-                alpha = min(1f, collapsedOffset * 2)
+                alpha = smooth((collapsedOffset - .15f) / .85f)
             }
-            val alphaInv = 1 - min(1f, offset * 3)
+            val alphaInv = 1 - smooth(offset / .68f)
             binding.expandedToolbar.root.run {
                 translationY = collapseHeight * offset * 2
                 alpha = alphaInv
@@ -483,10 +487,12 @@ class PlayerFragment : Fragment() {
                 playPauseContainer.contentDescription = if (loading) getString(R.string.loading) else null
                 trackPlayPause.isEnabled = !loading
                 bloom.loading(loading, viewPager.motionEnabled()) { amount ->
-                    val scale = (1f - amount).coerceAtLeast(.001f)
+                    val reveal = (1f - amount / .48f).coerceIn(0f, 1f)
+                    val scale = .68f + reveal * .32f
                     trackPlayPause.scaleX = scale
                     trackPlayPause.scaleY = scale
-                    trackPlayPause.isVisible = amount < .995f
+                    trackPlayPause.alpha = reveal
+                    trackPlayPause.isVisible = reveal > .001f
                 }
             }
             binding.playerCollapsedContainer.run { miniReveal.swapLoading(collapsedPlayingIndicator, loading) }
@@ -550,14 +556,19 @@ class PlayerFragment : Fragment() {
             )
         }
 
+        var lastRepeatMode = viewModel.repeatMode.value
         binding.playerControls.trackRepeat.icon =
-            drawables[repeatModes.indexOf(viewModel.repeatMode.value)]
+            drawables[repeatModes.indexOf(lastRepeatMode).coerceAtLeast(0)]
 
         fun changeRepeatDrawable(repeatMode: Int) = binding.playerControls.trackRepeat.run {
-            val index = repeatModes.indexOf(repeatMode)
+            val index = repeatModes.indexOf(repeatMode).coerceAtLeast(0)
+            val oldIndex = repeatModes.indexOf(lastRepeatMode).coerceAtLeast(0)
+            val animate = motionEnabled() && lastRepeatMode != repeatMode && (oldIndex + 1) % repeatModes.size == index
+            lastRepeatMode = repeatMode
             isSelected = repeatMode != REPEAT_MODE_OFF
-            icon = animatedVectorDrawables[index]
-            (icon as Animatable).start()
+            (icon as? Animatable)?.stop()
+            icon = if (animate) animatedVectorDrawables[index] else drawables[index]
+            if (animate) (icon as? Animatable)?.start()
         }
 
         binding.playerControls.run {
@@ -576,13 +587,13 @@ class PlayerFragment : Fragment() {
 
             trackNext.setOnClickListener {
                 viewModel.next()
-                (trackNext.icon as Animatable).start()
+                if (trackNext.motionEnabled()) (trackNext.icon as? Animatable)?.start()
             }
             observe(viewModel.nextEnabled) { trackNext.isEnabled = it }
 
             trackPrevious.setOnClickListener {
                 viewModel.previous()
-                (trackPrevious.icon as Animatable).start()
+                if (trackPrevious.motionEnabled()) (trackPrevious.icon as? Animatable)?.start()
             }
             observe(viewModel.previousEnabled) { trackPrevious.isEnabled = it }
 
@@ -591,6 +602,7 @@ class PlayerFragment : Fragment() {
             observe(viewModel.shuffleMode) {
                 shuffleListener.enabled = false
                 trackShuffle.isChecked = it
+                if (!trackShuffle.motionEnabled()) trackShuffle.jumpDrawablesToCurrentState()
                 shuffleListener.enabled = true
             }
 
@@ -629,10 +641,12 @@ class PlayerFragment : Fragment() {
     private val miniLikeListener = CheckBoxListener { viewModel.likeCurrent(it) }
 
     private var paletteMotion: android.animation.ValueAnimator? = null
+    private var lastAnimatedMedia: String? = null
 
     override fun onDestroyView() {
         paletteMotion?.cancel()
         paletteMotion = null
+        lastAnimatedMedia = null
         backgroundMotion?.dispose()
         backgroundMotion = null
         activity?.hideSystemUi(false)
@@ -697,6 +711,7 @@ class PlayerFragment : Fragment() {
                 if (root.motionEnabled() && previous != colors.background) {
                     paletteMotion = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
                         duration = root.context.motionMs(320)
+                        interpolator = FluidCurve(.90f)
                         addUpdateListener { tint(it.animatedFraction) }
                         start()
                     }
@@ -786,6 +801,8 @@ class PlayerFragment : Fragment() {
     private fun FragmentPlayerBinding.applyCurrent(item: MediaItem) {
         val track = item.track
         val extId = item.extensionId
+        val changed = lastAnimatedMedia != null && lastAnimatedMedia != item.mediaId
+        lastAnimatedMedia = item.mediaId
         playerCollapsedContainer.run {
             if (orbit.tag != item.mediaId) {
                 orbit.positionMs = 0L
@@ -835,6 +852,15 @@ class PlayerFragment : Fragment() {
 
             trackArtist.text = span
             trackArtist.movementMethod = LinkMovementMethod.getInstance()
+            if (changed) listOf(trackTitle, trackArtist).forEach { label ->
+                label.animate().cancel()
+                if (label.motionEnabled() && label.isShown) {
+                    label.alpha = .55f
+                    label.translationY = 5.dpToPx(label.context).toFloat()
+                    label.animate().alpha(1f).translationY(0f).setDuration(label.context.motionMs(340L))
+                        .setInterpolator(FluidCurve(.90f)).start()
+                } else { label.alpha = 1f; label.translationY = 0f }
+            }
             likeListener.enabled = false
             trackHeart.isChecked = item.isLiked
             likeListener.enabled = true

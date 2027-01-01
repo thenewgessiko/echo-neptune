@@ -79,11 +79,11 @@ class NeptuneBloom(context: Context, attrs: AttributeSet) : View(context, attrs)
         active = value
         morph?.cancel()
         val target = if (active) 1f else 0f
-        if (animate && visible) {
+        if (animate && visible && motionEnabled()) {
             morph = ValueAnimator.ofFloat(amount, target).apply {
                 duration = context.motionMs(520)
                 interpolator = FluidCurve()
-                addUpdateListener { amount = it.animatedValue as Float; invalidate() }
+                addUpdateListener { amount = (it.animatedValue as Float).coerceIn(0f, 1f); invalidate() }
                 start()
             }
         } else { amount = target; invalidate() }

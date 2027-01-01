@@ -89,10 +89,11 @@ class PlayerTrackAdapter(
                 systemInsets.value.top to if (isLandscape) 0f else moreSheetOffset.value
             else -collapsedPadding to 1 - max(0f, playerSheetOffset.value)
 
-            val inv = 1 - offset
+            val inv = 1 - offset.coerceIn(0f, 1f)
             binding.playerCollapsed.root.run {
                 translationY = collapsedY - size * inv * 2
-                alpha = offset
+                val p = offset.coerceIn(0f, 1f)
+                alpha = p * p * (3f - 2f * p)
             }
             if (offset > .01f) binding.artworkSeek.reset()
             val extraY = if (!isPlayerVisible) 0f else {
@@ -141,6 +142,7 @@ class PlayerTrackAdapter(
         }
 
         private var coverDrawable: Drawable? = null
+        private var boundMediaId: String? = null
         private var coverGeneration = 0L
         private var coverRequest: coil3.request.Disposable? = null
 
@@ -151,6 +153,9 @@ class PlayerTrackAdapter(
             coverGeneration++
             coverRequest?.dispose()
             coverRequest = null
+            coverDrawable = null
+            binding.playerTrackCover.animate().cancel()
+            binding.playerTrackCover.alpha = 1f
         }
         fun applyDrawable() {
             val index = bindingAdapterPosition.takeIf { it != RecyclerView.NO_POSITION } ?: return
@@ -162,20 +167,38 @@ class PlayerTrackAdapter(
         }
 
         fun bind(item: MediaItem?) {
+            val changed = boundMediaId != null && boundMediaId != item?.mediaId
+            boundMediaId = item?.mediaId
             binding.playerCollapsed.run {
                 collapsedTrackTitle.isSelected = true
                 collapsedTrackTitle.text = item?.track?.title
                 collapsedTrackArtist.text = item?.track?.artists?.joinToString(", ") { it.name }
+                if (changed) listOf(collapsedTrackTitle, collapsedTrackArtist).forEach { label ->
+                    label.animate().cancel()
+                    if (label.motionEnabled() && label.isShown) {
+                        label.alpha = .55f
+                        label.animate().alpha(1f).setDuration(label.context.motionMs(340L))
+                            .setInterpolator(FluidCurve(.90f)).start()
+                    } else label.alpha = 1f
+                }
             }
             releaseCover()
             val generation = coverGeneration
             val old = item?.unloadedCover?.getCachedDrawable(binding.root.context)
+            binding.playerTrackCover.setImageDrawable(old ?: ResourcesCompat.getDrawable(resources, R.drawable.art_music, context.theme))
             coverRequest = item?.track?.cover.loadWithThumb(binding.playerTrackCover, old) {
                 if (generation != coverGeneration) return@loadWithThumb
                 val image = it
                     ?: ResourcesCompat.getDrawable(resources, R.drawable.art_music, context.theme)
                 setImageDrawable(image)
-                coverDrawable = it
+                binding.playerTrackCover.run {
+                    if (changed && motionEnabled() && isShown) {
+                        animate().cancel()
+                        alpha = .60f
+                        animate().alpha(1f).setDuration(context.motionMs(340L)).setInterpolator(FluidCurve(.90f)).start()
+                    }
+                }
+                coverDrawable = image
                 applyDrawable()
             }
             updateInsets()
