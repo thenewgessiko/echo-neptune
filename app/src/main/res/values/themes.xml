@@ -23,6 +23,7 @@
         <item name="neptunePopupSurface">@color/neptune_popup_surface</item>
         <item name="neptunePopupButton">@color/neptune_popup_button</item>
         <item name="neptunePopupText">@color/neptune_popup_text</item>
+        <item name="neptuneQualityCard">@color/neptune_quality_card</item>
 
         <item name="itemCoverSize">156dp</item>
         <item name="itemCorner">16dp</item>
@@ -53,9 +54,11 @@
         <item name="neptunePopupSurface">?attr/colorSurfaceContainer</item>
         <item name="neptunePopupButton">?attr/colorSurfaceContainerHigh</item>
         <item name="neptunePopupText">?attr/colorOnSurface</item>
+        <item name="neptuneQualityCard">?attr/colorSurfaceContainerHigh</item>
     </style>
     <style name="NeptuneMonetSurfacesAmoled" parent="NeptuneMonetSurfaces">
         <item name="neptunePopupSurface">?attr/colorSurfaceContainerLowest</item>
         <item name="neptunePopupButton">?attr/colorSurfaceContainerLow</item>
+        <item name="neptuneQualityCard">?attr/colorSurfaceContainerLow</item>
     </style>
 </resources>

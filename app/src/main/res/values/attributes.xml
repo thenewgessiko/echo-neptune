@@ -11,4 +11,5 @@
     <attr name="neptunePopupSurface" format="reference|color" />
     <attr name="neptunePopupButton" format="reference|color" />
     <attr name="neptunePopupText" format="reference|color" />
+    <attr name="neptuneQualityCard" format="reference|color" />
 </resources>
