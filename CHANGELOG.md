@@ -1,5 +1,37 @@
 # Echo Neptune changelog
 
+## v3.0.15-Stable — Fluid Motion & Expressive Navigation
+
+### 🌊 Fluid Material 3 Expressive
+- Reworked page, sheet and carousel/scroll-entry motion with reversible reveals, shared spring physics and cleaner cleanup of recycled or hidden views.
+- Refined opening and closing of the account selector, settings and extension/quality panels, with animated return toward the activation point.
+- Retained adjustable motion, haptic feedback and predictive back where supported.
+
+### 🧭 Floating navigation
+- Floating navigation is enabled by default in portrait, with Home, Search, Library and Extensions.
+- The active destination displays its label beside its icon; the other destinations remain compact.
+- Added horizontal edge-swipe navigation with expressive, reversible transitions when the floating dock is active.
+- The appearance toggle restores the classic navigation bar.
+
+### 🎵 Fluid Player & Material You
+- Refined play/pause and loading motion, progress updates, artwork transitions and synchronization of player palettes.
+- Improved quality, volume, lyrics, queue and track-info presentation.
+- Fixed Material You (Monet) surface and control colors across popups, settings and the player, including the translucent quality badge and clearer inactive quality buttons.
+- Reduced unnecessary rendering and suspended invisible motion where possible.
+
+### 👤 Account management
+- Added optional compatibility with separately installed, compatible Neptune Core versions: provider-specific account management, green connected status and available profile avatars.
+- Opening the account selector no longer redirects automatically to the login page; sign-in remains an explicit action.
+- The account selector uses the same anchored Fluid animation as other Neptune popups.
+- Neptune Core is not bundled or automatically downloaded in v3.0.15.
+
+### 📦 Installation & compatibility
+- Version: **v3.0.15-Stable**; Android 7.0 (API 24) and newer; universal APK for arm64-v8a, armeabi-v7a, x86 and x86_64.
+- To update an existing installation, use the signed **Echo-Neptune-v3.0.15-Stable-universal.apk** with the same signing key and a compatible version code. Regular Dev and Stable builds share the same application ID.
+- APK signing and GitHub release publication remain manual.
+
+---
+
 ## v3.0.14-Stable — Release Notes & Home Cards
 
 ### 📝 Release notes in the update dialog
