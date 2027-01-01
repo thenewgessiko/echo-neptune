@@ -4,32 +4,24 @@ import androidx.annotation.CallSuper
 import androidx.paging.LoadState
 import androidx.paging.LoadStateAdapter
 import androidx.recyclerview.widget.RecyclerView
-import dev.brahmkshatriya.echo.utils.ui.AnimationUtils.applyTranslationYAnimation
 
 abstract class ScrollAnimLoadStateAdapter<T: ScrollAnimViewHolder> : LoadStateAdapter<T>() {
 
     @CallSuper
     override fun onBindViewHolder(holder: T, loadState: LoadState) {
-        holder.itemView.applyTranslationYAnimation(scrollY)
+        // Entry motion starts on attachment, never on a data rebind.
     }
 
+    private val entryMotion = ScrollEntryMotion(this)
     var recyclerView: RecyclerView? = null
     override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
         this.recyclerView = recyclerView
-        recyclerView.addOnScrollListener(scrollListener)
+        entryMotion.attach(recyclerView)
     }
 
     override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
-        recyclerView.removeOnScrollListener(scrollListener)
+        entryMotion.detach(recyclerView)
         this.recyclerView = null
-    }
-
-    var scrollY: Int = 0
-    val scrollListener = object : RecyclerView.OnScrollListener() {
-        override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-            scrollY = dy
-            onEachViewHolder { scrollAmount = dy }
-        }
     }
 
     @Suppress("UNCHECKED_CAST")
