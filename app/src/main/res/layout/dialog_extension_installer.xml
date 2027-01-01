@@ -63,7 +63,7 @@
                         android:layout_height="wrap_content"
                         android:textAppearance="@style/TextAppearance.Material3.TitleLarge"
                         android:textStyle="bold"
-                        android:textColor="@color/neptune_popup_text"
+                        android:textColor="?attr/neptunePopupText"
                         tools:text="@string/extension" />
 
                     <TextView
@@ -72,7 +72,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-                        android:textColor="@color/neptune_popup_text"
+                        android:textColor="?attr/neptunePopupText"
                         tools:text="v1.0.0" />
                 </LinearLayout>
             </LinearLayout>
@@ -82,7 +82,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp"
-                android:textColor="@color/neptune_popup_text"
+                android:textColor="?attr/neptunePopupText"
                 tools:text="@tools:sample/lorem" />
 
             <TextView
@@ -98,7 +98,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:textColor="@color/neptune_popup_text"
+                android:textColor="?attr/neptunePopupText"
                 android:text="@string/installation_type_summary" />
 
             <TextView

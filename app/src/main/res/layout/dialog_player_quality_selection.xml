@@ -65,7 +65,7 @@
                         android:layout_marginEnd="14dp"
                         android:importantForAccessibility="no"
                         android:src="@drawable/neptune_ic_output"
-                        app:tint="@color/neptune_popup_text" />
+                        app:tint="?attr/neptunePopupText" />
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -79,7 +79,7 @@
                             android:layout_height="wrap_content"
                             android:text="@string/neptune_output_local"
                             android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-                            android:textColor="@color/neptune_popup_text"
+                            android:textColor="?attr/neptunePopupText"
                             android:textStyle="bold"
                             android:maxLines="2"
                             android:ellipsize="end" />
@@ -91,7 +91,7 @@
                             android:layout_marginTop="4dp"
                             android:text="@string/neptune_output_connected"
                             android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-                            android:textColor="@color/neptune_popup_text" />
+                            android:textColor="?attr/neptunePopupText" />
                     </LinearLayout>
                 </LinearLayout>
 
@@ -133,7 +133,7 @@
                         android:layout_marginEnd="10dp"
                         android:importantForAccessibility="no"
                         android:src="@drawable/neptune_ic_volume"
-                        app:tint="@color/neptune_popup_text" />
+                        app:tint="?attr/neptunePopupText" />
 
                     <TextView
                         android:layout_width="0dp"
@@ -141,14 +141,14 @@
                         android:layout_weight="1"
                         android:text="@string/neptune_volume"
                         android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-                        android:textColor="@color/neptune_popup_text"
+                        android:textColor="?attr/neptunePopupText"
                         android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/volumePercent"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textColor="@color/neptune_popup_text"
+                        android:textColor="?attr/neptunePopupText"
                         android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
                 </LinearLayout>
 
@@ -164,7 +164,7 @@
                     app:trackHeight="16dp"
                     app:thumbRadius="10dp"
                     app:trackColorActive="?attr/colorPrimary"
-                    app:trackColorInactive="@color/neptune_popup_surface"
+                    app:trackColorInactive="?attr/neptunePopupSurface"
                     app:thumbColor="?attr/colorPrimary" />
             </LinearLayout>
 
@@ -174,7 +174,7 @@
                 android:gravity="start|center_vertical"
                 android:visibility="gone"
                 android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-                android:textColor="@color/neptune_popup_text" />
+                android:textColor="?attr/neptunePopupText" />
 
             <LinearLayout
                 style="@style/NeptuneQualityCard"
@@ -188,7 +188,7 @@
                     android:layout_marginBottom="10dp"
                     android:text="@string/servers"
                     android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-                    android:textColor="@color/neptune_popup_text"
+                    android:textColor="?attr/neptunePopupText"
                     android:textStyle="bold" />
 
                 <LinearLayout
@@ -211,7 +211,7 @@
                     android:layout_marginBottom="10dp"
                     android:text="@string/sources"
                     android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-                    android:textColor="@color/neptune_popup_text"
+                    android:textColor="?attr/neptunePopupText"
                     android:textStyle="bold" />
 
                 <LinearLayout
@@ -234,7 +234,7 @@
                     android:layout_marginBottom="10dp"
                     android:text="@string/backgrounds"
                     android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-                    android:textColor="@color/neptune_popup_text"
+                    android:textColor="?attr/neptunePopupText"
                     android:textStyle="bold" />
 
                 <LinearLayout
@@ -257,7 +257,7 @@
                     android:layout_marginBottom="10dp"
                     android:text="@string/subtitles"
                     android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-                    android:textColor="@color/neptune_popup_text"
+                    android:textColor="?attr/neptunePopupText"
                     android:textStyle="bold" />
 
                 <LinearLayout
@@ -280,7 +280,7 @@
                     android:layout_marginBottom="10dp"
                     android:text="@string/audio_selection"
                     android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-                    android:textColor="@color/neptune_popup_text"
+                    android:textColor="?attr/neptunePopupText"
                     android:textStyle="bold" />
 
                 <LinearLayout
@@ -303,7 +303,7 @@
                     android:layout_marginBottom="10dp"
                     android:text="@string/video_selection"
                     android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-                    android:textColor="@color/neptune_popup_text"
+                    android:textColor="?attr/neptunePopupText"
                     android:textStyle="bold" />
 
                 <LinearLayout
@@ -326,7 +326,7 @@
                     android:layout_marginBottom="10dp"
                     android:text="@string/subtitle_selection"
                     android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-                    android:textColor="@color/neptune_popup_text"
+                    android:textColor="?attr/neptunePopupText"
                     android:textStyle="bold" />
 
                 <LinearLayout
