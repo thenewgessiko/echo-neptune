@@ -330,10 +330,18 @@ class QualitySelectionBottomSheet : NeptuneAnchoredDialogFragment() {
         val ctx = chipGroup.context
         val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
-        val buttonRole = if (ctx.isMaterialYouEnabled()) R.attr.neptuneQualityCard else R.attr.neptunePopupButton
-        val neutral = MaterialColors.getColor(ctx, buttonRole,
-            ContextCompat.getColor(ctx, if (night && ctx.isAmoled())
-                R.color.neptune_popup_button_amoled else R.color.neptune_popup_button))
+        // In Monet the unselected pills use the outer dialog surface, not
+        // the card's higher-elevation fill. Keep the existing Neptune theme.
+        val monet = ctx.isMaterialYouEnabled()
+        val buttonRole = if (monet) R.attr.neptunePopupSurface else R.attr.neptunePopupButton
+        val fallback = if (monet) {
+            if (night && ctx.isAmoled()) R.color.neptune_popup_surface_amoled
+            else R.color.neptune_popup_surface
+        } else {
+            if (night && ctx.isAmoled()) R.color.neptune_popup_button_amoled
+            else R.color.neptune_popup_button
+        }
+        val neutral = MaterialColors.getColor(ctx, buttonRole, ContextCompat.getColor(ctx, fallback))
         val neutralText = MaterialColors.getColor(ctx, R.attr.neptunePopupText,
             ContextCompat.getColor(ctx, R.color.neptune_popup_text))
         val selectedBg = MaterialColors.getColor(chipGroup,
