@@ -247,22 +247,26 @@ object NeptunePageMotion {
 
     /** Top-level navigation remains atomic; the new live page reveals from
      * its tab position against the Neptune background, never an old tab. */
-    internal fun revealTab(page: View, index: Int): () -> Unit {
-        val mask = PageMask(page, (index.coerceIn(0, 3) + .5f) / 4f, 1f)
+    internal fun revealTab(page: View, index: Int, activation: FloatArray? = null): () -> Unit {
+        var mask: PageMask? = null
         var cancelled = false
         var spring: FluidSpring? = null
         val pending = page.doOnPreDraw {
             if (cancelled || !page.isShown || !page.motionEnabled()) return@doOnPreDraw
-            spring = FluidSpring(page, 0f, damping = .90f, onFrame = mask::render).also {
+            val coords = if (activation == null) Origin((index.coerceIn(0, 3) + .5f) / 4f, 1f)
+                else origin(page, activation)
+            val current = PageMask(page, coords.x, coords.y)
+            mask = current
+            spring = FluidSpring(page, 0f, damping = .90f, onFrame = current::render).also {
                 it.snap(0f)
-                it.animateTo(1f, mask::dispose)
+                it.animateTo(1f, current::dispose)
             }
         }
         return {
             cancelled = true
             pending.removeListener()
             spring?.cancel()
-            mask.dispose()
+            mask?.dispose()
         }
     }
 }
