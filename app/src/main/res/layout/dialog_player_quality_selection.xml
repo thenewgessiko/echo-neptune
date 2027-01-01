@@ -26,22 +26,26 @@
         android:visibility="invisible"
         android:indeterminate="true" />
 
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
     <androidx.core.widget.NestedScrollView
         android:id="@+id/qualityScroll"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:clipToPadding="true"
-        android:paddingBottom="6dp"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
         android:fillViewport="false"
         android:overScrollMode="ifContentScrolls">
 
         <LinearLayout
+            android:id="@+id/qualityScrollContent"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingTop="8dp"
-            android:paddingBottom="2dp">
+            android:paddingBottom="8dp">
 
             <LinearLayout
                 android:id="@+id/outputCard"
@@ -340,4 +344,15 @@
 
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
+
+        <View
+            android:id="@+id/qualityBottomFade"
+            android:layout_width="match_parent"
+            android:layout_height="20dp"
+            android:layout_gravity="bottom"
+            android:importantForAccessibility="no"
+            android:clickable="false"
+            android:focusable="false"
+            android:visibility="gone" />
+    </FrameLayout>
 </LinearLayout>
