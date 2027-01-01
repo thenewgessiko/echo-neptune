@@ -298,8 +298,8 @@ class MediaMoreBottomSheet : NeptuneAnchoredDialogFragment() {
     }
 
     private inline fun <reified T : Fragment> openFragment(bundle: Bundle) {
-        parentFragmentManager.findFragmentById(contId)!!
-            .openFragment<T>(null, bundle)
+        parentFragmentManager.findFragmentById(contId)
+            ?.openFragment<T>(bundle = bundle, activation = activationOrigin())
     }
 
     private fun openItemFragment(
