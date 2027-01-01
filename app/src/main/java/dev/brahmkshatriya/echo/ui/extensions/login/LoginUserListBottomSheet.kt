@@ -1,7 +1,6 @@
 package dev.brahmkshatriya.echo.ui.extensions.login
 
 import android.os.Bundle
-import dev.brahmkshatriya.echo.extensions.CoreLoginBridge
 import dev.brahmkshatriya.echo.utils.ui.NeptunePageMotion
 import android.view.LayoutInflater
 import android.view.View
@@ -38,7 +37,6 @@ class LoginUserListBottomSheet : BottomSheetDialogFragment() {
         binding.title.setNavigationOnClickListener { dismiss() }
 
         var listener: OnButtonCheckedListener? = null
-        var openedCore = false
         observe(viewModel.allUsers) { (ext, list) ->
             binding.accountListLoading.root.isVisible = ext == null
             binding.accountListToggleGroup.isVisible = ext != null
@@ -47,16 +45,6 @@ class LoginUserListBottomSheet : BottomSheetDialogFragment() {
             listener?.let { binding.accountListToggleGroup.removeOnButtonCheckedListener(it) }
 
             ext ?: return@observe
-            if (openedCore) return@observe
-            if (CoreLoginBridge.matches(ext.type, ext.id) &&
-                runCatching { CoreLoginBridge.status(viewModel.extensionLoader, ext) }.getOrNull() != null) {
-                openedCore = true
-                val host = requireActivity()
-                val origin = NeptunePageMotion.captureActivation(binding.title)
-                dismiss()
-                host.openFragment<LoginFragment>(bundle = LoginFragment.getBundle(ext.id, ext.name, ext.type), activation = origin)
-                return@observe
-            }
 
             binding.title.setOnMenuItemClickListener {
                 dismiss()
