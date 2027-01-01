@@ -1,6 +1,11 @@
 package dev.brahmkshatriya.echo.ui.extensions.login
 
 import android.os.Bundle
+import android.widget.ScrollView
+import android.widget.TextView
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import dev.brahmkshatriya.echo.utils.ui.UiUtils.dpToPx
 import android.graphics.drawable.GradientDrawable
 import android.widget.LinearLayout
 import androidx.core.view.updatePaddingRelative
@@ -52,7 +57,8 @@ import org.koin.core.parameter.parametersOf
 
 class LoginFragment : Fragment() {
     companion object {
-        fun getBundle(extId: String, extName: String, extensionType: ExtensionType) = bundleOf(
+        fun getBundle(extId: String, extName: String, extensionType: ExtensionType, provider: String? = null) = bundleOf(
+            "coreProvider" to provider,
             "extId" to extId,
             "extName" to extName,
             "extensionType" to extensionType.name,
@@ -113,6 +119,10 @@ class LoginFragment : Fragment() {
         val manager = childFragmentManager
         if (manager.isStateSaved) return
         val old = manager.findFragmentById(R.id.genericFragmentContainer)
+        if (old is T && old.arguments?.getInt("formIndex", 0) == args?.getInt("formIndex", 0)) {
+            loginViewModel.loading.value = false
+            return
+        }
         val next = T::class.java.getDeclaredConstructor().newInstance().apply {
             arguments = Bundle(args ?: Bundle())
         }
@@ -122,7 +132,7 @@ class LoginFragment : Fragment() {
         loginViewModel.loading.value = false
         manager.commit {
             setReorderingAllowed(true)
-            if (old != null) addToBackStack(null)
+            if (old != null && next !is CoreAccounts) addToBackStack(null)
             replace(R.id.genericFragmentContainer, next)
         }
     }
@@ -146,8 +156,11 @@ class LoginFragment : Fragment() {
         }
         binding.loginBack.pressMotion()
         binding.loginBack.setOnClickListener {
-            if (childFragmentManager.backStackEntryCount > 0) childFragmentManager.popBackStack()
-            else parentFragmentManager.popBackStack()
+            if (childFragmentManager.backStackEntryCount > 0) {
+                childFragmentManager.popBackStackImmediate()
+                if (childFragmentManager.findFragmentById(R.id.genericFragmentContainer) is CoreAccounts)
+                    loginViewModel.cancelProvider()
+            } else parentFragmentManager.popBackStack()
         }
 
         observe(loginViewModel.loading) {
@@ -161,12 +174,61 @@ class LoginFragment : Fragment() {
 
         observe(loginViewModel.addFragmentFlow) {
             when (it) {
+                LoginViewModel.FragmentType.CoreAccounts -> add<CoreAccounts>(arguments)
                 LoginViewModel.FragmentType.Selector -> add<Selector>(arguments)
                 LoginViewModel.FragmentType.WebView -> add<WebView>(arguments)
                 is LoginViewModel.FragmentType.CustomInput -> add<CustomInput>(Bundle().apply {
                     putAll(arguments)
                     putInt("formIndex", it.index ?: 0)
                 })
+            }
+        }
+        loginViewModel.start(arguments?.getString("coreProvider"))
+    }
+
+    class CoreAccounts : Fragment() {
+        private val model by lazy { requireParentFragment().viewModel<LoginViewModel>().value }
+        override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View =
+            ScrollView(requireContext()).apply {
+                addView(LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    val pad = 16.dpToPx(context)
+                    setPadding(pad, pad, pad, pad)
+                })
+            }
+        override fun onResume() {
+            super.onResume()
+            model.cancelProvider()
+        }
+        override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+            val rows = (view as ScrollView).getChildAt(0) as LinearLayout
+            observe(model.coreStatus) { status ->
+                rows.removeAllViews()
+                if (status == null) return@observe
+                fun button(name: String, detail: String, action: (() -> Unit)?) {
+                    val b = MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
+                    b.text = "$name  •  $detail"
+                    b.isAllCaps = false
+                    b.cornerRadius = 24.dpToPx(requireContext())
+                    b.minHeight = 58.dpToPx(requireContext())
+                    b.isEnabled = action != null
+                    b.pressMotion()
+                    if (action != null) b.setOnClickListener { action() }
+                    rows.addView(b, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 8.dpToPx(requireContext()) })
+                }
+                status.providers.forEach { (id, name) ->
+                    val connected = id in status.connected
+                    button(name, getString(if (connected) R.string.neptune_core_connected else R.string.login)) {
+                        if (connected) MaterialAlertDialogBuilder(requireContext())
+                            .setTitle(name)
+                            .setMessage(R.string.neptune_core_disconnect_local)
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .setPositiveButton(R.string.neptune_core_disconnect) { _, _ -> model.disconnectProvider(id) }
+                            .show()
+                        else model.selectProvider(id)
+                    }
+                }
+                button("Neptune", getString(R.string.neptune_core_no_account), null)
             }
         }
     }
@@ -179,7 +241,7 @@ class LoginFragment : Fragment() {
         override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
             setupTransition(view)
             val binding = FragmentExtensionLoginSelectorBinding.bind(view)
-            val client = loginViewModel.extension.value?.instance?.value
+            val client = loginViewModel.loginClient
             val clients = listOfNotNull(
                 if (client is LoginClient.WebView) {
                     val button = ItemExtensionButtonBinding.inflate(
@@ -231,7 +293,7 @@ class LoginFragment : Fragment() {
             loginViewModel.extension.value
         }
         private val webViewRequest by lazy {
-            (extension?.instance?.value as? LoginClient.WebView)?.webViewRequest
+            (loginViewModel.loginClient as? LoginClient.WebView)?.webViewRequest
         }
 
         override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -255,7 +317,7 @@ class LoginFragment : Fragment() {
         private val extension by lazy { loginViewModel.extension.value }
         private val formIndex by lazy { requireArguments().getInt("formIndex", 0) }
         private val form by lazy {
-            (extension?.instance?.value as? LoginClient.CustomInput)?.forms?.getOrNull(formIndex)
+            (loginViewModel.loginClient as? LoginClient.CustomInput)?.forms?.getOrNull(formIndex)
         }
 
         override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
