@@ -44,7 +44,7 @@ android {
                 signingConfig = null
             }
             // Development iteration resets for each new release series; bump for each dev build.
-            versionNameSuffix = "-dev.6"
+            versionNameSuffix = "-dev.6-color-quality-fix"
         }
         release {
             isMinifyEnabled = true
