@@ -824,7 +824,7 @@ class PlayerFragment : Fragment() {
                 val start = artistNames.indexOf(artist.name)
                 val end = start + artist.name.length
                 val clickableSpan = SimpleItemSpan(trackArtist.context) {
-                    openItem(extId, artist)
+                    openItem(extId, artist, trackArtist)
                 }
                 runCatching {
                     span.setSpan(
@@ -847,9 +847,9 @@ class PlayerFragment : Fragment() {
         }
     }
 
-    private fun openItem(extension: String, item: EchoMediaItem) {
+    private fun openItem(extension: String, item: EchoMediaItem, source: View) {
         requireActivity().openFragment<MediaFragment>(
-            null, MediaFragment.getBundle(extension, item, false)
+            source, MediaFragment.getBundle(extension, item, false)
         )
     }
 

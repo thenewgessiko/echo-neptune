@@ -27,7 +27,6 @@ import androidx.core.view.doOnPreDraw
 import androidx.fragment.app.DialogFragment
 import dev.brahmkshatriya.echo.R
 import dev.brahmkshatriya.echo.MainActivity.Companion.isAmoled
-import java.lang.ref.WeakReference
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -37,7 +36,6 @@ import kotlin.math.roundToInt
  * Window and panel transitions must never run simultaneously.
  */
 abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
-    private var anchor: WeakReference<View>? = null
     private var initialOrigin: Rect? = null
     private var container: FrameLayout? = null
     private var panel: FrameLayout? = null
@@ -51,15 +49,22 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
         private set
 
     fun setAnchor(view: View?) {
-        anchor = view?.let { WeakReference(it) }
         initialOrigin = view?.let(::bounds)
     }
 
     private fun bounds(view: View): Rect? {
         if (!view.isAttachedToWindow || !view.isShown || view.width <= 0 || view.height <= 0) return null
+        val visible = Rect()
+        if (!view.getGlobalVisibleRect(visible)) return null
         val p = IntArray(2)
-        view.getLocationOnScreen(p)
-        return Rect(p[0], p[1], p[0] + view.width, p[1] + view.height)
+        view.rootView.getLocationOnScreen(p)
+        visible.offset(p[0], p[1])
+        return visible
+    }
+
+    /** A follow-up page can reuse the original activation after this dialog closes. */
+    protected fun activationOrigin(): FloatArray? = initialOrigin?.let {
+        floatArrayOf(it.exactCenterX(), it.exactCenterY())
     }
 
     override fun getTheme() = R.style.NeptuneAnchoredDialog
@@ -72,7 +77,6 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
                     if (closing || !opened || keyboardVisible() || panel?.motionEnabled() != true ||
                         !requireContext().predictiveMotionEnabled()) return
                     val spring = driver ?: return
-                    refreshReturnOrigin()
                     spring.cancel()
                     backStart = spring.value.coerceIn(0f, 1f)
                 }
@@ -112,6 +116,9 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
         closing = false
         opened = false
         backStart = null
+        savedInstanceState?.getIntArray(ORIGIN_KEY)?.takeIf { it.size == 4 }?.let {
+            initialOrigin = Rect(it[0], it[1], it[2], it[3])
+        }
         val ctx = inflater.context
         val density = ctx.resources.displayMetrics.density
         val margin = (14f * density).roundToInt()
@@ -218,8 +225,8 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
         ViewCompat.requestApplyInsets(root)
         root.doOnPreDraw {
             if (closing || opened) return@doOnPreDraw
-            val origin = anchor?.get()?.let(::bounds) ?: initialOrigin
-            initialOrigin = origin
+            // The anchor is a snapshot of the activation, not a live holder.
+            val origin = initialOrigin
             val geometry = Reveal(root, surface, content, background, origin)
             reveal = geometry
             opened = true
@@ -243,16 +250,19 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
             finish(after)
             return
         }
-        refreshReturnOrigin()
         backStart = null
         spring.animateTo(0f) { finish(after) }
     }
 
-    private fun refreshReturnOrigin() {
-        // A scrolled/recycled anchor cannot be a valid return destination.
-        val current = anchor?.get()?.let(::bounds)
-        if ((driver?.value ?: 0f) >= .995f && current != initialOrigin)
-            reveal?.origin = null
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        initialOrigin?.let {
+            outState.putIntArray(ORIGIN_KEY, intArrayOf(it.left, it.top, it.right, it.bottom))
+        }
+    }
+
+    private companion object {
+        const val ORIGIN_KEY = "neptune.dialog.activation_origin"
     }
 
     private fun finish(after: (() -> Unit)?) {
@@ -285,7 +295,7 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
         private val panel: View,
         private val content: View,
         private val scrim: ColorDrawable,
-        var origin: Rect?
+        private val origin: Rect?
     ) {
         private val density = panel.resources.displayMetrics.density
         private val base = RectF()
@@ -319,8 +329,12 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
             val top = ((panel.height - h) / 2f).roundToInt().coerceIn(0, panel.height)
             local.set(left, top, panel.width - left, panel.height - top)
             radius = minOf(w / 2f, h / 2f, (24f + 36f * (1f - p)) * density)
-            panel.translationX = ((source?.exactCenterX() ?: base.centerX()) - base.centerX()) * (1f - p)
-            panel.translationY = ((source?.exactCenterY() ?: base.centerY()) - base.centerY()) * (1f - p)
+            val originX = source?.exactCenterX()?.coerceIn(location[0].toFloat(),
+                (location[0] + root.width).toFloat()) ?: base.centerX()
+            val originY = source?.exactCenterY()?.coerceIn(location[1].toFloat(),
+                (location[1] + root.height).toFloat()) ?: base.centerY()
+            panel.translationX = (originX - base.centerX()) * (1f - p)
+            panel.translationY = (originY - base.centerY()) * (1f - p)
             content.clipBounds = null
             content.translationY = 0f
             panel.visibility = if (p <= .002f || local.isEmpty) View.INVISIBLE else View.VISIBLE
