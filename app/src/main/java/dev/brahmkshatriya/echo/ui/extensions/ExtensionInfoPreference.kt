@@ -100,7 +100,7 @@ class ExtensionInfoPreference(
             val binding = this@bind
 
             binding.switchAccount.setOnClickListener {
-                LoginUserListBottomSheet().show(parentFragmentManager, null)
+                LoginUserListBottomSheet.newInstance(it).show(parentFragmentManager, null)
             }
             observe(viewModel.currentUser) { user ->
                 binding.login.isVisible = user == null
