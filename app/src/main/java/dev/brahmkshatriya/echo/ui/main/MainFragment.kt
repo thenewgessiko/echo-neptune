@@ -125,9 +125,10 @@ class MainFragment : Fragment() {
             setPrimaryNavigationFragment(fragment)
         }
         if (selected != 0) root.doOnPreDraw { (activity as? MainActivity)?.onHomeReady() }
+        val activation = viewModel.consumeNavActivation(selected)
         val page = fragment.view ?: return
         if (previous != -1 && previous != selected && page.motionEnabled()) {
-            cancelTabMotion = NeptunePageMotion.revealTab(page, selected)
+            cancelTabMotion = NeptunePageMotion.revealTab(page, selected, activation)
         }
     }
 
