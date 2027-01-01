@@ -16,7 +16,7 @@ import dev.brahmkshatriya.echo.ui.feed.FeedClickListener
 import dev.brahmkshatriya.echo.ui.feed.FeedType
 import dev.brahmkshatriya.echo.ui.feed.viewholders.shelf.ShelfType
 import dev.brahmkshatriya.echo.ui.feed.viewholders.shelf.ShelfViewHolder
-import dev.brahmkshatriya.echo.utils.ui.AnimationUtils.applyTranslationAndScaleAnimation
+import dev.brahmkshatriya.echo.utils.ui.scrolling.ScrollEntryMotion
 import dev.brahmkshatriya.echo.utils.ui.UiUtils.dpToPx
 
 class HorizontalListViewHolder(
@@ -33,13 +33,16 @@ class HorizontalListViewHolder(
     init {
         binding.root.setRecycledViewPool(pool)
         binding.root.layoutManager = layoutManager
+        binding.root.adapter = adapter
         binding.root.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) = compressEdges()
         })
         binding.root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> compressEdges() }
     }
 
-    override fun bind(feed: FeedType.HorizontalList) {
+    override fun bind(feed: FeedType.HorizontalList) = bind(feed) {}
+
+    fun bind(feed: FeedType.HorizontalList, onCommitted: () -> Unit) {
         val endPadding = if (feed.shelf is Shelf.Lists.Tracks) 8 else 20
         binding.root.updatePaddingRelative(end = endPadding.dpToPx(binding.root.context))
         adapter.flatCovers = feed.feedId == "home" || feed.feedId == "library"
@@ -47,7 +50,7 @@ class HorizontalListViewHolder(
             feed.shelf.list.map { ShelfType.Media(feed.extensionId, feed.context, feed.tabId, it) }
         } else feed.shelf.toShelfType(feed.extensionId, feed.context, feed.tabId)
         adapter.submitList(items) {
-            binding.root.adapter = adapter
+            onCommitted()
             binding.root.post { compressEdges() }
         }
     }
@@ -61,10 +64,17 @@ class HorizontalListViewHolder(
             val child = rv.getChildAt(i)
             val clipped = (maxOf(start - child.left, 0) + maxOf(child.right - end, 0))
             val fraction = (clipped.toFloat() / child.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-            val scale = if (enabled && rv.getChildViewHolder(child) is ShelfViewHolder.Media) 1f - .16f * fraction else 1f
-            child.pivotX = child.width * if (child.left < start) 1f else 0f
+            // Preserve the original linear 16% compression. Only horizontal
+            // media cards are affected, with the opposite edge as the pivot.
+            val scale = if (enabled && end > start &&
+                rv.getChildViewHolder(child) is ShelfViewHolder.Media) 1f - .16f * fraction else 1f
+            child.pivotX = child.width * when {
+                scale == 1f -> .5f
+                child.left < start -> 1f
+                else -> 0f
+            }
             child.pivotY = child.height / 2f
-            child.scaleX = scale
+            if (child.scaleX != scale) child.scaleX = scale
         }
     }
 
@@ -121,9 +131,8 @@ class HorizontalListViewHolder(
         override fun onBindViewHolder(
             holder: ShelfViewHolder<*>, position: Int
         ) {
-            holder.itemView.scaleX = 1f
-            holder.itemView.applyTranslationAndScaleAnimation(scrollAmountX)
-            holder.scrollX = scrollAmountX
+            // Rebinding a visible card must not snap its compression back.
+            if (holder.itemView.parent == null) resetCompression(holder)
             when (holder) {
                 is ShelfViewHolder.Category -> holder.bind(
                     position,
@@ -143,29 +152,38 @@ class HorizontalListViewHolder(
 
         var current: PlayerState.Current? = null
 
+        private fun resetCompression(holder: ShelfViewHolder<*>) {
+            holder.itemView.run {
+                scaleX = 1f
+                pivotX = width / 2f
+                pivotY = height / 2f
+            }
+        }
+
         override fun onViewDetachedFromWindow(holder: ShelfViewHolder<*>) {
+            resetCompression(holder)
             holder.onCurrentChanged(current)
+        }
+
+        override fun onViewRecycled(holder: ShelfViewHolder<*>) {
+            resetCompression(holder)
+            super.onViewRecycled(holder)
         }
 
         override fun onViewAttachedToWindow(holder: ShelfViewHolder<*>) {
             holder.onCurrentChanged(current)
         }
 
-        private var scrollAmountX: Int = 0
-        private val scrollListener = object : RecyclerView.OnScrollListener() {
-            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                scrollAmountX = dx
-            }
-        }
+        private val entryMotion = ScrollEntryMotion(this, horizontal = true)
 
         var recyclerView: RecyclerView? = null
         override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
             this.recyclerView = recyclerView
-            recyclerView.addOnScrollListener(scrollListener)
+            entryMotion.attach(recyclerView)
         }
 
         override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
-            recyclerView.removeOnScrollListener(scrollListener)
+            entryMotion.detach(recyclerView)
             this.recyclerView = null
         }
 
