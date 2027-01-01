@@ -1,5 +1,8 @@
 package dev.brahmkshatriya.echo.ui.main
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.os.Bundle
@@ -17,7 +20,8 @@ import androidx.fragment.app.commitNow
 import androidx.lifecycle.Lifecycle
 import dev.brahmkshatriya.echo.ui.extensions.manage.ManageExtensionsFragment
 import dev.brahmkshatriya.echo.ui.player.motionEnabled
-import dev.brahmkshatriya.echo.ui.player.FluidSpring
+import dev.brahmkshatriya.echo.ui.player.FluidCurve
+import dev.brahmkshatriya.echo.ui.player.motionMs
 import dev.brahmkshatriya.echo.ui.player.neptuneHaptic
 import androidx.recyclerview.widget.RecyclerView
 import dev.brahmkshatriya.echo.R
@@ -41,6 +45,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 import kotlin.math.max
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 class MainFragment : Fragment() {
 
@@ -59,7 +65,8 @@ class MainFragment : Fragment() {
     private val tags = listOf("home", "search", "library", "extensions")
     private data class Swipe(val from: Int, val to: Int, val direction: Int, val outgoing: Fragment, val incoming: Fragment?, var fraction: Float = 0f)
     private var swipe: Swipe? = null
-    private var settle: FluidSpring? = null
+    private var settle: ValueAnimator? = null
+    private var warmGeneration = 0
     private fun fragmentFor(index: Int) = when (index) {
         1 -> SearchFragment()
         2 -> LibraryFragment()
@@ -70,6 +77,8 @@ class MainFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         shownIndex = -1
         setupTransition(view)
+        binding.root.clipChildren = true
+        view.findViewById<ViewGroup>(R.id.main_fragment_container_view).clipChildren = true
         binding.root.canStart = { y ->
             val insets = viewModel.getCombined()
             viewModel.floatingNavigationActive && swipe == null && shownIndex >= 0 &&
@@ -97,6 +106,19 @@ class MainFragment : Fragment() {
         super.onResume()
         // A selection made while state was saved is applied on resume.
         renderTab(viewModel.navigation.value)
+        scheduleWarm(shownIndex)
+    }
+
+    private fun clearPageMotion(fragment: Fragment) {
+        fragment.enterTransition = null
+        fragment.exitTransition = null
+        fragment.reenterTransition = null
+        fragment.returnTransition = null
+        fragment.view?.let {
+            it.animate().cancel()
+            it.clearAnimation()
+            resetSwipeView(it)
+        }
     }
 
     private fun renderTab(index: Int) {
@@ -105,29 +127,21 @@ class MainFragment : Fragment() {
         if (manager.isStateSaved) return
         val selected = index.coerceIn(0, 3)
         val tag = tags[selected]
-        if (swipe != null && selected != shownIndex) cancelSwipe()
+        if (swipe != null) {
+            if (selected == shownIndex) return
+            cancelSwipe()
+        }
         if (shownIndex == selected && manager.findFragmentByTag(tag)?.isHidden == false) return
+        warmGeneration++
         cancelTabMotion?.invoke()
         cancelTabMotion = null
         val previous = shownIndex
         val existing = manager.findFragmentByTag(tag)
         val fragment = existing ?: fragmentFor(selected)
-        // Stop any pending animation before hiding a child. No disappearing
-        // fragment transition or separate add/show transactions are involved.
+        val floating = viewModel.floatingNavigationActive
         manager.fragments.forEach { child ->
-            child.view?.let {
-                it.animate().cancel()
-                it.clearAnimation()
-                it.translationX = 0f
-                it.translationY = 0f
-                it.alpha = 1f
-                it.scaleX = 1f
-                it.scaleY = 1f
-            }
-            child.enterTransition = null
-            child.exitTransition = null
-            child.reenterTransition = null
-            child.returnTransition = null
+            if (child !== fragment && floating) child.view?.visibility = View.INVISIBLE
+            clearPageMotion(child)
         }
         shownIndex = selected
         if (selected == 3) viewModel.currentNavBackground.value = null
@@ -135,12 +149,17 @@ class MainFragment : Fragment() {
             setReorderingAllowed(true)
             if (existing == null) add(R.id.main_fragment_container_view, fragment, tag)
             manager.fragments.filter { it !== fragment }.forEach {
-                hide(it)
+                // Floating pages remain attached and measured while invisible.
+                // Classic pages keep their original FragmentManager hide/show.
+                if (floating) show(it) else hide(it)
                 setMaxLifecycle(it, Lifecycle.State.STARTED)
             }
             show(fragment)
             setMaxLifecycle(fragment, Lifecycle.State.RESUMED)
             setPrimaryNavigationFragment(fragment)
+        }
+        if (floating) manager.fragments.forEach {
+            it.view?.visibility = if (it === fragment) View.VISIBLE else View.INVISIBLE
         }
         if (selected != 0) root.doOnPreDraw { (activity as? MainActivity)?.onHomeReady() }
         val activation = viewModel.consumeNavActivation(selected)
@@ -149,6 +168,50 @@ class MainFragment : Fragment() {
         if (previous != -1 && previous != selected && page.motionEnabled()) {
             cancelTabMotion = NeptunePageMotion.revealTab(page, selected, activation)
         }
+        scheduleWarm(selected)
+    }
+
+    /** Inflate and measure adjacent destinations before a finger needs them.
+     * Only the active page is RESUMED; invisible roots do not receive touches. */
+    private fun prepareTab(index: Int): Fragment? {
+        if (index !in tags.indices || index == shownIndex) return null
+        val manager = childFragmentManager
+        if (manager.isStateSaved) return null
+        val existing = manager.findFragmentByTag(tags[index])
+        val next = existing ?: fragmentFor(index)
+        if (existing == null || next.isHidden) {
+            clearPageMotion(next)
+            manager.commitNow {
+                setReorderingAllowed(true)
+                if (existing == null) add(R.id.main_fragment_container_view, next, tags[index])
+                show(next)
+                setMaxLifecycle(next, Lifecycle.State.STARTED)
+            }
+        }
+        next.view?.let {
+            it.visibility = View.INVISIBLE
+            resetSwipeView(it)
+        }
+        return next
+    }
+
+    private fun scheduleWarm(index: Int) {
+        val root = view ?: return
+        val generation = ++warmGeneration
+        if (!viewModel.floatingNavigationActive || index !in tags.indices) return
+        val adjacent = listOf(index + 1, index - 1).filter { it in tags.indices }
+        fun warm(position: Int) {
+            if (position >= adjacent.size) return
+            root.postDelayed({
+                if (generation == warmGeneration && view === root && isResumed &&
+                    swipe == null && shownIndex == index && !childFragmentManager.isStateSaved &&
+                    viewModel.floatingNavigationActive) {
+                    prepareTab(adjacent[position])
+                    warm(position + 1)
+                }
+            }, if (position == 0) 150L else 180L)
+        }
+        warm(0)
     }
 
     private fun beginSwipe(physicalDirection: Int): Boolean {
@@ -157,23 +220,27 @@ class MainFragment : Fragment() {
         if (!viewModel.floatingNavigationActive || manager.isStateSaved || swipe != null) return false
         val from = shownIndex.takeIf { it in tags.indices } ?: return false
         val outgoing = manager.findFragmentByTag(tags[from]) ?: return false
+        if (outgoing.view == null) return false
+        warmGeneration++
         val step = if (root.layoutDirection == View.LAYOUT_DIRECTION_RTL) -physicalDirection else physicalDirection
         val to = from + step
         cancelTabMotion?.invoke()
         cancelTabMotion = null
-        val incoming = if (to in tags.indices) {
-            val existing = manager.findFragmentByTag(tags[to])
-            val next = existing ?: fragmentFor(to)
-            manager.commitNow {
-                setReorderingAllowed(true)
-                if (existing == null) add(R.id.main_fragment_container_view, next, tags[to])
-                show(next)
-                setMaxLifecycle(next, Lifecycle.State.STARTED)
+        clearPageMotion(outgoing)
+        val incoming = if (to in tags.indices) prepareTab(to) ?: return false else null
+        val active = Swipe(from, to, physicalDirection, outgoing, incoming)
+        swipe = active
+        // Position the next page completely outside the viewport before exposing it.
+        incoming?.let { next ->
+            clearPageMotion(next)
+        }
+        incoming?.view?.let {
+            it.translationX = physicalDirection * root.width.toFloat()
+            it.visibility = View.VISIBLE
+            if (it.width == 0 || it.height == 0) root.doOnPreDraw {
+                if (swipe === active) renderSwipe(active.fraction)
             }
-            next.view?.visibility = View.VISIBLE
-            next
-        } else null
-        swipe = Swipe(from, to, physicalDirection, outgoing, incoming)
+        }
         renderSwipe(0f)
         return true
     }
@@ -185,27 +252,24 @@ class MainFragment : Fragment() {
         active.fraction = p
         val outgoing = active.outgoing.view ?: return
         val incoming = active.incoming?.view
-        if (!root.motionEnabled()) {
-            incoming?.alpha = 0f
-            return
-        }
-        val w = root.width.toFloat().coerceAtLeast(1f)
+        val w = root.width.coerceAtLeast(1)
         val d = active.direction.toFloat()
-        if (incoming == null) {
-            outgoing.translationX = -d * w * .075f * p / (1f + p)
-            outgoing.scaleX = 1f - .025f * p
-            outgoing.scaleY = outgoing.scaleX
+        if (!root.motionEnabled()) {
+            incoming?.visibility = View.INVISIBLE
             return
         }
-        outgoing.translationX = -d * w * .36f * p
-        outgoing.scaleX = 1f - .08f * p
-        outgoing.scaleY = outgoing.scaleX
-        outgoing.alpha = 1f - .65f * p
-        incoming.translationZ = 1f
-        incoming.translationX = d * w * (1f - p)
-        incoming.scaleX = .92f + .08f * p
-        incoming.scaleY = incoming.scaleX
-        incoming.alpha = .35f + .65f * p
+        if (incoming == null) {
+            // Small elastic feedback only at the first/last page.
+            outgoing.translationX = -d * w * .045f * p / (1f + p)
+            return
+        }
+        // Never expose an unmeasured destination or move the source before it
+        // is ready. Both pages are opaque and share exactly one pixel boundary.
+        if (incoming.width == 0 || incoming.height == 0) return
+        val offset = (w * p).roundToInt()
+        outgoing.translationX = -d * offset
+        incoming.translationX = d * (w - offset)
+        incoming.visibility = View.VISIBLE
         viewModel.navigationGesture.value = UiViewModel.NavigationGesture(active.from, active.to, p)
     }
 
@@ -214,69 +278,96 @@ class MainFragment : Fragment() {
         val root = view ?: return
         val accepted = commit && active.incoming != null
         if (accepted) root.neptuneHaptic()
-        settle?.cancel()
-        settle = FluidSpring(root, active.fraction, damping = .90f, onFrame = ::renderSwipe).also {
-            it.animateTo(if (accepted) 1f else 0f) { completeSwipe(accepted) }
+        stopSettle()
+        val target = if (accepted) 1f else 0f
+        if (!root.motionEnabled() || !root.isAttachedToWindow || abs(active.fraction - target) < .001f) {
+            completeSwipe(accepted)
+            return
         }
+        // A bounded release uses Neptune's motion curve, never a spring that
+        // keeps the gesture locked while it asymptotically reaches its target.
+        val animator = ValueAnimator.ofFloat(active.fraction, target).apply {
+            duration = (root.context.motionMs(240L) * (.55f + .45f * abs(active.fraction - target))).toLong()
+                .coerceAtLeast(1L)
+            interpolator = FluidCurve(.90f)
+            addUpdateListener { if (swipe === active) renderSwipe(it.animatedValue as Float) }
+        }
+        settle = animator
+        animator.addListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: Animator) {
+                if (settle === animator && swipe === active) {
+                    settle = null
+                    completeSwipe(accepted)
+                }
+            }
+        })
+        animator.start()
+    }
+
+    private fun stopSettle() {
+        val old = settle
+        settle = null
+        old?.cancel()
     }
 
     private fun resetSwipeView(view: View?) {
         view ?: return
         view.translationX = 0f
+        view.translationY = 0f
         view.translationZ = 0f
         view.scaleX = 1f
         view.scaleY = 1f
         view.alpha = 1f
     }
 
-    private fun completeSwipe(commit: Boolean) {
+    private fun completeSwipe(commit: Boolean, warm: Boolean = true) {
         val active = swipe ?: return
         swipe = null
         settle = null
         val manager = childFragmentManager
         val incoming = active.incoming
         val accepted = commit && incoming != null && !manager.isStateSaved
-        if (!manager.isStateSaved && incoming != null) {
+        val shown = if (accepted) incoming else active.outgoing
+        // Remove the other page from drawing FIRST, then reset transforms.
+        // No frame can show two identities at x=0, including cancellation.
+        manager.fragments.filter { it !== shown }.forEach {
+            it.view?.visibility = View.INVISIBLE
+            resetSwipeView(it.view)
+        }
+        shown?.view?.let {
+            resetSwipeView(it)
+            it.visibility = View.VISIBLE
+        }
+        if (accepted && incoming != null) {
             manager.commitNow {
                 setReorderingAllowed(true)
-                if (accepted) {
-                    hide(active.outgoing)
-                    setMaxLifecycle(active.outgoing, Lifecycle.State.STARTED)
-                    show(incoming)
-                    setMaxLifecycle(incoming, Lifecycle.State.RESUMED)
-                    setPrimaryNavigationFragment(incoming)
-                } else {
-                    hide(incoming)
-                    setMaxLifecycle(incoming, Lifecycle.State.STARTED)
-                }
+                setMaxLifecycle(active.outgoing, Lifecycle.State.STARTED)
+                setMaxLifecycle(incoming, Lifecycle.State.RESUMED)
+                setPrimaryNavigationFragment(incoming)
             }
-        } else if (manager.isStateSaved) {
-            // The next render on resume reconciles the saved fragment state.
-            shownIndex = -1
-            incoming?.view?.visibility = View.GONE
-        }
-        resetSwipeView(active.outgoing.view)
-        resetSwipeView(incoming?.view)
-        if (accepted) {
             shownIndex = active.to
             if (active.to == 3) viewModel.currentNavBackground.value = null
             viewModel.navigation.value = active.to
+        } else if (manager.isStateSaved) {
+            shownIndex = -1
         }
         viewModel.navigationGesture.value = null
+        if (warm) scheduleWarm(shownIndex)
     }
 
     private fun cancelSwipe() {
-        settle?.cancel()
-        settle = null
-        if (swipe != null) completeSwipe(false)
+        stopSettle()
+        if (swipe != null) completeSwipe(false, warm = false)
     }
 
     override fun onPause() {
+        warmGeneration++
         cancelSwipe()
         super.onPause()
     }
 
     override fun onDestroyView() {
+        warmGeneration++
         cancelSwipe()
         cancelTabMotion?.invoke()
         cancelTabMotion = null

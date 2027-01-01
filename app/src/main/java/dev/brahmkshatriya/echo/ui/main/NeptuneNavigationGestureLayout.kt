@@ -27,8 +27,10 @@ class NeptuneNavigationGestureLayout(context: Context, attrs: AttributeSet) : Fr
     private var velocity: VelocityTracker? = null
 
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+        if (dragging && event.actionMasked != MotionEvent.ACTION_DOWN) return true
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                if (dragging) end?.invoke(false)
                 reset()
                 if (canStart?.invoke(event.y) != true) return false
                 val insets = ViewCompat.getRootWindowInsets(this)
@@ -46,38 +48,51 @@ class NeptuneNavigationGestureLayout(context: Context, attrs: AttributeSet) : Fr
                 startY = event.y
                 velocity = VelocityTracker.obtain().also { it.addMovement(event) }
             }
-            MotionEvent.ACTION_MOVE -> {
-                if (direction == 0 || pointer == -1) return false
-                val index = event.findPointerIndex(pointer)
-                if (index < 0) { reset(); return false }
-                velocity?.addMovement(event)
-                val dx = event.getX(index) - startX
-                val dy = event.getY(index) - startY
-                if (abs(dy) > slop && abs(dy) >= abs(dx)) {
-                    reset()
-                    return false
-                }
-                if (abs(dx) > slop && abs(dx) > abs(dy) * 1.4f) {
-                    if (-dx * direction <= 0f || begin?.invoke(direction) != true) {
-                        reset()
-                        return false
-                    }
-                    dragging = true
-                    update?.invoke(progress(dx))
-                    return true
-                }
-            }
+            MotionEvent.ACTION_MOVE -> return tryBegin(event)
             MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> reset()
         }
         return false
     }
 
-    private fun progress(dx: Float) = (-dx * direction / (width * .72f).coerceAtLeast(1f)).coerceIn(0f, 1f)
+    private fun tryBegin(event: MotionEvent): Boolean {
+        if (direction == 0 || pointer == -1) return false
+        val index = event.findPointerIndex(pointer)
+        if (index < 0) { reset(); return false }
+        velocity?.addMovement(event)
+        val dx = event.getX(index) - startX
+        val dy = event.getY(index) - startY
+        if (abs(dy) > slop && abs(dy) >= abs(dx)) {
+            reset()
+            return false
+        }
+        if (abs(dx) > slop && abs(dx) > abs(dy) * 1.4f) {
+            if (-dx * direction <= 0f || begin?.invoke(direction) != true) {
+                reset()
+                return false
+            }
+            dragging = true
+            update?.invoke(progress(dx))
+            return true
+        }
+        return false
+    }
+
+    // One pixel of finger movement corresponds to one pixel of page movement.
+    private fun progress(dx: Float) = (-dx * direction / width.coerceAtLeast(1)).coerceIn(0f, 1f)
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (!dragging) return super.onTouchEvent(event)
+        if (!dragging) {
+            if (pointer == -1) return super.onTouchEvent(event)
+            when (event.actionMasked) {
+                MotionEvent.ACTION_MOVE -> tryBegin(event)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL,
+                MotionEvent.ACTION_POINTER_DOWN -> reset()
+            }
+            return true
+        }
         val index = event.findPointerIndex(pointer)
-        if (index < 0 || event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
+        if (index < 0 || event.actionMasked == MotionEvent.ACTION_POINTER_DOWN ||
+            event.actionMasked == MotionEvent.ACTION_CANCEL) {
             end?.invoke(false)
             reset()
             return true
@@ -86,13 +101,12 @@ class NeptuneNavigationGestureLayout(context: Context, attrs: AttributeSet) : Fr
         velocity?.addMovement(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_MOVE -> update?.invoke(progress(dx))
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+            MotionEvent.ACTION_UP -> {
                 velocity?.computeCurrentVelocity(1000)
                 val speed = -(velocity?.getXVelocity(pointer) ?: 0f) * direction
                 val p = progress(dx)
-                val commit = event.actionMasked == MotionEvent.ACTION_UP &&
-                    (p >= .38f || (p > .10f && speed > 720f * density))
-                end?.invoke(commit)
+                update?.invoke(p)
+                end?.invoke(p >= .32f || (p > .07f && speed > 720f * density))
                 reset()
             }
         }

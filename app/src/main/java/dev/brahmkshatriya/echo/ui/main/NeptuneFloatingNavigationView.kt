@@ -160,7 +160,7 @@ internal class NeptuneFloatingNavigationView(
         for (i in 0 until strip.childCount) {
             (strip.getChildAt(i) as Item).render(progress[i])
         }
-        strip.requestLayout()
+        strip.updateSelectionGeometry()
     }
 
     fun setPageVisible(visible: Boolean, animate: Boolean) {
@@ -208,6 +208,22 @@ internal class NeptuneFloatingNavigationView(
             val w = MeasureSpec.getSize(widthMeasureSpec)
             val h = MeasureSpec.getSize(heightMeasureSpec)
             setMeasuredDimension(w, h)
+            measureItems(w, h)
+        }
+
+        // Recompute only the four dock items. Do not trigger a measure/layout
+        // of the activity and the moving RecyclerViews for each swipe frame.
+        fun updateSelectionGeometry() {
+            if (!isLaidOut || width <= 0 || height <= 0 || isLayoutRequested) {
+                requestLayout()
+                return
+            }
+            measureItems(width, height)
+            layoutItems(width)
+            invalidate()
+        }
+
+        private fun measureItems(w: Int, h: Int) {
             val gap = dp(4)
             val available = (w - paddingLeft - paddingRight - gap * (childCount - 1)).coerceAtLeast(0)
             val total = progress.sum() * 1.65f + childCount
@@ -225,8 +241,12 @@ internal class NeptuneFloatingNavigationView(
         }
 
         override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            layoutItems(r - l)
+        }
+
+        private fun layoutItems(w: Int) {
             val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
-            var x = if (rtl) width - paddingRight else paddingLeft
+            var x = if (rtl) w - paddingRight else paddingLeft
             for (i in 0 until childCount) {
                 val child = getChildAt(i)
                 val w = child.measuredWidth
@@ -286,7 +306,7 @@ internal class NeptuneFloatingNavigationView(
             val color = ColorUtils.blendARGB(onSurface, onPrimary, amount)
             icon.imageTintList = ColorStateList.valueOf(color)
             label.setTextColor(color)
-            label.alpha = amount
+            label.alpha = if (previewing) ((amount - .55f) / .45f).coerceIn(0f, 1f) else amount
             forceLayout()
         }
 
@@ -300,7 +320,8 @@ internal class NeptuneFloatingNavigationView(
             labelGap = (dp(7) * amount).roundToInt()
             val natural = kotlin.math.ceil(label.paint.measureText(label.text.toString())).toInt()
             val maxLabel = (w - iconSize - labelGap - dp(10)).coerceAtLeast(0)
-            val labelWidth = (natural * amount).roundToInt().coerceIn(0, maxLabel)
+            val labelWidth = if (previewing && amount > .55f) natural.coerceIn(0, maxLabel)
+                else (natural * amount).roundToInt().coerceIn(0, maxLabel)
             if (labelWidth == 0) labelGap = 0
             label.measure(MeasureSpec.makeMeasureSpec(labelWidth, MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY))
