@@ -80,10 +80,10 @@ class PlayerMoreFragment : Fragment() {
             else binding.buttonToggleGroup.check(uiViewModel.lastMoreTab)
         }
 
-        observe(uiViewModel.playerColors) { colorsNullable ->
+        viewLifecycleOwner.observe(uiViewModel.playerVisualColors) { colorsNullable ->
             val context = requireContext()
             val monet = context.isMaterialYouEnabled()
-            val colors = context.resolvePlayerColors(colorsNullable)
+            val colors = colorsNullable ?: context.resolvePlayerColors(uiViewModel.playerColors.value)
             binding.buttonToggleGroupBg.children.forEach {
                 it as MaterialButton
                 it.backgroundTintList = ColorStateList.valueOf(colors.background)
