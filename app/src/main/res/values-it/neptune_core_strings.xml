@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="neptune_core_accounts">Account dei provider</string>
+    <string name="neptune_core_connected">Connesso · Gestisci account</string>
+    <string name="neptune_core_disconnect">Disconnetti</string>
+    <string name="neptune_core_disconnect_local">Disconnettere questo provider da Neptune? Gli altri account resteranno connessi.</string>
+    <string name="neptune_core_no_account">Catalogo personale · Nessun account richiesto</string>
+    <string name="neptune_core_login_failed">Impossibile completare l’operazione sull’account del provider.</string>
+</resources>
