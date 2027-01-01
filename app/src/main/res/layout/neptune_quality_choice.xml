@@ -16,4 +16,4 @@
     android:paddingVertical="10dp"
     app:cornerRadius="22dp"
     app:strokeWidth="0dp"
-    app:rippleColor="@android:color/transparent" />
+    app:rippleColor="?attr/colorControlHighlight" />

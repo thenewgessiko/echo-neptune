@@ -31,7 +31,8 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:clipToPadding="false"
+        android:clipToPadding="true"
+        android:paddingBottom="6dp"
         android:fillViewport="false"
         android:overScrollMode="ifContentScrolls">
 
@@ -40,7 +41,7 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingTop="8dp"
-            android:paddingBottom="8dp">
+            android:paddingBottom="2dp">
 
             <LinearLayout
                 android:id="@+id/outputCard"
@@ -113,7 +114,7 @@
                     app:iconSize="26dp"
                     app:iconGravity="textStart"
                     app:iconPadding="0dp"
-                    app:rippleColor="@android:color/transparent" />
+                    app:rippleColor="?attr/colorControlHighlight" />
             </LinearLayout>
 
             <LinearLayout
