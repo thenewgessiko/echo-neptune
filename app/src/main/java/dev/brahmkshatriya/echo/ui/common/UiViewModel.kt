@@ -240,6 +240,8 @@ class UiViewModel(
     var playerControlsHeight = MutableStateFlow(0)
     val playerDrawable = MutableStateFlow<Drawable?>(null)
     val playerColors = MutableStateFlow<PlayerColors?>(null)
+    // Render-only palette; never use interpolated values as an app theme seed.
+    val playerVisualColors = MutableStateFlow<PlayerColors?>(null)
 
     val mainBgDrawable = playerDrawable.combine(extensionColor) { a, b -> a ?: b }
 
