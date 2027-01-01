@@ -1,6 +1,7 @@
 package dev.brahmkshatriya.echo.ui.player.quality
 
 import android.annotation.SuppressLint
+import dev.brahmkshatriya.echo.utils.ui.NeptunePageMotion
 import android.content.res.ColorStateList
 import android.animation.ValueAnimator
 import android.view.animation.DecelerateInterpolator
@@ -153,7 +154,12 @@ class QualitySelectionBottomSheet : NeptuneAnchoredDialogFragment() {
         refreshOutput(false)
         binding.topAppBar.setOnMenuItemClickListener {
             val activity = requireActivity()
-            dismissThen { if (!activity.isFinishing && !activity.isDestroyed) activity.openFragment<SettingsPlayerFragment>() }
+            val origin = NeptunePageMotion.captureActivation(
+                binding.topAppBar.findViewById<View>(it.itemId) ?: binding.topAppBar)
+            dismissThen {
+                if (!activity.isFinishing && !activity.isDestroyed)
+                    activity.openFragment<SettingsPlayerFragment>(activation = origin)
+            }
             true
         }
 
