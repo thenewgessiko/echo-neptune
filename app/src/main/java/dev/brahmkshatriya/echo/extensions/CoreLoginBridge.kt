@@ -1,11 +1,14 @@
 package dev.brahmkshatriya.echo.extensions
 
+import android.net.Uri
 import androidx.room.withTransaction
 import dev.brahmkshatriya.echo.common.Extension
 import dev.brahmkshatriya.echo.common.clients.LoginClient
 import dev.brahmkshatriya.echo.common.models.ExtensionType
 import dev.brahmkshatriya.echo.common.models.Metadata
 import dev.brahmkshatriya.echo.common.models.User
+import dev.brahmkshatriya.echo.common.models.ImageHolder
+import dev.brahmkshatriya.echo.common.models.ImageHolder.Companion.toImageHolder
 import dev.brahmkshatriya.echo.extensions.db.models.CurrentUser
 import dev.brahmkshatriya.echo.extensions.db.models.UserEntity
 import dev.brahmkshatriya.echo.extensions.db.models.UserEntity.Companion.toEntity
@@ -18,6 +21,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.WeakHashMap
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 /** Optional API 1. Never reflect on other extensions or expose composite
  * account extras. A lease protects a provider dialog until commit/cancel. */
@@ -28,7 +35,11 @@ internal object CoreLoginBridge {
     private data class Restored(val entity: UserEntity?)
     private val restored = WeakHashMap<LoginClient, Restored>()
     val revision = MutableStateFlow(0)
-    data class Status(val providers: Map<String, String>, val connected: Set<String>)
+    data class Status(
+        val providers: Map<String, String>,
+        val connected: Set<String>,
+        val avatars: Map<String, ImageHolder> = emptyMap()
+    )
     class Session internal constructor(
         internal val outer: LoginClient,
         internal val metadata: Metadata,
@@ -66,8 +77,39 @@ internal object CoreLoginBridge {
             ?.filterIsInstance<String>()?.toSet() ?: error("Invalid provider status")
         client.javaClass.getMethod("coreLoginSetHostManaged", Boolean::class.javaPrimitiveType!!)
             .invoke(client, true)
-        return Status(providers, connected)
+        // Core API 1 stores its provider User records inside the existing local
+        // account. Project only the public cover URL, never the session extras,
+        // headers, signed query parameters, or other private account fields.
+        val profile = restored[client]?.entity?.user?.getOrNull()
+        val avatars = connected.mapNotNull { id ->
+            val photo = avatarFromStoredProfile(profile, id) ?: return@mapNotNull null
+            id to photo
+        }.toMap()
+        return Status(providers, connected, avatars)
     }
+
+    private fun avatarFromStoredProfile(profile: User?, provider: String): ImageHolder? =
+        runCatching {
+            val encoded = profile?.extras?.get(provider) ?: return@runCatching null
+            val cover = Json.parseToJsonElement(encoded).jsonObject["cover"]?.jsonObject
+                ?: return@runCatching null
+            val url = cover["request"]?.jsonObject?.get("url")?.jsonPrimitive?.contentOrNull
+                ?: return@runCatching null
+            val uri = Uri.parse(url)
+            val host = uri.host?.lowercase() ?: return@runCatching null
+            if (uri.scheme != "https" || uri.userInfo != null || uri.port !in listOf(-1, 443))
+                return@runCatching null
+            val domains = when (provider) {
+                "spotify" -> listOf("scdn.co", "spotifycdn.com")
+                "deezer" -> listOf("dzcdn.net")
+                "Youtube_music" -> listOf("googleusercontent.com", "ggpht.com")
+                "soundcloud" -> listOf("sndcdn.com")
+                else -> emptyList()
+            }
+            if (domains.none { host == it || host.endsWith(".$it") }) return@runCatching null
+            uri.buildUpon().clearQuery().fragment(null).build().toString().toImageHolder(crop = true)
+        }.getOrNull()
+
 
     suspend fun status(loader: ExtensionLoader, extension: Extension<*>): Status? =
         withContext(Dispatchers.IO) {
