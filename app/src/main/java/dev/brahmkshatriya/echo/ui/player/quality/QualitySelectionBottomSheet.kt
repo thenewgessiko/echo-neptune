@@ -293,9 +293,11 @@ class QualitySelectionBottomSheet : NeptuneAnchoredDialogFragment() {
         val ctx = chipGroup.context
         val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
-        val neutral = ContextCompat.getColor(ctx, if (night && ctx.isAmoled())
-            R.color.neptune_popup_button_amoled else R.color.neptune_popup_button)
-        val neutralText = ContextCompat.getColor(ctx, R.color.neptune_popup_text)
+        val neutral = MaterialColors.getColor(ctx, R.attr.neptunePopupButton,
+            ContextCompat.getColor(ctx, if (night && ctx.isAmoled())
+                R.color.neptune_popup_button_amoled else R.color.neptune_popup_button))
+        val neutralText = MaterialColors.getColor(ctx, R.attr.neptunePopupText,
+            ContextCompat.getColor(ctx, R.color.neptune_popup_text))
         val selectedBg = MaterialColors.getColor(chipGroup,
             com.google.android.material.R.attr.colorPrimaryContainer, neutral)
         val selectedText = MaterialColors.getColor(chipGroup,
