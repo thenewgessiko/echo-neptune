@@ -19,6 +19,7 @@ import androidx.activity.BackEventCompat
 import androidx.activity.ComponentDialog
 import androidx.activity.OnBackPressedCallback
 import androidx.core.content.ContextCompat
+import com.google.android.material.color.MaterialColors
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -135,8 +136,9 @@ abstract class NeptuneAnchoredDialogFragment : DialogFragment() {
                 val night = (ctx.resources.configuration.uiMode and
                     android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
                     android.content.res.Configuration.UI_MODE_NIGHT_YES
-                setColor(ContextCompat.getColor(ctx, if (night && ctx.isAmoled())
-                    R.color.neptune_popup_surface_amoled else R.color.neptune_popup_surface))
+                val fallback = ContextCompat.getColor(ctx, if (night && ctx.isAmoled())
+                    R.color.neptune_popup_surface_amoled else R.color.neptune_popup_surface)
+                setColor(MaterialColors.getColor(ctx, R.attr.neptunePopupSurface, fallback))
                 cornerRadius = 24 * density
             }
             clipToOutline = true
