@@ -461,7 +461,7 @@ class UiViewModel(
             original: NavigationBarView
         ) {
             val parent = original.parent as CoordinatorLayout
-            val titles = ui.navIds.map { original.menu.findItem(it).title.orEmpty() }
+            val titles: List<CharSequence> = ui.navIds.map { id -> original.menu.findItem(id)?.title ?: "" }
             val floating = NeptuneFloatingNavigationView(this, titles, ui.navIds, ui.navigation.value) { index, source ->
                 if (ui.navigation.value == index) emit(ui.navigationReselected, index)
                 else {
