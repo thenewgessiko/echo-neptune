@@ -1,6 +1,7 @@
 package dev.brahmkshatriya.echo.ui.extensions.login
 
 import android.os.Bundle
+import dev.brahmkshatriya.echo.utils.ui.NeptunePageMotion
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -52,10 +53,11 @@ class LoginUserListBottomSheet : BottomSheetDialogFragment() {
             }
 
             binding.addAccount.setOnClickListener {
+                val origin = NeptunePageMotion.captureActivation(it)
                 dismiss()
                 requireActivity().openFragment<LoginFragment>(
-                    null,
-                    LoginFragment.getBundle(ext.id, ext.name, ext.type)
+                    bundle = LoginFragment.getBundle(ext.id, ext.name, ext.type),
+                    activation = origin
                 )
             }
 
