@@ -8,6 +8,11 @@ import dev.brahmkshatriya.echo.playback.MediaItemUtils.extensionId
 import dev.brahmkshatriya.echo.common.models.Track
 import android.graphics.drawable.Drawable
 import android.view.View
+import android.view.Gravity
+import android.view.ViewGroup
+import androidx.coordinatorlayout.widget.CoordinatorLayout
+import dev.brahmkshatriya.echo.ui.main.NeptuneFloatingNavigationView
+import dev.brahmkshatriya.echo.utils.ui.NeptunePageMotion
 import android.view.ViewGroup.MarginLayoutParams
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
@@ -102,6 +107,9 @@ class UiViewModel(
     }
     val selectedSettingsTab = MutableStateFlow(0)
     val navigationReselected = MutableSharedFlow<Int>()
+    private var navActivation: Pair<Int, FloatArray>? = null
+    internal fun consumeNavActivation(index: Int): FloatArray? =
+        navActivation.also { navActivation = null }?.takeIf { it.first == index }?.second
     val navIds = listOf(
         R.id.homeFragment,
         R.id.searchFragment,
@@ -363,33 +371,22 @@ class UiViewModel(
         }
 
         const val NAVBAR_GRADIENT = "navbar_gradient"
+        const val FLOATING_NAV = "neptune_floating_nav"
         fun MainActivity.setupNavBarAndInsets(
             uiViewModel: UiViewModel,
             root: View,
             navView: NavigationBarView
         ) {
             val isRail = navView is NavigationRailView
+            if (!isRail && getSettings().getBoolean(FLOATING_NAV, true)) {
+                setupFloatingNavigation(uiViewModel, root, navView)
+                return
+            }
             ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
                 uiViewModel.setSystemInsets(this, insets)
                 val navBarSize = uiViewModel.systemInsets.value.bottom
                 val full = getSettings().getBoolean(NAVBAR_GRADIENT, false)
-                if (!isRail && getSettings().getBoolean("neptune_floating_nav", false)) {
-                    val bg = MaterialColors.getColor(navView, R.attr.navBackground)
-                    val shape = android.graphics.drawable.GradientDrawable().apply {
-                        cornerRadius = 25.dpToPx(navView.context).toFloat()
-                        colors = if (full) intArrayOf(androidx.core.graphics.ColorUtils.setAlphaComponent(bg, 228), bg)
-                            else intArrayOf(bg, bg)
-                        orientation = android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM
-                    }
-                    val side = 9.dpToPx(navView.context)
-                    val startPadding = navView.paddingStart
-                    val topPadding = navView.paddingTop
-                    val endPadding = navView.paddingEnd
-                    val bottomPadding = navView.paddingBottom
-                    navView.backgroundTintList = null
-                    navView.background = android.graphics.drawable.InsetDrawable(shape, side, 0, side, navBarSize)
-                    navView.setPaddingRelative(startPadding, topPadding, endPadding, bottomPadding)
-                } else GradientDrawable.applyNav(navView, isRail, navBarSize, !full)
+                GradientDrawable.applyNav(navView, isRail, navBarSize, !full)
                 insets
             }
 
@@ -456,6 +453,46 @@ class UiViewModel(
                     }
                 }
             }
+        }
+
+        private fun MainActivity.setupFloatingNavigation(
+            ui: UiViewModel,
+            root: View,
+            original: NavigationBarView
+        ) {
+            val parent = original.parent as CoordinatorLayout
+            val titles = ui.navIds.map { original.menu.findItem(it).title.orEmpty() }
+            val floating = NeptuneFloatingNavigationView(this, titles, ui.navIds, ui.navigation.value) { index, source ->
+                if (ui.navigation.value == index) emit(ui.navigationReselected, index)
+                else {
+                    ui.navActivation = NeptunePageMotion.captureActivation(source)?.let { index to it }
+                    ui.navigation.value = index
+                }
+            }
+            original.visibility = View.GONE
+            parent.addView(floating, parent.indexOfChild(original) + 1,
+                CoordinatorLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    resources.getDimensionPixelSize(R.dimen.nav_height)).apply { gravity = Gravity.BOTTOM })
+            ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+                ui.setSystemInsets(this, insets)
+                val system = ui.systemInsets.value
+                floating.applyInsets(system.start, system.end, system.bottom,
+                    getSettings().getBoolean(NAVBAR_GRADIENT, false))
+                insets
+            }
+            fun updatePage(animate: Boolean) {
+                val current = supportFragmentManager.findFragmentById(R.id.navHostFragment)
+                val main = current == null || current is MainFragment
+                ui.isMainFragment.value = main
+                ui.setNavInsets(ui.setPlayerNavViewInsets(this, main, false))
+                floating.setPageVisible(main, animate)
+            }
+            floating.setSheetOffset(if (ui.playerSheetState.value == STATE_EXPANDED) 1f else ui.playerSheetOffset.value)
+            updatePage(false)
+            supportFragmentManager.addOnBackStackChangedListener { updatePage(true) }
+            observe(ui.navigation) { floating.select(it) }
+            observe(ui.playerSheetOffset) { floating.setSheetOffset(it) }
+            ViewCompat.requestApplyInsets(root)
         }
 
         fun isFinalState(state: Int): Boolean {
