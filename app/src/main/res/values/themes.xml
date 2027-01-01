@@ -20,6 +20,10 @@
 
         <item name="echoBackground">?colorSurface</item>
         <item name="navBackground">?colorSurfaceContainer</item>
+        <item name="neptunePopupSurface">@color/neptune_popup_surface</item>
+        <item name="neptunePopupButton">@color/neptune_popup_button</item>
+        <item name="neptunePopupText">@color/neptune_popup_text</item>
+        <item name="neptuneQualityCard">@color/neptune_quality_card</item>
 
         <item name="itemCoverSize">156dp</item>
         <item name="itemCorner">16dp</item>
@@ -33,6 +37,8 @@
     <style name="Amoled" parent="Default">
         <item name="echoBackground">@color/amoled_bg</item>
         <item name="navBackground">?colorSurfaceContainerLowest</item>
+        <item name="neptunePopupSurface">@color/neptune_popup_surface_amoled</item>
+        <item name="neptunePopupButton">@color/neptune_popup_button_amoled</item>
     </style>
 
     <style name="BigCover" parent="Default">
@@ -41,5 +47,18 @@
 
     <style name="AmoledBigCover" parent="Amoled">
         <item name="itemCoverSize">180dp</item>
+    </style>
+    <!-- Apply after DynamicColors, only when Monet is requested. Dialog and
+         popup contexts inherit the same roles as the activity. -->
+    <style name="NeptuneMonetSurfaces" parent="">
+        <item name="neptunePopupSurface">?attr/colorSurfaceContainer</item>
+        <item name="neptunePopupButton">?attr/colorSurfaceContainerHigh</item>
+        <item name="neptunePopupText">?attr/colorOnSurface</item>
+        <item name="neptuneQualityCard">?attr/colorSurfaceContainerHigh</item>
+    </style>
+    <style name="NeptuneMonetSurfacesAmoled" parent="NeptuneMonetSurfaces">
+        <item name="neptunePopupSurface">?attr/colorSurfaceContainerLowest</item>
+        <item name="neptunePopupButton">?attr/colorSurfaceContainerLow</item>
+        <item name="neptuneQualityCard">?attr/colorSurfaceContainerLow</item>
     </style>
 </resources>

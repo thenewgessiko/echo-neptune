@@ -3,33 +3,25 @@ package dev.brahmkshatriya.echo.utils.ui.scrolling
 import androidx.paging.PagingDataAdapter
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
-import dev.brahmkshatriya.echo.utils.ui.AnimationUtils.applyTranslationYAnimation
 
 abstract class ScrollAnimPagingAdapter<T : Any, VH : ScrollAnimViewHolder>(
     diffCallback: DiffUtil.ItemCallback<T>
 ) : PagingDataAdapter<T, VH>(diffCallback) {
 
     override fun onBindViewHolder(holder: VH, position: Int) {
-        holder.itemView.applyTranslationYAnimation(scrollY)
+        // Entry motion starts on attachment, never on a data rebind.
     }
 
+    private val entryMotion = ScrollEntryMotion(this)
     var recyclerView: RecyclerView? = null
     override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
         this.recyclerView = recyclerView
-        recyclerView.addOnScrollListener(scrollListener)
+        entryMotion.attach(recyclerView)
     }
 
     override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
-        recyclerView.removeOnScrollListener(scrollListener)
+        entryMotion.detach(recyclerView)
         this.recyclerView = null
-    }
-
-    var scrollY: Int = 0
-    val scrollListener = object : RecyclerView.OnScrollListener() {
-        override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-            scrollY = dy
-            onEachViewHolder { scrollAmount = dy }
-        }
     }
 
     @Suppress("UNCHECKED_CAST")

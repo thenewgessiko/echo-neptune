@@ -6,7 +6,7 @@
     <string name="neptune_resume_mute">Riprendi al ripristino del volume</string>
     <string name="neptune_resume_mute_summary">Riprendi soltanto la riproduzione messa in pausa per il volume a zero.</string>
     <string name="neptune_float_nav">Barra di navigazione flottante</string>
-    <string name="neptune_float_nav_summary">Usa una superficie arrotondata flottante in verticale.</string>
+    <string name="neptune_float_nav_summary">Mostra la barra flottante in verticale con il nome accanto all’icona selezionata. Disattiva per ripristinare la barra classica.</string>
     <string name="neptune_timeline_style">Stile timeline</string>
     <string name="neptune_timeline_style_summary">Scegli la timeline del lettore esteso. Il miniplayer mantiene il bordo ondulato.</string>
     <string name="neptune_timeline_default">Standard</string>

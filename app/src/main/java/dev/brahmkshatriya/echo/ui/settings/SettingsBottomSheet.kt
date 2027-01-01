@@ -1,6 +1,7 @@
 package dev.brahmkshatriya.echo.ui.settings
 
 import android.os.Build.BRAND
+import dev.brahmkshatriya.echo.utils.ui.NeptunePageMotion
 import android.os.Build.DEVICE
 import android.os.Build.VERSION.CODENAME
 import android.os.Build.VERSION.RELEASE
@@ -63,19 +64,23 @@ class SettingsBottomSheet : NeptuneAnchoredDialogFragment() {
         }
 
         binding.player.setOnClickListener {
-            dismissThen { requireActivity().openFragment<SettingsPlayerFragment>() }
+            val origin = NeptunePageMotion.captureActivation(it)
+            dismissThen { requireActivity().openFragment<SettingsPlayerFragment>(activation = origin) }
         }
 
         binding.lookAndFeel.setOnClickListener {
-            dismissThen { requireActivity().openFragment<SettingsLookFragment>() }
+            val origin = NeptunePageMotion.captureActivation(it)
+            dismissThen { requireActivity().openFragment<SettingsLookFragment>(activation = origin) }
         }
 
         binding.other.setOnClickListener {
-            dismissThen { requireActivity().openFragment<SettingsOtherFragment>() }
+            val origin = NeptunePageMotion.captureActivation(it)
+            dismissThen { requireActivity().openFragment<SettingsOtherFragment>(activation = origin) }
         }
 
         binding.downloads.setOnClickListener {
-            dismissThen { requireActivity().openFragment<DownloadFragment>() }
+            val origin = NeptunePageMotion.captureActivation(it)
+            dismissThen { requireActivity().openFragment<DownloadFragment>(activation = origin) }
         }
 
         observe(downloadVM.downloadExtensions) { extensions ->
@@ -83,16 +88,18 @@ class SettingsBottomSheet : NeptuneAnchoredDialogFragment() {
             binding.downloadSettings.isEnabled = extension != null
             binding.downloadSettings.setOnClickListener {
                 extension ?: return@setOnClickListener
+                val origin = NeptunePageMotion.captureActivation(it)
                 dismissThen {
                     requireActivity().openFragment<ExtensionInfoFragment>(
-                        null, ExtensionInfoFragment.getBundle(extension)
+                        bundle = ExtensionInfoFragment.getBundle(extension), activation = origin
                     )
                 }
             }
         }
 
         binding.manageExtension.setOnClickListener {
-            dismissThen { requireActivity().openFragment<ManageExtensionsFragment>() }
+            val origin = NeptunePageMotion.captureActivation(it)
+            dismissThen { requireActivity().openFragment<ManageExtensionsFragment>(activation = origin) }
         }
 
         binding.addExtension.setOnClickListener {
@@ -182,9 +189,10 @@ class SettingsBottomSheet : NeptuneAnchoredDialogFragment() {
             viewModel.currentExtension.value = ext
             binding.currentExtensionSettings.setOnClickListener {
                 ext ?: return@setOnClickListener
+                val origin = NeptunePageMotion.captureActivation(it)
                 dismissThen {
                     requireActivity().openFragment<ExtensionInfoFragment>(
-                        null, ExtensionInfoFragment.getBundle(ext)
+                        bundle = ExtensionInfoFragment.getBundle(ext), activation = origin
                     )
                 }
             }
@@ -197,12 +205,13 @@ class SettingsBottomSheet : NeptuneAnchoredDialogFragment() {
             }
         }
 
-        binding.currentAccountName.setOnClickListener {
-            dismissThen { LoginUserListBottomSheet().show(parentFragmentManager, null) }
+        fun openAccountSelector(anchor: View) {
+            val manager = parentFragmentManager
+            val selector = LoginUserListBottomSheet.newInstance(anchor)
+            dismissThen { selector.show(manager, null) }
         }
-        binding.accountsCont.setOnClickListener {
-            dismissThen { LoginUserListBottomSheet().show(parentFragmentManager, null) }
-        }
+        binding.currentAccountName.setOnClickListener { openAccountSelector(it) }
+        binding.accountsCont.setOnClickListener { openAccountSelector(it) }
         observe(viewModel.allUsersWithClient) { (ext, isLoginClient, all) ->
             binding.currentExtensionName.run {
                 isVisible = !isLoginClient

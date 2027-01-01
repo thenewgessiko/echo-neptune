@@ -24,7 +24,6 @@ import dev.brahmkshatriya.echo.ui.feed.viewholders.MediaViewHolder.Companion.sub
 import dev.brahmkshatriya.echo.utils.ui.scrolling.ScrollAnimViewHolder
 
 sealed class ShelfViewHolder<T : ShelfType>(view: View) : ScrollAnimViewHolder(view) {
-    var scrollX = 0
     abstract fun bind(index: Int, list: List<T>)
     open fun onCurrentChanged(current: PlayerState.Current?) {}
 

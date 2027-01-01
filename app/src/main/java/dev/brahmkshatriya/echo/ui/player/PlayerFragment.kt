@@ -9,6 +9,11 @@ import android.graphics.drawable.Animatable
 import android.graphics.drawable.AnimatedVectorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import androidx.core.graphics.ColorUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import android.os.Bundle
 import android.text.SpannableString
 import android.text.Spanned
@@ -74,7 +79,6 @@ import dev.brahmkshatriya.echo.ui.player.quality.FormatUtils.selectedAudioLabel
 import dev.brahmkshatriya.echo.ui.player.quality.QualitySelectionBottomSheet
 import dev.brahmkshatriya.echo.utils.ContextUtils.getSettings
 import dev.brahmkshatriya.echo.utils.ContextUtils.observe
-import dev.brahmkshatriya.echo.utils.image.ImageUtils.loadBlurred
 import dev.brahmkshatriya.echo.utils.ui.AutoClearedValue.Companion.autoClearedNullable
 import dev.brahmkshatriya.echo.utils.ui.CheckBoxListener
 import dev.brahmkshatriya.echo.utils.ui.SimpleItemSpan
@@ -162,6 +166,36 @@ class PlayerFragment : Fragment() {
     }
 
     private var backgroundMotion: NeptuneBackgroundMotion? = null
+    private var backdropRunning: Boolean? = null
+
+    private fun updateBackdropMotion(forcePause: Boolean = false) {
+        val image = binding?.bgImage ?: return
+        val active = !forcePause && isResumed &&
+            uiViewModel.playerSheetState.value == STATE_EXPANDED &&
+            image.isVisible && image.motionEnabled() && image.context.showBackground()
+        if (backdropRunning != active) {
+            backdropRunning = active
+            if (active) image.resume() else image.pause()
+        }
+        // The separate, muted looping video is decorative. Never pause the
+        // main MediaController or touch playback/queue state.
+        backgroundPlayer?.let { video ->
+            val play = !forcePause && isResumed &&
+                uiViewModel.playerSheetState.value == STATE_EXPANDED
+            if (video.playWhenReady != play) video.playWhenReady = play
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        backdropRunning = null
+        updateBackdropMotion()
+    }
+
+    override fun onPause() {
+        updateBackdropMotion(forcePause = true)
+        super.onPause()
+    }
 
     private fun configureCollapsing(binding: FragmentPlayerBinding) {
         binding.playerCollapsedContainer.root.clipToOutline = true
@@ -217,20 +251,24 @@ class PlayerFragment : Fragment() {
                     Triple(-collapsedTopPadding, offset, offset)
                 }
             }
-            val collapsedInv = 1 - collapsedOffset
+            fun smooth(value: Float): Float {
+                val p = value.coerceIn(0f, 1f)
+                return p * p * (3f - 2f * p)
+            }
+            val collapsedInv = 1 - collapsedOffset.coerceIn(0f, 1f)
             binding.viewPager.isUserInputEnabled = offset < .01f
             binding.playerCollapsedContainer.root.run {
                 if (collapsedOffset < .99f) resetSlide()
                 translationY = collapsedY - collapseHeight * collapsedInv * 2
-                alpha = collapsedOffset * 2
+                alpha = smooth((collapsedOffset - .32f) / .68f)
                 isVisible = collapsedOffset > 0f
                 translationZ = 2f * collapsedOffset
             }
             binding.bgCollapsed.run {
                 translationY = collapsedY - collapseHeight * collapsedInv * 2
-                alpha = min(1f, collapsedOffset * 2)
+                alpha = smooth((collapsedOffset - .15f) / .85f)
             }
-            val alphaInv = 1 - min(1f, offset * 3)
+            val alphaInv = 1 - smooth(offset / .68f)
             binding.expandedToolbar.root.run {
                 translationY = collapseHeight * offset * 2
                 alpha = alphaInv
@@ -293,6 +331,7 @@ class PlayerFragment : Fragment() {
         }
 
         observe(uiViewModel.playerSheetState) {
+            updateBackdropMotion()
             updateCollapsed()
             if (isFinalState(it)) adapter.playerSheetStateUpdated()
             if (it != STATE_EXPANDED) restoreOnCollapse()
@@ -483,10 +522,12 @@ class PlayerFragment : Fragment() {
                 playPauseContainer.contentDescription = if (loading) getString(R.string.loading) else null
                 trackPlayPause.isEnabled = !loading
                 bloom.loading(loading, viewPager.motionEnabled()) { amount ->
-                    val scale = (1f - amount).coerceAtLeast(.001f)
+                    val reveal = (1f - amount / .48f).coerceIn(0f, 1f)
+                    val scale = .68f + reveal * .32f
                     trackPlayPause.scaleX = scale
                     trackPlayPause.scaleY = scale
-                    trackPlayPause.isVisible = amount < .995f
+                    trackPlayPause.alpha = reveal
+                    trackPlayPause.isVisible = reveal > .001f
                 }
             }
             binding.playerCollapsedContainer.run { miniReveal.swapLoading(collapsedPlayingIndicator, loading) }
@@ -502,7 +543,8 @@ class PlayerFragment : Fragment() {
                 wave.buffered = buff.toFloat() / seekBar.valueTo
                 if (!seekBar.isPressed) {
                     seekBar.value = max(0f, min(curr.toFloat(), seekBar.valueTo))
-                    trackCurrentTime.text = curr.toTimeString()
+                    val time = curr.toTimeString()
+                    if (trackCurrentTime.text != time) trackCurrentTime.text = time
                 }
             }
         }
@@ -550,14 +592,19 @@ class PlayerFragment : Fragment() {
             )
         }
 
+        var lastRepeatMode = viewModel.repeatMode.value
         binding.playerControls.trackRepeat.icon =
-            drawables[repeatModes.indexOf(viewModel.repeatMode.value)]
+            drawables[repeatModes.indexOf(lastRepeatMode).coerceAtLeast(0)]
 
         fun changeRepeatDrawable(repeatMode: Int) = binding.playerControls.trackRepeat.run {
-            val index = repeatModes.indexOf(repeatMode)
+            val index = repeatModes.indexOf(repeatMode).coerceAtLeast(0)
+            val oldIndex = repeatModes.indexOf(lastRepeatMode).coerceAtLeast(0)
+            val animate = motionEnabled() && lastRepeatMode != repeatMode && (oldIndex + 1) % repeatModes.size == index
+            lastRepeatMode = repeatMode
             isSelected = repeatMode != REPEAT_MODE_OFF
-            icon = animatedVectorDrawables[index]
-            (icon as Animatable).start()
+            (icon as? Animatable)?.stop()
+            icon = if (animate) animatedVectorDrawables[index] else drawables[index]
+            if (animate) (icon as? Animatable)?.start()
         }
 
         binding.playerControls.run {
@@ -576,13 +623,13 @@ class PlayerFragment : Fragment() {
 
             trackNext.setOnClickListener {
                 viewModel.next()
-                (trackNext.icon as Animatable).start()
+                if (trackNext.motionEnabled()) (trackNext.icon as? Animatable)?.start()
             }
             observe(viewModel.nextEnabled) { trackNext.isEnabled = it }
 
             trackPrevious.setOnClickListener {
                 viewModel.previous()
-                (trackPrevious.icon as Animatable).start()
+                if (trackPrevious.motionEnabled()) (trackPrevious.icon as? Animatable)?.start()
             }
             observe(viewModel.previousEnabled) { trackPrevious.isEnabled = it }
 
@@ -591,6 +638,7 @@ class PlayerFragment : Fragment() {
             observe(viewModel.shuffleMode) {
                 shuffleListener.enabled = false
                 trackShuffle.isChecked = it
+                if (!trackShuffle.motionEnabled()) trackShuffle.jumpDrawablesToCurrentState()
                 shuffleListener.enabled = true
             }
 
@@ -629,10 +677,34 @@ class PlayerFragment : Fragment() {
     private val miniLikeListener = CheckBoxListener { viewModel.likeCurrent(it) }
 
     private var paletteMotion: android.animation.ValueAnimator? = null
+    private var paletteRequest: Job? = null
+    private var artworkBackdrop: NeptuneArtworkBackdrop? = null
+    private var lastAnimatedMedia: String? = null
+
+    override fun onStop() {
+        // Settle finite UI work once; never keep an interpolating palette in background.
+        paletteMotion?.end()
+        paletteMotion = null
+        artworkBackdrop?.settle()
+        super.onStop()
+    }
 
     override fun onDestroyView() {
+        updateBackdropMotion(forcePause = true)
+        backdropRunning = null
+        binding?.playerView?.player = null
+        backgroundPlayer?.release()
+        backgroundPlayer = null
+        oldBg = null
         paletteMotion?.cancel()
         paletteMotion = null
+        paletteRequest?.cancel()
+        paletteRequest = null
+        artworkBackdrop?.dispose()
+        artworkBackdrop = null
+        adapter.currentDrawableListener = null
+        uiViewModel.playerVisualColors.value = null
+        lastAnimatedMedia = null
         backgroundMotion?.dispose()
         backgroundMotion = null
         activity?.hideSystemUi(false)
@@ -641,81 +713,100 @@ class PlayerFragment : Fragment() {
 
     private fun configureColors() {
         val context = requireContext()
+        val binding = binding ?: return
         val monet = context.isMaterialYouEnabled()
-        fun colorsFor(drawable: Drawable?): PlayerColors? = when {
-            monet -> context.defaultPlayerColors()
-            context.isDynamic() -> context.getColorsFrom(drawable?.toBitmap())
-            else -> null
+        val dynamic = !monet && context.isDynamic()
+        val backdrop = NeptuneArtworkBackdrop(binding.bgImage)
+        artworkBackdrop = backdrop
+
+        fun shape(view: View, radius: Int): GradientDrawable {
+            // Own this shape directly; applying a translucent tint over an
+            // already translucent ripple multiplies its alpha on some OEMs.
+            val result = GradientDrawable().apply { cornerRadius = radius.dpToPx(context).toFloat() }
+            view.backgroundTintList = null
+            view.background = result
+            return result
         }
-        // Re-seed colors after a theme change even when the current cover is unchanged.
-        uiViewModel.playerColors.value = colorsFor(uiViewModel.playerDrawable.value)
-        observe(viewModel.playerState.current) { adapter.onCurrentUpdated() }
-        var last: Drawable? = null
-        adapter.currentDrawableListener = { drawable ->
-            if (last != drawable) {
-                last = drawable
-                uiViewModel.playerDrawable.value = drawable
-                uiViewModel.playerColors.value = colorsFor(drawable)
-                if (context.showBackground()) binding?.bgImage?.loadBlurred(drawable, 12f)
-                else binding?.bgImage?.setImageDrawable(null)
+        val qualityShape = shape(binding.playerControls.trackSubtitle, 24)
+        val timelineShape = shape(binding.playerControls.neptuneTimeline, 22)
+        val headingShape = shape(binding.expandedToolbar.heading, 24)
+        val headerSurfaces = listOf(binding.expandedToolbar.collapsePlayer,
+            binding.expandedToolbar.playerOptions).map { button ->
+            button.backgroundTintList = null
+            button.supportBackgroundTintList = null
+            val fill = GradientDrawable().apply { this.shape = GradientDrawable.OVAL }
+            val mask = GradientDrawable().apply {
+                this.shape = GradientDrawable.OVAL
+                setColor(Color.WHITE)
             }
+            val ripple = RippleDrawable(ColorStateList.valueOf(Color.TRANSPARENT), fill, mask)
+            button.background = ripple
+            fill to ripple
         }
-        observe(uiViewModel.playerColors) {
-            if (!monet && context.isPlayerColor() && context.isDynamic()) {
-                if (uiViewModel.currentAppColor != viewModel.playerState.current.value?.track?.id) {
-                    uiViewModel.currentAppColor =
-                        viewModel.playerState.current.value?.track?.id
-                    requireActivity().recreate()
-                    return@observe
+
+        fun requestColors(drawable: Drawable?) {
+            paletteRequest?.cancel()
+            if (!dynamic || drawable == null) {
+                uiViewModel.playerColors.value = if (monet) context.defaultPlayerColors() else null
+                return
+            }
+            // Draw only a tiny sample on the main thread. Palette extraction
+            // runs off-main and the old displayed palette stays in place.
+            val sample = runCatching { drawable.toBitmap(96, 96) }.getOrNull()
+            val mediaId = viewModel.playerState.current.value?.mediaItem?.mediaId
+            paletteRequest = viewLifecycleOwner.lifecycleScope.launch {
+                val result = withContext(Dispatchers.Default) {
+                    runCatching { context.getColorsFrom(sample) }.getOrNull()
+                }
+                if (this@PlayerFragment.binding === binding &&
+                    viewModel.playerState.current.value?.mediaItem?.mediaId == mediaId) {
+                    uiViewModel.playerColors.value = result
                 }
             }
-            val colors = context.resolvePlayerColors(it)
-            val binding = binding!!
+        }
+
+        // Re-seed from the current theme on recreation, not the last rendered
+        // frame from the previous Activity. An artwork update may then retarget.
+        uiViewModel.playerVisualColors.value = null
+        uiViewModel.playerColors.value = if (monet) context.defaultPlayerColors() else null
+        var last: Drawable? = uiViewModel.playerDrawable.value
+            .takeIf { viewModel.playerState.current.value != null }
+        uiViewModel.playerDrawable.value = last
+        requestColors(last)
+        backdrop.submit(if (context.showBackground()) last else null)
+        viewLifecycleOwner.observe(viewModel.playerState.current) { adapter.onCurrentUpdated() }
+        adapter.currentDrawableListener = { drawable ->
+            if (this@PlayerFragment.binding === binding && last !== drawable) {
+                last = drawable
+                uiViewModel.playerDrawable.value = drawable
+                requestColors(drawable)
+                backdrop.submit(if (context.showBackground()) drawable else null)
+            }
+        }
+
+        var renderedColors: PlayerColors? = null
+        fun render(colors: PlayerColors) {
+            if (this@PlayerFragment.binding !== binding || renderedColors == colors) return
+            renderedColors = colors
+            uiViewModel.playerVisualColors.value = colors
             adapter.onColorsUpdated()
 
             binding.run {
-                val color = if (!monet && !context.isAmoled() && context.isDynamic()) colors.accent else colors.background
-                // Recoloring the artwork blur is optional; a renderer/theme
-                // failure must not stop player creation or trap app startup.
-                if (monet) {
-                    runCatching { bgImage.colorFilter = colors.materialYouBlurFilter() }
-                        .onFailure {
-                            android.util.Log.w("NeptuneMonet", "Blur tint unavailable; keeping artwork blur", it)
-                            runCatching { bgImage.clearColorFilter() }
-                        }
-                } else bgImage.clearColorFilter()
-                val previous = bgCollapsed.backgroundTintList?.defaultColor ?: colors.background
-                val oldRoot = (root.background as? android.graphics.drawable.ColorDrawable)?.color ?: color
-                paletteMotion?.cancel()
-                fun tint(fraction: Float) {
-                    root.setBackgroundColor(androidx.core.graphics.ColorUtils.blendARGB(oldRoot, color, fraction))
-                    val state = ColorStateList.valueOf(androidx.core.graphics.ColorUtils.blendARGB(
-                        previous, colors.background, fraction))
-                    bgGradient.imageTintList = state
-                    bgCollapsed.backgroundTintList = state
-                }
-                if (root.motionEnabled() && previous != colors.background) {
-                    paletteMotion = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-                        duration = root.context.motionMs(320)
-                        addUpdateListener { tint(it.animatedFraction) }
-                        start()
-                    }
-                } else tint(1f)
+                val color = if (dynamic && !context.isAmoled()) colors.accent else colors.background
+                root.setBackgroundColor(color)
+                val state = ColorStateList.valueOf(colors.background)
+                bgGradient.imageTintList = state
+                bgCollapsed.backgroundTintList = state
                 expandedToolbar.run {
                     heading.setTextColor(colors.onBackground)
                     originLabel.setTextColor(colors.onBackground)
                     collapsePlayer.imageTintList = ColorStateList.valueOf(colors.onBackground)
                     playerOptions.imageTintList = ColorStateList.valueOf(colors.onBackground)
-                    if (monet) {
-                        // Tint existing shapes; never inspect a ripple's internal
-                        // layers, which can differ on OEM themes.
-                        runCatching {
-                            heading.backgroundTintList = ColorStateList.valueOf(colors.background)
-                            val neutral = androidx.core.graphics.ColorUtils.setAlphaComponent(colors.onBackground, 33)
-                            listOf(collapsePlayer, playerOptions).forEach {
-                                it.backgroundTintList = ColorStateList.valueOf(neutral)
-                            }
-                        }.onFailure { android.util.Log.w("NeptuneMonet", "Header tint unavailable", it) }
+                    headingShape.setColor(ColorUtils.setAlphaComponent(colors.background, 96))
+                    headerSurfaces.forEach { (fill, ripple) ->
+                        fill.setColor(ColorUtils.setAlphaComponent(colors.onBackground, 33))
+                        ripple.setColor(ColorStateList.valueOf(
+                            ColorUtils.setAlphaComponent(colors.onBackground, 44)))
                     }
                 }
             }
@@ -726,19 +817,19 @@ class PlayerFragment : Fragment() {
                 val foreground = ColorStateList.valueOf(colors.onBackground)
                 miniClose.iconTint = foreground
                 miniClose.backgroundTintList = ColorStateList.valueOf(
-                    androidx.core.graphics.ColorUtils.setAlphaComponent(colors.onBackground, 28))
+                    ColorUtils.setAlphaComponent(colors.onBackground, 28))
                 miniHeart.buttonTintList = ColorStateList(
                     arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
                     intArrayOf(colors.onAccent, colors.onBackground))
                 miniHeart.backgroundTintList = ColorStateList(
                     arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                    intArrayOf(colors.accent, androidx.core.graphics.ColorUtils.setAlphaComponent(colors.onBackground, 28)))
+                    intArrayOf(colors.accent, ColorUtils.setAlphaComponent(colors.onBackground, 28)))
             }
 
             binding.playerControls.run {
                 wave.accent = colors.accent
                 bloom.accent = colors.accent
-                val neutral = androidx.core.graphics.ColorUtils.setAlphaComponent(colors.onBackground, 33)
+                val neutral = ColorUtils.setAlphaComponent(colors.onBackground, 33)
                 fun states(state: Int, active: Int, idle: Int) = ColorStateList(
                     arrayOf(intArrayOf(state), intArrayOf()), intArrayOf(active, idle)
                 )
@@ -751,25 +842,21 @@ class PlayerFragment : Fragment() {
                 listOf(trackPrevious, trackNext).forEach {
                     it.backgroundTintList = ColorStateList.valueOf(neutral)
                     it.iconTint = states(android.R.attr.state_enabled, colors.onBackground,
-                        androidx.core.graphics.ColorUtils.setAlphaComponent(colors.onBackground, 105))
+                        ColorUtils.setAlphaComponent(colors.onBackground, 105))
                 }
                 trackPlayPause.buttonTintList = ColorStateList.valueOf(colors.onAccent)
                 seekBar.thumbTintList = ColorStateList.valueOf(colors.accent)
                 trackSubtitle.setTextColor(colors.onBackground)
                 trackSubtitle.compoundDrawableTintList = ColorStateList.valueOf(colors.onBackground)
-                if (monet) {
-                    runCatching {
-                        neptuneTimeline.backgroundTintList = ColorStateList.valueOf(colors.background)
-                        (trackSubtitle.background?.mutate() as? GradientDrawable)?.apply {
-                            setColor(colors.background)
-                            setStroke(1.dpToPx(context),
-                                androidx.core.graphics.ColorUtils.setAlphaComponent(colors.onBackground, 64))
-                        }
-                    }.onFailure { android.util.Log.w("NeptuneMonet", "Timeline tint unavailable", it) }
-                }
+                // Both themes use exactly the same glass treatment: the
+                // foreground color supplies only a low-alpha fill and stroke.
+                qualityShape.setColor(ColorUtils.setAlphaComponent(colors.onBackground, 21))
+                qualityShape.setStroke(1.dpToPx(context),
+                    ColorUtils.setAlphaComponent(colors.onBackground, 56))
+                timelineShape.setColor(ColorUtils.setAlphaComponent(colors.background, 71))
                 trackHeart.backgroundTintList = ColorStateList(
                     arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                    intArrayOf(colors.accent, androidx.core.graphics.ColorUtils.setAlphaComponent(colors.onBackground, 32))
+                    intArrayOf(colors.accent, ColorUtils.setAlphaComponent(colors.onBackground, 32))
                 )
                 trackHeart.buttonTintList = ColorStateList(
                     arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
@@ -781,11 +868,45 @@ class PlayerFragment : Fragment() {
                 trackArtist.setTextColor(colors.onBackground)
             }
         }
+
+        // The wallpaper palette itself is never replaced by artwork colors.
+        // Set the filter once per themed view; only the texture changes in Monet.
+        val initial = context.resolvePlayerColors(uiViewModel.playerColors.value)
+        if (monet) runCatching { binding.bgImage.colorFilter = initial.materialYouBlurFilter() }
+            .onFailure { binding.bgImage.clearColorFilter() }
+        else binding.bgImage.clearColorFilter()
+        render(initial)
+        viewLifecycleOwner.observe(uiViewModel.playerColors) { targetColors ->
+            if (this@PlayerFragment.binding !== binding) return@observe
+            if (!monet && targetColors != null && context.isPlayerColor() && dynamic) {
+                val trackId = viewModel.playerState.current.value?.track?.id
+                if (trackId != null && uiViewModel.currentAppColor != trackId) {
+                    uiViewModel.currentAppColor = trackId
+                    requireActivity().recreate()
+                    return@observe
+                }
+            }
+            val target = context.resolvePlayerColors(targetColors)
+            val from = uiViewModel.playerVisualColors.value ?: target
+            paletteMotion?.cancel()
+            paletteMotion = null
+            if (from != target && binding.root.isAttachedToWindow && binding.root.isShown &&
+                binding.root.windowVisibility == View.VISIBLE && isResumed && binding.root.motionEnabled()) {
+                paletteMotion = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = context.motionMs(420L)
+                    interpolator = FluidCurve(.90f)
+                    addUpdateListener { render(from.blendTo(target, it.animatedValue as Float)) }
+                    start()
+                }
+            } else render(target)
+        }
     }
 
     private fun FragmentPlayerBinding.applyCurrent(item: MediaItem) {
         val track = item.track
         val extId = item.extensionId
+        val changed = lastAnimatedMedia != null && lastAnimatedMedia != item.mediaId
+        lastAnimatedMedia = item.mediaId
         playerCollapsedContainer.run {
             if (orbit.tag != item.mediaId) {
                 orbit.positionMs = 0L
@@ -824,7 +945,7 @@ class PlayerFragment : Fragment() {
                 val start = artistNames.indexOf(artist.name)
                 val end = start + artist.name.length
                 val clickableSpan = SimpleItemSpan(trackArtist.context) {
-                    openItem(extId, artist)
+                    openItem(extId, artist, trackArtist)
                 }
                 runCatching {
                     span.setSpan(
@@ -835,6 +956,15 @@ class PlayerFragment : Fragment() {
 
             trackArtist.text = span
             trackArtist.movementMethod = LinkMovementMethod.getInstance()
+            if (changed) listOf(trackTitle, trackArtist).forEach { label ->
+                label.animate().cancel()
+                if (label.motionEnabled() && label.isShown) {
+                    label.alpha = .55f
+                    label.translationY = 5.dpToPx(label.context).toFloat()
+                    label.animate().alpha(1f).translationY(0f).setDuration(label.context.motionMs(340L))
+                        .setInterpolator(FluidCurve(.90f)).start()
+                } else { label.alpha = 1f; label.translationY = 0f }
+            }
             likeListener.enabled = false
             trackHeart.isChecked = item.isLiked
             likeListener.enabled = true
@@ -847,9 +977,9 @@ class PlayerFragment : Fragment() {
         }
     }
 
-    private fun openItem(extension: String, item: EchoMediaItem) {
+    private fun openItem(extension: String, item: EchoMediaItem, source: View) {
         requireActivity().openFragment<MediaFragment>(
-            null, MediaFragment.getBundle(extension, item, false)
+            source, MediaFragment.getBundle(extension, item, false)
         )
     }
 
@@ -867,7 +997,13 @@ class PlayerFragment : Fragment() {
 
     private fun applyVideoVisibility(visible: Boolean) {
         binding?.playerView?.isVisible = visible
-        binding?.bgImage?.isVisible = !visible
+        binding?.bgImage?.let { image ->
+            if (image.isVisible == visible) {
+                image.isVisible = !visible
+                backdropRunning = null
+            }
+        }
+        updateBackdropMotion()
         if (requireContext().isLandscape()) return
         binding?.playerControls?.trackCoverPlaceHolder?.isVisible = visible
         adapter.updatePlayerVisibility(visible)

@@ -115,41 +115,60 @@ object AnimationUtils {
         }
     }
 
+    private class VisibilityMotion(val target: Boolean, var progress: Float) {
+        var animator: ValueAnimator? = null
+    }
+
     fun View.animateVisibility(visible: Boolean, animate: Boolean = true) {
-        val previous = getTag(R.id.neptune_visibility_target) as? Boolean
-        if (previous == visible && motionEnabled() && animate) return
-        val changing = isVisible != visible || previous != null
-        setTag(R.id.neptune_visibility_target, if (changing && motionEnabled() && animate) visible else null)
+        val prior = getTag(R.id.neptune_visibility_target) as? VisibilityMotion
+        val enabled = motionEnabled() && animate
+        if (prior?.target == visible && enabled) return
+        val from = prior?.progress ?: if (isVisible) 1f else 0f
+        val to = if (visible) 1f else 0f
+        // Invalidate the previous owner before cancelling (cancel also calls onEnd).
+        setTag(R.id.neptune_visibility_target, null)
+        prior?.animator?.cancel()
         clearAnimation()
         alpha = 1f
-        if (!changing || !motionEnabled() || !animate) {
+        fun render(progress: Float) {
+            val p = progress.coerceIn(0f, 1f)
+            scaleX = .94f + .06f * p
+            scaleY = scaleX
+            translationY = height * .10f * (1f - p)
+        }
+        fun finish() {
             isVisible = visible
+            scaleX = 1f
+            scaleY = 1f
+            translationY = 0f
+        }
+        if (!enabled || from == to) {
+            finish()
             return
         }
         isVisible = true
-        val start = if (visible) .94f else 1f
-        val end = if (visible) 1f else .94f
-        val distance = if (visible) 0.10f else -0.10f
-        val motion = AnimationSet(true).apply {
-            addAnimation(ScaleAnimation(start, end, start, end,
-                Animation.RELATIVE_TO_SELF, .5f, Animation.RELATIVE_TO_SELF, .5f))
-            addAnimation(TranslateAnimation(Animation.RELATIVE_TO_SELF, 0f, Animation.RELATIVE_TO_SELF, 0f,
-                Animation.RELATIVE_TO_SELF, if (visible) distance else 0f,
-                Animation.RELATIVE_TO_SELF, if (visible) 0f else -distance))
-            duration = context.motionMs(if (visible) 260 else 200)
+        val state = VisibilityMotion(visible, from)
+        setTag(R.id.neptune_visibility_target, state)
+        render(from)
+        val motion = ValueAnimator.ofFloat(from, to).apply {
+            duration = (context.motionMs(if (visible) 260 else 200) *
+                kotlin.math.abs(to - from)).toLong().coerceAtLeast(1L)
             interpolator = FluidCurve()
-            setAnimationListener(object : Animation.AnimationListener {
-                override fun onAnimationStart(animation: Animation) = Unit
-                override fun onAnimationRepeat(animation: Animation) = Unit
-                override fun onAnimationEnd(animation: Animation) {
-                    if (getTag(R.id.neptune_visibility_target) == visible) {
-                        setTag(R.id.neptune_visibility_target, null)
-                        isVisible = visible
-                    }
+            addUpdateListener {
+                if (getTag(R.id.neptune_visibility_target) === state) {
+                    state.progress = (it.animatedValue as Float).coerceIn(0f, 1f)
+                    render(state.progress)
                 }
-            })
+            }
+            doOnEnd {
+                if (getTag(R.id.neptune_visibility_target) === state) {
+                    setTag(R.id.neptune_visibility_target, null)
+                    finish()
+                }
+            }
         }
-        startAnimation(motion)
+        state.animator = motion
+        motion.start()
     }
 
     fun animateTranslation(view: View, old: Int, newHeight: Int) = view.run {
@@ -212,25 +231,41 @@ object AnimationUtils {
         startAnimation(set)
     }
 
-    // Fluid's scroll-entry motion is small and geometric; avoid the former 50%
-    // translation, huge zoom and rotation that made artwork flash or get cropped.
-    fun View.applyTranslationAndScaleAnimation(amount: Int, delay: Long = 0) {
-        if (!animations || !scrollAnimations) return
-        val distance = 8f * resources.displayMetrics.density * amount.sign
-        val travel = TranslateAnimation(distance, 0f, 0f, 0f).apply {
-            duration = context.motionMs(550)
-            startOffset = delay
-        }
-        animatedWithAlpha(delay, travel)
+    // Only the scroll-entry animation owns this tag. It must not outlive a
+    // detached/recycled view, and clearing it must not cancel unrelated motion.
+    fun View.clearScrollEntryAnimation() {
+        val old = getTag(R.id.neptune_scroll_motion) as? Animation
+        setTag(R.id.neptune_scroll_motion, null)
+        if (old != null && animation === old) clearAnimation()
     }
 
-    fun View.applyTranslationYAnimation(amount: Int, delay: Long = 0) {
-        if (!animations || !scrollAnimations) return
+    private fun View.animateScrollEntry(amount: Int, horizontal: Boolean, delay: Long) {
+        clearScrollEntryAnimation()
+        if (amount == 0 || !animations || !scrollAnimations) return
         val distance = 8f * resources.displayMetrics.density * amount.sign
-        val travel = TranslateAnimation(0f, 0f, distance, 0f).apply {
+        val travel = TranslateAnimation(
+            if (horizontal) distance else 0f, 0f,
+            if (horizontal) 0f else distance, 0f
+        ).apply {
             duration = context.motionMs(550)
             startOffset = delay
+            interpolator = FluidCurve()
+            setAnimationListener(object : Animation.AnimationListener {
+                override fun onAnimationStart(animation: Animation) = Unit
+                override fun onAnimationRepeat(animation: Animation) = Unit
+                override fun onAnimationEnd(animation: Animation) {
+                    if (getTag(R.id.neptune_scroll_motion) === animation)
+                        setTag(R.id.neptune_scroll_motion, null)
+                }
+            })
         }
-        animatedWithAlpha(delay, travel)
+        setTag(R.id.neptune_scroll_motion, travel)
+        startAnimation(travel)
     }
+
+    fun View.applyTranslationAndScaleAnimation(amount: Int, delay: Long = 0) =
+        animateScrollEntry(amount, horizontal = true, delay = delay)
+
+    fun View.applyTranslationYAnimation(amount: Int, delay: Long = 0) =
+        animateScrollEntry(amount, horizontal = false, delay = delay)
 }

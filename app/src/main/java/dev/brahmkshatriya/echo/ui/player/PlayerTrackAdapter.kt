@@ -89,10 +89,11 @@ class PlayerTrackAdapter(
                 systemInsets.value.top to if (isLandscape) 0f else moreSheetOffset.value
             else -collapsedPadding to 1 - max(0f, playerSheetOffset.value)
 
-            val inv = 1 - offset
+            val inv = 1 - offset.coerceIn(0f, 1f)
             binding.playerCollapsed.root.run {
                 translationY = collapsedY - size * inv * 2
-                alpha = offset
+                val p = offset.coerceIn(0f, 1f)
+                alpha = p * p * (3f - 2f * p)
             }
             if (offset > .01f) binding.artworkSeek.reset()
             val extraY = if (!isPlayerVisible) 0f else {
@@ -134,13 +135,16 @@ class PlayerTrackAdapter(
 
         fun updateColors() {
             binding.playerCollapsed.run {
-                val colors = context.resolvePlayerColors(uiViewModel.playerColors.value)
+                val colors = uiViewModel.playerVisualColors.value
+                    ?: context.resolvePlayerColors(uiViewModel.playerColors.value)
                 collapsedTrackTitle.setTextColor(colors.onBackground)
                 collapsedTrackArtist.setTextColor(colors.onBackground)
             }
         }
 
         private var coverDrawable: Drawable? = null
+        private var coverReady = false
+        private var boundMediaId: String? = null
         private var coverGeneration = 0L
         private var coverRequest: coil3.request.Disposable? = null
 
@@ -151,31 +155,72 @@ class PlayerTrackAdapter(
             coverGeneration++
             coverRequest?.dispose()
             coverRequest = null
+            coverDrawable = null
+            coverReady = false
+            stopTransientMotion()
+        }
+        fun stopTransientMotion() {
+            listOf(binding.playerTrackCover, binding.playerCollapsed.collapsedTrackTitle,
+                binding.playerCollapsed.collapsedTrackArtist).forEach {
+                it.animate().cancel()
+                it.alpha = 1f
+            }
         }
         fun applyDrawable() {
             val index = bindingAdapterPosition.takeIf { it != RecyclerView.NO_POSITION } ?: return
             val item = getItem(index) ?: return
             val curr = current.value?.mediaItem
-            if (curr != item) return
+            if (curr != item || !coverReady) return
             val drawable = coverDrawable
             currentDrawableListener?.invoke(drawable)
         }
 
         fun bind(item: MediaItem?) {
+            val changed = boundMediaId != null && boundMediaId != item?.mediaId
+            boundMediaId = item?.mediaId
             binding.playerCollapsed.run {
                 collapsedTrackTitle.isSelected = true
                 collapsedTrackTitle.text = item?.track?.title
                 collapsedTrackArtist.text = item?.track?.artists?.joinToString(", ") { it.name }
+                if (changed) listOf(collapsedTrackTitle, collapsedTrackArtist).forEach { label ->
+                    label.animate().cancel()
+                    if (label.motionEnabled() && label.isShown) {
+                        label.alpha = .55f
+                        label.animate().alpha(1f).setDuration(label.context.motionMs(340L))
+                            .setInterpolator(FluidCurve(.90f)).start()
+                    } else label.alpha = 1f
+                }
             }
             releaseCover()
             val generation = coverGeneration
             val old = item?.unloadedCover?.getCachedDrawable(binding.root.context)
+            binding.playerTrackCover.setImageDrawable(old ?: ResourcesCompat.getDrawable(binding.root.resources, R.drawable.art_music, binding.root.context.theme))
+            var initialThumbnail = true
+            val hasArtwork = item?.track?.cover != null
             coverRequest = item?.track?.cover.loadWithThumb(binding.playerTrackCover, old) {
                 if (generation != coverGeneration) return@loadWithThumb
                 val image = it
                     ?: ResourcesCompat.getDrawable(resources, R.drawable.art_music, context.theme)
                 setImageDrawable(image)
-                coverDrawable = it
+                binding.playerTrackCover.run {
+                    if (changed && motionEnabled() && isShown) {
+                        animate().cancel()
+                        alpha = .60f
+                        animate().alpha(1f).setDuration(context.motionMs(340L)).setInterpolator(FluidCurve(.90f)).start()
+                    }
+                }
+                // The synchronous empty thumbnail is not the new track's
+                // palette. Keep the previous backdrop until a real cover or
+                // the terminal result arrives.
+                if (it != null || !initialThumbnail || !hasArtwork) {
+                    coverDrawable = it
+                    coverReady = true
+                    applyDrawable()
+                }
+            }
+            initialThumbnail = false
+            if (coverRequest == null) {
+                coverReady = true
                 applyDrawable()
             }
             updateInsets()
@@ -252,10 +297,10 @@ class PlayerTrackAdapter(
     }
 
     override fun onViewDetachedFromWindow(holder: ViewHolder) {
+        // Detached pages should not request layouts or publish a stale cover.
+        // Keep the in-flight thumbnail for a cached holder, but stop UI motion.
         holder.resetArtworkSeek()
-        holder.updateInsets()
-        holder.updateColors()
-        holder.applyDrawable()
+        holder.stopTransientMotion()
     }
 
     private fun onEachViewHolder(block: ViewHolder.() -> Unit) {
@@ -281,6 +326,7 @@ class PlayerTrackAdapter(
 
     private var isPlayerVisible = false
     fun updatePlayerVisibility(visible: Boolean) {
+        if (visible == isPlayerVisible) return
         isPlayerVisible = visible
         onEachViewHolder { updateInsets() }
     }

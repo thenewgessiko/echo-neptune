@@ -85,6 +85,12 @@ open class MainActivity : AppCompatActivity() {
         DynamicColors.applyToActivityIfAvailable(
             this, applyUiChanges(this, uiViewModel)
         )
+        if (isMaterialYouEnabled()) {
+            theme.applyStyle(
+                if (isAmoled() && isNightMode()) R.style.NeptuneMonetSurfacesAmoled
+                else R.style.NeptuneMonetSurfaces, true
+            )
+        }
 
         supportFragmentManager.registerFragmentLifecycleCallbacks(
             object : androidx.fragment.app.FragmentManager.FragmentLifecycleCallbacks() {

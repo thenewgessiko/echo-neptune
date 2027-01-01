@@ -6,7 +6,7 @@
     <string name="neptune_resume_mute">Resume when volume returns</string>
     <string name="neptune_resume_mute_summary">Resume only playback paused by the zero-volume option.</string>
     <string name="neptune_float_nav">Floating navigation</string>
-    <string name="neptune_float_nav_summary">Use a rounded floating surface in portrait.</string>
+    <string name="neptune_float_nav_summary">Show the floating navigation dock in portrait, with the selected label beside its icon. Turn off to restore the classic bar.</string>
     <string name="neptune_timeline_style">Timeline style</string>
     <string name="neptune_timeline_style_summary">Choose the expanded player timeline. The mini-player keeps its animated artwork border.</string>
     <string name="neptune_timeline_default">Default</string>

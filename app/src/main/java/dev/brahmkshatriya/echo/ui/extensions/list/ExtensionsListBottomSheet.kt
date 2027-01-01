@@ -1,6 +1,7 @@
 package dev.brahmkshatriya.echo.ui.extensions.list
 
 import android.content.res.ColorStateList
+import dev.brahmkshatriya.echo.utils.ui.NeptunePageMotion
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -62,7 +63,8 @@ class ExtensionsListBottomSheet : NeptuneAnchoredDialogFragment() {
         }
 
         binding.manageExtension.setOnClickListener {
-            dismissThen { requireActivity().openFragment<ManageExtensionsFragment>() }
+            val origin = NeptunePageMotion.captureActivation(it)
+            dismissThen { requireActivity().openFragment<ManageExtensionsFragment>(activation = origin) }
         }
 
         val viewModel = when (type) {
@@ -74,9 +76,11 @@ class ExtensionsListBottomSheet : NeptuneAnchoredDialogFragment() {
         binding.topAppBar.setOnMenuItemClickListener {
             val extension =
                 viewModel.currentSelectionFlow.value ?: return@setOnMenuItemClickListener false
+            val origin = NeptunePageMotion.captureActivation(
+                binding.topAppBar.findViewById<View>(it.itemId) ?: binding.topAppBar)
             dismissThen {
                 requireActivity().openFragment<ExtensionInfoFragment>(
-                    null, ExtensionInfoFragment.getBundle(extension)
+                    bundle = ExtensionInfoFragment.getBundle(extension), activation = origin
                 )
             }
             true
@@ -85,9 +89,11 @@ class ExtensionsListBottomSheet : NeptuneAnchoredDialogFragment() {
         val ctx = requireContext()
         val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
-        val neutral = ContextCompat.getColor(ctx, if (night && ctx.isAmoled())
-            R.color.neptune_popup_button_amoled else R.color.neptune_popup_button)
-        val neutralText = ContextCompat.getColor(ctx, R.color.neptune_popup_text)
+        val neutral = MaterialColors.getColor(ctx, R.attr.neptunePopupButton,
+            ContextCompat.getColor(ctx, if (night && ctx.isAmoled())
+                R.color.neptune_popup_button_amoled else R.color.neptune_popup_button))
+        val neutralText = MaterialColors.getColor(ctx, R.attr.neptunePopupText,
+            ContextCompat.getColor(ctx, R.color.neptune_popup_text))
         val selectedBackground = MaterialColors.getColor(binding.root,
             com.google.android.material.R.attr.colorPrimaryContainer, neutral)
         val selectedText = MaterialColors.getColor(binding.root,

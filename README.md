@@ -8,6 +8,7 @@ An open-source, extension-based music player for Android, maintained by **TheNew
 
 - Neptune interface with Material 3, dynamic Material You colors, dark/light themes, AMOLED and customizable gradients.
 - Fluid, reversible transitions, predictive back where supported, haptic feedback and adjustable motion.
+- Material 3 Expressive floating navigation, selected-destination labels and edge-swipe gestures, with an optional classic navigation bar.
 - Player and miniplayer with animated progress, artwork gestures, quality information, lyrics, queue and track details.
 - True Crossfade (0–10 seconds), Smart Buffering, Smart Playback Recovery, per-network stream quality and optional pause at zero volume.
 - Neptune Audio Lab with a 10-band EQ, smart output profiles, custom presets, stereo balance and Neptune Spatial Audio.
@@ -90,6 +91,14 @@ The in-app update dialog now renders Markdown locally, without new libraries. He
 ### Home compact grid in v3.0.14
 
 The compact cards in the Home feed, for example the "Buongiorno" grid, now show a rounded card surface, a bold title and no subtitle, in the style of Spotify. This change applies only to the compact grid of the Home feed. Carousels, category tiles, search, library and other feeds are unchanged.
+
+## Changes in v3.0.15 — Fluid Motion & Expressive Navigation
+
+- **Floating navigation:** enabled by default in portrait. The dock has Home, Search, Library and Extensions, with the selected label beside its icon. Turn off **Floating navigation** in Settings → Appearance and style to restore the classic bar.
+- **Expressive gestures:** horizontal edge swipes between dock destinations, with reversible spring-driven transitions. Classic navigation retains its normal behavior.
+- **Fluid motion:** refined page reveals, anchored popups and carousel/scroll-entry animations; motion settings and predictive back remain supported where available.
+- **Fluid Player:** synchronized artwork and color transitions, smoother playback/loading controls and progress, and refined quality/volume feedback. Material You (Monet) applies consistent surface roles, including visibly distinct unselected quality buttons.
+- **Optional Neptune Core compatibility:** an installed compatible Core extension can expose individual provider account states, profile avatars and manual sign-in/management. It is not bundled or added to the default extension downloads in this release.
 
 ## Neptune Project extensions
 

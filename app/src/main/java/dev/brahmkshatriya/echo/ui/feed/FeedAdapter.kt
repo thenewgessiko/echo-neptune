@@ -113,13 +113,16 @@ class FeedAdapter(
             is VideoViewHolder -> holder.bind(feed as FeedType.Video)
             is VideoHorizontalViewHolder -> holder.bind(feed as FeedType.Video)
             is HorizontalListViewHolder -> {
-                holder.bind(feed as FeedType.HorizontalList)
-                if (!podcastFooter) viewModel.visibleScrollableViews[position] = WeakReference(holder)
-                holder.layoutManager.apply {
-                    val state = if (podcastFooter) null else viewModel.layoutManagerStates[position]
-                    if (state != null) onRestoreInstanceState(state)
-                    else scrollToPosition(0)
+                val state = if (podcastFooter) null else viewModel.layoutManagerStates[position]
+                holder.bind(feed as FeedType.HorizontalList) {
+                    // Restore after the asynchronous list diff, without
+                    // tearing down/replacing the carousel's adapter.
+                    holder.layoutManager.apply {
+                        if (state != null) onRestoreInstanceState(state)
+                        else scrollToPosition(0)
+                    }
                 }
+                if (!podcastFooter) viewModel.visibleScrollableViews[position] = WeakReference(holder)
             }
         }
         holder.onCurrentChanged(current)
@@ -146,8 +149,10 @@ class FeedAdapter(
         }
 
         override fun bind(loadState: LoadState) {
-            binding.root.alpha = 0f
-            binding.root.animatedWithAlpha(500)
+            // The current geometric entry motion does not animate opacity.
+            // Keep the loader visible, including with animations disabled.
+            binding.root.alpha = 1f
+            binding.root.animatedWithAlpha()
         }
     }
 

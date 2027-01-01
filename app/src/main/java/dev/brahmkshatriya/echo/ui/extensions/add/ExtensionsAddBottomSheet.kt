@@ -70,9 +70,11 @@ class ExtensionsAddBottomSheet : NeptuneAnchoredDialogFragment() {
         submitting = viewModel.addingFlow.value != AddViewModel.AddState.Init
         val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
-        val neutral = ContextCompat.getColor(context, if (night && context.isAmoled())
-            R.color.neptune_popup_button_amoled else R.color.neptune_popup_button)
-        val neutralText = ContextCompat.getColor(context, R.color.neptune_popup_text)
+        val neutral = MaterialColors.getColor(context, R.attr.neptunePopupButton,
+            ContextCompat.getColor(context, if (night && context.isAmoled())
+                R.color.neptune_popup_button_amoled else R.color.neptune_popup_button))
+        val neutralText = MaterialColors.getColor(context, R.attr.neptunePopupText,
+            ContextCompat.getColor(context, R.color.neptune_popup_text))
         val active = MaterialColors.getColor(binding.root,
             com.google.android.material.R.attr.colorSecondaryContainer, neutral)
         val onActive = MaterialColors.getColor(binding.root,

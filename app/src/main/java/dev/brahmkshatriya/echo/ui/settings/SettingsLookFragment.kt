@@ -128,7 +128,7 @@ class SettingsLookFragment : BaseSettingsFragment() {
                     summary = getString(R.string.neptune_float_nav_summary)
                     layoutResource = R.layout.preference_switch
                     isIconSpaceReserved = false
-                    setDefaultValue(false)
+                    setDefaultValue(true)
                     addPreference(this)
                 }
                 NeptuneSwitchPreference(context).apply {

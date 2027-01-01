@@ -35,6 +35,30 @@ class NeptuneProgress(context: Context, attrs: AttributeSet) : View(context, att
     private var bufferTarget = 0f
     private var displayedBuffer = 0f
     private var bufferAnimator: ValueAnimator? = null
+    private var timelineStyle = "default"
+    private var animateMotion = false
+    private var nextMotionCheck = 0L
+    private var visible = false
+
+    private fun refreshMotion(now: Long) {
+        if (now < nextMotionCheck) return
+        nextMotionCheck = now + 500L
+        timelineStyle = if (ring) "default" else
+            context.getSettings().getString("neptune_timeline_style", "default") ?: "default"
+        animateMotion = motionEnabled()
+    }
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        visible = isVisible
+        lastTime = 0L
+        nextMotionCheck = 0L
+        if (!isVisible) {
+            bufferAnimator?.cancel()
+            bufferAnimator = null
+            displayedBuffer = bufferTarget
+        } else invalidate()
+    }
 
     /** Animate only the actually reported buffered range. A seek or decrease
      * is snapped to the real range, never extrapolated past loaded audio. */
@@ -47,7 +71,7 @@ class NeptuneProgress(context: Context, attrs: AttributeSet) : View(context, att
             bufferTarget = next
             bufferAnimator?.cancel()
             bufferAnimator = null
-            if (next < previousTarget || ring || !isAttachedToWindow || !isShown ||
+            if (next < previousTarget || ring || !visible || !isAttachedToWindow || !isShown ||
                 windowVisibility != VISIBLE || !motionEnabled()) {
                 displayedBuffer = next
                 invalidate()
@@ -76,6 +100,9 @@ class NeptuneProgress(context: Context, attrs: AttributeSet) : View(context, att
     }
 
     override fun onDetachedFromWindow() {
+        visible = false
+        lastTime = 0L
+        nextMotionCheck = 0L
         bufferAnimator?.cancel()
         bufferAnimator = null
         displayedBuffer = bufferTarget
@@ -86,11 +113,19 @@ class NeptuneProgress(context: Context, attrs: AttributeSet) : View(context, att
     private var lastTime = 0L
     private var phase = 0f
     var playing = false
-        set(value) { field = value; invalidate() }
+        set(value) {
+            if (field == value) return
+            field = value
+            nextMotionCheck = 0L
+            invalidate()
+        }
     var accent = 0xffd0bcff.toInt()
-        set(value) { field = value; invalidate() }
+        set(value) { if (field != value) { field = value; invalidate() } }
     var fraction = 0f
-        set(value) { field = value.coerceIn(0f, 1f); invalidate() }
+        set(value) {
+            val next = if (value.isFinite()) value.coerceIn(0f, 1f) else 0f
+            if (field != next) { field = next; invalidate() }
+        }
     var positionMs = 0L
         set(value) { field = value; refresh() }
     var durationMs = 0L
@@ -102,6 +137,7 @@ class NeptuneProgress(context: Context, attrs: AttributeSet) : View(context, att
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         ring = w == h
+        nextMotionCheck = 0L
         track.rewind()
         if (ring) {
             // Match the fully collapsed cover, including pixel rounding at fractional densities.
@@ -130,7 +166,8 @@ class NeptuneProgress(context: Context, attrs: AttributeSet) : View(context, att
         if (!ring && layoutDirection == LAYOUT_DIRECTION_RTL) {
             canvas.scale(-1f, 1f, width / 2f, height / 2f)
         }
-        val timelineStyle = if (ring) "default" else context.getSettings().getString("neptune_timeline_style", "default")
+        val now = SystemClock.uptimeMillis()
+        refreshMotion(now)
         val thin = timelineStyle == "thin"
         brush.strokeWidth = (if (thin) 1.5f else 2.8f) * dp
         brush.color = accent
@@ -152,13 +189,16 @@ class NeptuneProgress(context: Context, attrs: AttributeSet) : View(context, att
                 brush.alpha = 255
             }
         }
-        if (end <= 0f) return
-        val now = SystemClock.uptimeMillis()
-        val dt = (now - lastTime).coerceIn(0L, 40L)
+        if (end <= 0f) {
+            lastTime = 0L
+            return
+        }
+        val dt = if (lastTime == 0L) 16L else (now - lastTime).coerceIn(0L, 40L)
         lastTime = now
-        val animate = motionEnabled()
+        val animate = animateMotion
         val target = if (!thin && (animate && playing || timelineStyle == "wave")) 1f else 0f
-        energy += (target - energy).coerceIn(-dt / 220f, dt / 220f)
+        if (!animate) energy = target
+        else energy += (target - energy).coerceIn(-dt / 220f, dt / 220f)
         val fade = ((.95f - fraction) / .05f).coerceIn(0f, 1f)
         val amplitude = if (thin) 0f else (if (ring) waveHeight else 3.6f * dp) * (if (timelineStyle == "wave" && !animate) 1f else energy) * fade * fade * (3 - 2 * fade)
         if (timelineStyle == "default" || animate && playing) phase = (phase + dt * .005f * energy) % 6.283185f
@@ -169,7 +209,15 @@ class NeptuneProgress(context: Context, attrs: AttributeSet) : View(context, att
             val count = ceil(end / (1.3f * dp)).toInt()
             for (i in 0..count) {
                 val d = end * i / count
-                measure.getPosTan(d, point, tangent)
+                if (ring) {
+                    if (!measure.getPosTan(d, point, tangent)) continue
+                } else {
+                    // The expanded rail is straight: no JNI path sampling per vertex.
+                    point[0] = d
+                    point[1] = height / 2f
+                    tangent[0] = 1f
+                    tangent[1] = 0f
+                }
                 val envelope = minOf(1f, d / (6*dp), (end-d) / (6*dp))
                 val ripple = sin(d * 2f * PI.toFloat() /
                     (dp * if (ring) 15f else 24f) - phase)
@@ -182,7 +230,8 @@ class NeptuneProgress(context: Context, attrs: AttributeSet) : View(context, att
             }
         }
         canvas.drawPath(active, brush)
-        if (!thin && fade > 0 && (if (timelineStyle == "default") energy > 0 || target > 0 else animate && playing || kotlin.math.abs(energy - target) > .01f) && isShown && windowVisibility == VISIBLE) {
+        if (visible && animate && !thin && fade > 0 &&
+            (if (timelineStyle == "default") energy > 0 || target > 0 else playing || kotlin.math.abs(energy - target) > .01f) && windowVisibility == VISIBLE) {
             postInvalidateOnAnimation()
         }
     }

@@ -57,7 +57,7 @@ class MediaHeaderAdapter(
         fun onRetry(view: View)
         fun onError(view: View, error: Throwable?)
         fun onDescriptionClicked(view: View, extensionId: String?, item: EchoMediaItem?)
-        fun openMediaItem(extensionId: String, item: EchoMediaItem)
+        fun openMediaItem(view: View, extensionId: String, item: EchoMediaItem)
         fun onFollowClicked(view: View, follow: Boolean)
         fun onSavedClicked(view: View, saved: Boolean)
         fun onLikeClicked(view: View, liked: Boolean)
@@ -218,7 +218,7 @@ class MediaHeaderAdapter(
             val span =
                 root.context.getSpan(true, state.extensionId, state.item) { id, item ->
                     clickEnabled = false
-                    listener.openMediaItem(id, item)
+                    listener.openMediaItem(description, id, item)
                     description.post { clickEnabled = true }
                 }
             description.text = span
@@ -415,8 +415,8 @@ class MediaHeaderAdapter(
                 requireActivity().getMessage(error, view).action?.handler?.invoke()
             }
 
-            override fun openMediaItem(extensionId: String, item: EchoMediaItem) {
-                openFragment<MediaFragment>(null, getBundle(extensionId, item, false))
+            override fun openMediaItem(view: View, extensionId: String, item: EchoMediaItem) {
+                openFragment<MediaFragment>(view, getBundle(extensionId, item, false))
             }
 
             override fun onFollowClicked(view: View, follow: Boolean) {
@@ -475,7 +475,7 @@ class MediaHeaderAdapter(
                 val builder = MaterialAlertDialogBuilder(context)
                 builder.setTitle(item.title)
                 builder.setMessage(context.getSpan(false, extensionId, item) { m, n ->
-                    openMediaItem(m, n)
+                    openMediaItem(dialog?.findViewById<TextView>(android.R.id.message) ?: view, m, n)
                     dialog?.dismiss()
                 })
                 builder.setPositiveButton(getString(R.string.okay)) { d, _ ->
