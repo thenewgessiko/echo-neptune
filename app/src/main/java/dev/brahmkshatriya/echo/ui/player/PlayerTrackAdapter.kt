@@ -157,8 +157,14 @@ class PlayerTrackAdapter(
             coverRequest = null
             coverDrawable = null
             coverReady = false
-            binding.playerTrackCover.animate().cancel()
-            binding.playerTrackCover.alpha = 1f
+            stopTransientMotion()
+        }
+        fun stopTransientMotion() {
+            listOf(binding.playerTrackCover, binding.playerCollapsed.collapsedTrackTitle,
+                binding.playerCollapsed.collapsedTrackArtist).forEach {
+                it.animate().cancel()
+                it.alpha = 1f
+            }
         }
         fun applyDrawable() {
             val index = bindingAdapterPosition.takeIf { it != RecyclerView.NO_POSITION } ?: return
@@ -291,10 +297,10 @@ class PlayerTrackAdapter(
     }
 
     override fun onViewDetachedFromWindow(holder: ViewHolder) {
+        // Detached pages should not request layouts or publish a stale cover.
+        // Keep the in-flight thumbnail for a cached holder, but stop UI motion.
         holder.resetArtworkSeek()
-        holder.updateInsets()
-        holder.updateColors()
-        holder.applyDrawable()
+        holder.stopTransientMotion()
     }
 
     private fun onEachViewHolder(block: ViewHolder.() -> Unit) {
@@ -320,6 +326,7 @@ class PlayerTrackAdapter(
 
     private var isPlayerVisible = false
     fun updatePlayerVisibility(visible: Boolean) {
+        if (visible == isPlayerVisible) return
         isPlayerVisible = visible
         onEachViewHolder { updateInsets() }
     }

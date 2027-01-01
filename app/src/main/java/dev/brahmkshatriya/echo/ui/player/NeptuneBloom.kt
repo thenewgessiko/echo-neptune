@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.os.Build
+import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.View
 import android.view.animation.LinearInterpolator
@@ -55,7 +56,7 @@ class NeptuneBloom(context: Context, attrs: AttributeSet) : View(context, attrs)
     }
     var accent: Int
         get() = paint.color
-        set(value) { paint.color = value; invalidate() }
+        set(value) { if (paint.color != value) { paint.color = value; invalidate() } }
     private val shape = Path()
     private var buffering = false
     private var loadingAmount = 0f
@@ -76,8 +77,13 @@ class NeptuneBloom(context: Context, attrs: AttributeSet) : View(context, attrs)
     private val lobe5Sin = FloatArray(180) { sin(10 * PI * it / 180).toFloat() }
 
     fun playing(value: Boolean, animate: Boolean) {
+        if (value == active && (morph?.isRunning == true || amount == (if (value) 1f else 0f))) {
+            updateSpin()
+            return
+        }
         active = value
         morph?.cancel()
+        morph = null
         val target = if (active) 1f else 0f
         if (animate && visible && motionEnabled()) {
             morph = ValueAnimator.ofFloat(amount, target).apply {
@@ -99,6 +105,7 @@ class NeptuneBloom(context: Context, attrs: AttributeSet) : View(context, attrs)
         }
         buffering = value
         loadingMorph?.cancel()
+        loadingMorph = null
         val target = if (value) 1f else 0f
         fun frame(amount: Float) {
             loadingAmount = amount.coerceIn(0f, 1f)
@@ -124,6 +131,13 @@ class NeptuneBloom(context: Context, attrs: AttributeSet) : View(context, attrs)
     override fun onVisibilityAggregated(isVisible: Boolean) {
         super.onVisibilityAggregated(isVisible)
         visible = isVisible
+        // Complete finite morphs when the control is no longer on screen.
+        if (!visible) {
+            morph?.end()
+            morph = null
+            loadingMorph?.end()
+            loadingMorph = null
+        }
         updateSpin()
     }
 
@@ -131,7 +145,9 @@ class NeptuneBloom(context: Context, attrs: AttributeSet) : View(context, attrs)
         visible = false
         updateSpin()
         morph?.end()
+        morph = null
         loadingMorph?.end()
+        loadingMorph = null
         super.onDetachedFromWindow()
     }
 
@@ -144,7 +160,20 @@ class NeptuneBloom(context: Context, attrs: AttributeSet) : View(context, attrs)
                 duration = context.motionMs(1450)
                 interpolator = LinearInterpolator()
                 repeatCount = ValueAnimator.INFINITE
-                addUpdateListener { phase = (it.animatedValue as Float) % 1f; invalidate() }
+                var nextCheck = SystemClock.uptimeMillis() + 500L
+                addUpdateListener {
+                    val now = SystemClock.uptimeMillis()
+                    if (now >= nextCheck) {
+                        nextCheck = now + 500L
+                        if (!visible || !motionEnabled()) {
+                            it.cancel()
+                            if (spin === it) spin = null
+                            return@addUpdateListener
+                        }
+                    }
+                    phase = (it.animatedValue as Float) % 1f
+                    invalidate()
+                }
                 start()
             }
         }

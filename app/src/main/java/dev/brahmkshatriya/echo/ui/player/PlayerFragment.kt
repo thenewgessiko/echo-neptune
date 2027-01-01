@@ -166,6 +166,36 @@ class PlayerFragment : Fragment() {
     }
 
     private var backgroundMotion: NeptuneBackgroundMotion? = null
+    private var backdropRunning: Boolean? = null
+
+    private fun updateBackdropMotion(forcePause: Boolean = false) {
+        val image = binding?.bgImage ?: return
+        val active = !forcePause && isResumed &&
+            uiViewModel.playerSheetState.value == STATE_EXPANDED &&
+            image.isVisible && image.motionEnabled() && image.context.showBackground()
+        if (backdropRunning != active) {
+            backdropRunning = active
+            if (active) image.resume() else image.pause()
+        }
+        // The separate, muted looping video is decorative. Never pause the
+        // main MediaController or touch playback/queue state.
+        backgroundPlayer?.let { video ->
+            val play = !forcePause && isResumed &&
+                uiViewModel.playerSheetState.value == STATE_EXPANDED
+            if (video.playWhenReady != play) video.playWhenReady = play
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        backdropRunning = null
+        updateBackdropMotion()
+    }
+
+    override fun onPause() {
+        updateBackdropMotion(forcePause = true)
+        super.onPause()
+    }
 
     private fun configureCollapsing(binding: FragmentPlayerBinding) {
         binding.playerCollapsedContainer.root.clipToOutline = true
@@ -301,6 +331,7 @@ class PlayerFragment : Fragment() {
         }
 
         observe(uiViewModel.playerSheetState) {
+            updateBackdropMotion()
             updateCollapsed()
             if (isFinalState(it)) adapter.playerSheetStateUpdated()
             if (it != STATE_EXPANDED) restoreOnCollapse()
@@ -512,7 +543,8 @@ class PlayerFragment : Fragment() {
                 wave.buffered = buff.toFloat() / seekBar.valueTo
                 if (!seekBar.isPressed) {
                     seekBar.value = max(0f, min(curr.toFloat(), seekBar.valueTo))
-                    trackCurrentTime.text = curr.toTimeString()
+                    val time = curr.toTimeString()
+                    if (trackCurrentTime.text != time) trackCurrentTime.text = time
                 }
             }
         }
@@ -649,7 +681,21 @@ class PlayerFragment : Fragment() {
     private var artworkBackdrop: NeptuneArtworkBackdrop? = null
     private var lastAnimatedMedia: String? = null
 
+    override fun onStop() {
+        // Settle finite UI work once; never keep an interpolating palette in background.
+        paletteMotion?.end()
+        paletteMotion = null
+        artworkBackdrop?.settle()
+        super.onStop()
+    }
+
     override fun onDestroyView() {
+        updateBackdropMotion(forcePause = true)
+        backdropRunning = null
+        binding?.playerView?.player = null
+        backgroundPlayer?.release()
+        backgroundPlayer = null
+        oldBg = null
         paletteMotion?.cancel()
         paletteMotion = null
         paletteRequest?.cancel()
@@ -738,8 +784,10 @@ class PlayerFragment : Fragment() {
             }
         }
 
+        var renderedColors: PlayerColors? = null
         fun render(colors: PlayerColors) {
-            if (this@PlayerFragment.binding !== binding) return
+            if (this@PlayerFragment.binding !== binding || renderedColors == colors) return
+            renderedColors = colors
             uiViewModel.playerVisualColors.value = colors
             adapter.onColorsUpdated()
 
@@ -842,7 +890,8 @@ class PlayerFragment : Fragment() {
             val from = uiViewModel.playerVisualColors.value ?: target
             paletteMotion?.cancel()
             paletteMotion = null
-            if (from != target && binding.root.isAttachedToWindow && binding.root.motionEnabled()) {
+            if (from != target && binding.root.isAttachedToWindow && binding.root.isShown &&
+                binding.root.windowVisibility == View.VISIBLE && isResumed && binding.root.motionEnabled()) {
                 paletteMotion = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
                     duration = context.motionMs(420L)
                     interpolator = FluidCurve(.90f)
@@ -948,7 +997,13 @@ class PlayerFragment : Fragment() {
 
     private fun applyVideoVisibility(visible: Boolean) {
         binding?.playerView?.isVisible = visible
-        binding?.bgImage?.isVisible = !visible
+        binding?.bgImage?.let { image ->
+            if (image.isVisible == visible) {
+                image.isVisible = !visible
+                backdropRunning = null
+            }
+        }
+        updateBackdropMotion()
         if (requireContext().isLandscape()) return
         binding?.playerControls?.trackCoverPlaceHolder?.isVisible = visible
         adapter.updatePlayerVisibility(visible)

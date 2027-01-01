@@ -97,6 +97,7 @@ class NeptuneMiniPlayer(context: Context, attrs: AttributeSet) : FrameLayout(con
     }
 
     private fun slide(x: Float) {
+        if (content.translationX == x) return
         content.translationX = x
         onSlide?.invoke(x)
     }
@@ -127,6 +128,7 @@ class NeptuneMiniPlayer(context: Context, attrs: AttributeSet) : FrameLayout(con
     }
 
     fun resetSlide() {
+        if (!dragging && !settling && slideAnimator == null && content.translationX == 0f) return
         slideAnimator?.cancel()
         slideAnimator = null
         returnSpring.snap(0f)
@@ -143,10 +145,12 @@ class NeptuneMiniPlayer(context: Context, attrs: AttributeSet) : FrameLayout(con
     // Swipe alone must not make track navigation unavailable to TalkBack.
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(info)
-        info.isScrollable = true
-        info.addAction(AccessibilityNodeInfo.AccessibilityAction(
+        val forward = canSwipe?.invoke(true) == true
+        val backward = canSwipe?.invoke(false) == true
+        info.isScrollable = forward || backward
+        if (forward) info.addAction(AccessibilityNodeInfo.AccessibilityAction(
             AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, context.getString(R.string.next)))
-        info.addAction(AccessibilityNodeInfo.AccessibilityAction(
+        if (backward) info.addAction(AccessibilityNodeInfo.AccessibilityAction(
             AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD, context.getString(R.string.previous)))
     }
 
