@@ -19,6 +19,26 @@ data class PlayerColors(
     val onBackground: Int,
     val onAccent: Int = background,
 ) {
+    /** A single in-flight palette drives all visible player chrome. */
+    internal fun blendTo(target: PlayerColors, fraction: Float): PlayerColors {
+        val p = fraction.coerceIn(0f, 1f)
+        if (p == 0f) return this
+        if (p == 1f) return target
+        val mixedBackground = ColorUtils.blendARGB(background, target.background, p)
+        val mixedAccent = ColorUtils.blendARGB(accent, target.accent, p)
+        val mixedForeground = ColorUtils.blendARGB(onBackground, target.onBackground, p)
+        val mixedOnAccent = ColorUtils.blendARGB(onAccent, target.onAccent, p)
+        fun readable(foreground: Int, surface: Int, minimum: Double): Int {
+            val bg = ColorUtils.setAlphaComponent(surface, 255)
+            val fg = ColorUtils.setAlphaComponent(foreground, 255)
+            if (ColorUtils.calculateContrast(fg, bg) >= minimum) return fg
+            return if (ColorUtils.calculateContrast(Color.BLACK, bg) >=
+                ColorUtils.calculateContrast(Color.WHITE, bg)) Color.BLACK else Color.WHITE
+        }
+        return PlayerColors(mixedBackground, mixedAccent, readable(mixedForeground, mixedBackground, 4.5),
+            readable(mixedOnAccent, mixedAccent, 3.0))
+    }
+
     // Map the blurred background's luminance onto the current system palette.
     // The texture and Ken Burns motion remain; the artwork's hue does not.
     fun materialYouBlurFilter(): ColorMatrixColorFilter {

@@ -135,13 +135,15 @@ class PlayerTrackAdapter(
 
         fun updateColors() {
             binding.playerCollapsed.run {
-                val colors = context.resolvePlayerColors(uiViewModel.playerColors.value)
+                val colors = uiViewModel.playerVisualColors.value
+                    ?: context.resolvePlayerColors(uiViewModel.playerColors.value)
                 collapsedTrackTitle.setTextColor(colors.onBackground)
                 collapsedTrackArtist.setTextColor(colors.onBackground)
             }
         }
 
         private var coverDrawable: Drawable? = null
+        private var coverReady = false
         private var boundMediaId: String? = null
         private var coverGeneration = 0L
         private var coverRequest: coil3.request.Disposable? = null
@@ -154,6 +156,7 @@ class PlayerTrackAdapter(
             coverRequest?.dispose()
             coverRequest = null
             coverDrawable = null
+            coverReady = false
             binding.playerTrackCover.animate().cancel()
             binding.playerTrackCover.alpha = 1f
         }
@@ -161,7 +164,7 @@ class PlayerTrackAdapter(
             val index = bindingAdapterPosition.takeIf { it != RecyclerView.NO_POSITION } ?: return
             val item = getItem(index) ?: return
             val curr = current.value?.mediaItem
-            if (curr != item) return
+            if (curr != item || !coverReady) return
             val drawable = coverDrawable
             currentDrawableListener?.invoke(drawable)
         }
@@ -186,6 +189,8 @@ class PlayerTrackAdapter(
             val generation = coverGeneration
             val old = item?.unloadedCover?.getCachedDrawable(binding.root.context)
             binding.playerTrackCover.setImageDrawable(old ?: ResourcesCompat.getDrawable(binding.root.resources, R.drawable.art_music, binding.root.context.theme))
+            var initialThumbnail = true
+            val hasArtwork = item?.track?.cover != null
             coverRequest = item?.track?.cover.loadWithThumb(binding.playerTrackCover, old) {
                 if (generation != coverGeneration) return@loadWithThumb
                 val image = it
@@ -198,7 +203,18 @@ class PlayerTrackAdapter(
                         animate().alpha(1f).setDuration(context.motionMs(340L)).setInterpolator(FluidCurve(.90f)).start()
                     }
                 }
-                coverDrawable = image
+                // The synchronous empty thumbnail is not the new track's
+                // palette. Keep the previous backdrop until a real cover or
+                // the terminal result arrives.
+                if (it != null || !initialThumbnail || !hasArtwork) {
+                    coverDrawable = it
+                    coverReady = true
+                    applyDrawable()
+                }
+            }
+            initialThumbnail = false
+            if (coverRequest == null) {
+                coverReady = true
                 applyDrawable()
             }
             updateInsets()
