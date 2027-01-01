@@ -3,6 +3,9 @@ package dev.brahmkshatriya.echo.ui.player.quality
 import android.annotation.SuppressLint
 import dev.brahmkshatriya.echo.utils.ui.NeptunePageMotion
 import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import androidx.core.widget.NestedScrollView
 import android.animation.ValueAnimator
 import androidx.core.graphics.ColorUtils
 import dev.brahmkshatriya.echo.ui.player.FluidCurve
@@ -18,6 +21,7 @@ import android.widget.LinearLayout
 import kotlin.math.roundToInt
 import dev.brahmkshatriya.echo.playback.cast.NeptuneCastUi
 import dev.brahmkshatriya.echo.MainActivity.Companion.isAmoled
+import dev.brahmkshatriya.echo.MainActivity.Companion.isMaterialYouEnabled
 import android.content.res.Configuration
 import dev.brahmkshatriya.echo.ui.player.NeptuneAnchoredDialogFragment
 import dev.brahmkshatriya.echo.ui.player.pressMotion
@@ -93,6 +97,7 @@ class QualitySelectionBottomSheet : NeptuneAnchoredDialogFragment() {
         volumeAnimation?.cancel()
         volumeAnimation = null
         touchingVolume = false
+        desiredVolume = -1
         super.onStop()
     }
 
@@ -130,6 +135,21 @@ class QualitySelectionBottomSheet : NeptuneAnchoredDialogFragment() {
 
     override fun createPanelView(inflater: LayoutInflater, parent: ViewGroup): View {
         binding = DialogPlayerQualitySelectionBinding.inflate(inflater, parent, false)
+        val scroll = binding.qualityScroll
+        val fade = binding.qualityBottomFade
+        val surface = MaterialColors.getColor(binding.root, R.attr.neptunePopupSurface, Color.BLACK)
+        // No fixed violet/black band: the edge belongs to the exact panel surface,
+        // in light, dark, Monet and AMOLED. It vanishes when the last card fits.
+        fade.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(ColorUtils.setAlphaComponent(surface, 0), surface))
+        fun refreshEdge() { fade.isVisible = scroll.canScrollVertically(1) }
+        scroll.setOnScrollChangeListener(NestedScrollView.OnScrollChangeListener { _, _, _, _, _ ->
+            refreshEdge()
+        })
+        scroll.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> refreshEdge() }
+        binding.qualityScrollContent.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            refreshEdge()
+        }
         return binding.root
     }
 
@@ -310,7 +330,8 @@ class QualitySelectionBottomSheet : NeptuneAnchoredDialogFragment() {
         val ctx = chipGroup.context
         val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
-        val neutral = MaterialColors.getColor(ctx, R.attr.neptunePopupButton,
+        val buttonRole = if (ctx.isMaterialYouEnabled()) R.attr.neptuneQualityCard else R.attr.neptunePopupButton
+        val neutral = MaterialColors.getColor(ctx, buttonRole,
             ContextCompat.getColor(ctx, if (night && ctx.isAmoled())
                 R.color.neptune_popup_button_amoled else R.color.neptune_popup_button))
         val neutralText = MaterialColors.getColor(ctx, R.attr.neptunePopupText,
@@ -334,10 +355,13 @@ class QualitySelectionBottomSheet : NeptuneAnchoredDialogFragment() {
                 val p = value.coerceIn(0f, 1f)
                 rows.forEachIndexed { index, button ->
                     val chosen = index == selection
-                    button.backgroundTintList = ColorStateList.valueOf(ColorUtils.blendARGB(
-                        fromBackgrounds[index], if (chosen) selectedBg else neutral, p))
-                    button.setTextColor(ColorUtils.blendARGB(
-                        fromTexts[index], if (chosen) selectedText else neutralText, p))
+                    val background = ColorUtils.blendARGB(fromBackgrounds[index],
+                        if (chosen) selectedBg else neutral, p)
+                    val foreground = ColorUtils.blendARGB(fromTexts[index],
+                        if (chosen) selectedText else neutralText, p)
+                    if (button.backgroundTintList?.defaultColor != background)
+                        button.backgroundTintList = ColorStateList.valueOf(background)
+                    if (button.currentTextColor != foreground) button.setTextColor(foreground)
                 }
             }
             if (animate && chipGroup.isShown && chipGroup.motionEnabled()) {
