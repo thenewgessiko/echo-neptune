@@ -136,8 +136,16 @@ class ExtensionLoader(
         }
     }.combine(db.currentUsersFlow) { list, users ->
         list.onEach { result ->
-            scope.launch(Dispatchers.IO) {
-                val (metadata, injectable) = result.getOrNull() ?: return@launch
+            val (metadata, injectable) = result.getOrNull() ?: return@onEach
+            if (CoreLoginBridge.matches(metadata.type, metadata.id)) {
+                // Register restoration before exposing the extension to the UI.
+                // The bridge reads the latest database selection, not an old flow snapshot.
+                runCatching {
+                    injectable.injectOrRun("user") {
+                        if (this is LoginClient) CoreLoginBridge.restore(this@ExtensionLoader, metadata, this)
+                    }
+                }.onFailure { app.throwFlow.emit(it.toAppException(metadata)) }
+            } else scope.launch(Dispatchers.IO) {
                 runCatching {
                     injectable.injectOrRun("user") {
                         if (this !is LoginClient) return@injectOrRun
