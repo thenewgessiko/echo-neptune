@@ -47,6 +47,7 @@ internal class NeptuneFloatingNavigationView(
     private var selected = initialSelection.coerceIn(0, 3)
     private val progress = FloatArray(4) { if (it == selected) 1f else 0f }
     private var selectionAnimator: ValueAnimator? = null
+    private var previewing = false
     private var pageTarget = 1f
     private var pageProgress = 1f
     private var sheetOffset = 0f
@@ -120,6 +121,28 @@ internal class NeptuneFloatingNavigationView(
             }
             start()
         }
+    }
+
+    fun preview(from: Int, to: Int, fraction: Float) {
+        selectionAnimator?.cancel()
+        selectionAnimator = null
+        previewing = true
+        val p = fraction.coerceIn(0f, 1f)
+        progress.indices.forEach { index ->
+            progress[index] = if (index == from) 1f - p else if (index == to) p else 0f
+        }
+        render()
+    }
+
+    fun finishPreview(index: Int) {
+        if (!previewing) {
+            select(index)
+            return
+        }
+        previewing = false
+        selected = index.coerceIn(0, 3)
+        applyChecked(false)
+        snapSelection()
     }
 
     private fun snapSelection() {
