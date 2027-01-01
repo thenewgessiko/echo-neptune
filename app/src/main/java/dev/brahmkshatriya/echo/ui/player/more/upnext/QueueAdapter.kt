@@ -8,7 +8,6 @@ import android.view.ViewGroup
 import androidx.core.view.isVisible
 import androidx.media3.common.MediaItem
 import androidx.recyclerview.widget.DiffUtil
-import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import dev.brahmkshatriya.echo.R
 import dev.brahmkshatriya.echo.common.models.Track
@@ -17,14 +16,14 @@ import dev.brahmkshatriya.echo.playback.MediaItemUtils.isLoaded
 import dev.brahmkshatriya.echo.playback.MediaItemUtils.track
 import dev.brahmkshatriya.echo.ui.feed.viewholders.MediaViewHolder.Companion.subtitle
 import dev.brahmkshatriya.echo.utils.image.ImageUtils.loadInto
-import dev.brahmkshatriya.echo.utils.ui.AnimationUtils.applyTranslationYAnimation
+import dev.brahmkshatriya.echo.utils.ui.scrolling.ScrollAnimListAdapter
 import dev.brahmkshatriya.echo.utils.ui.UiUtils.marquee
 import dev.brahmkshatriya.echo.utils.ui.scrolling.ScrollAnimViewHolder
 
 class QueueAdapter(
     private val listener: Listener,
     private val inactive: Boolean = false
-) : ListAdapter<Pair<Boolean?, MediaItem>, QueueAdapter.ViewHolder>(DiffCallback) {
+) : ScrollAnimListAdapter<Pair<Boolean?, MediaItem>, QueueAdapter.ViewHolder>(DiffCallback) {
 
     object DiffCallback : DiffUtil.ItemCallback<Pair<Boolean?, MediaItem>>() {
         override fun areItemsTheSame(
@@ -81,7 +80,6 @@ class QueueAdapter(
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         holder.onBind(position)
-        holder.itemView.applyTranslationYAnimation(scrollAmount)
     }
 
     private fun ViewHolder.onBind(position: Int) {
@@ -96,24 +94,6 @@ class QueueAdapter(
         binding.playlistCurrentItem.isVisible = isCurrent
         binding.playlistProgressBar.isVisible = isCurrent && !item.isLoaded
         binding.playlistItem.alpha = if (inactive) 0.5f else 1f
-    }
-
-    private var scrollAmount: Int = 0
-    private val scrollListener = object : RecyclerView.OnScrollListener() {
-        override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-            scrollAmount = dy
-        }
-    }
-
-    var recyclerView: RecyclerView? = null
-    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
-        this.recyclerView = recyclerView
-        recyclerView.addOnScrollListener(scrollListener)
-    }
-
-    override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
-        recyclerView.removeOnScrollListener(scrollListener)
-        this.recyclerView = null
     }
 
     companion object {
