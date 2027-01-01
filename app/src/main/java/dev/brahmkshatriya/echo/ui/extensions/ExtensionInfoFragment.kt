@@ -3,6 +3,16 @@ package dev.brahmkshatriya.echo.ui.extensions
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.widget.ImageView
+import android.widget.TextView
+import androidx.preference.PreferenceViewHolder
+import com.google.android.material.color.MaterialColors
 import android.os.Bundle
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dev.brahmkshatriya.echo.ui.common.FragmentUtils.openFragment
@@ -46,6 +56,8 @@ import dev.brahmkshatriya.echo.utils.ui.prefs.MaterialMultipleChoicePreference
 import dev.brahmkshatriya.echo.utils.ui.prefs.MaterialSliderPreference
 import dev.brahmkshatriya.echo.utils.ui.prefs.MaterialTextInputPreference
 import dev.brahmkshatriya.echo.utils.ui.prefs.TransitionPreference
+import dev.brahmkshatriya.echo.utils.image.ImageUtils.loadAsCircle
+import dev.brahmkshatriya.echo.utils.ui.UiUtils.isNightMode
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.koin.core.parameter.parametersOf
@@ -78,6 +90,15 @@ class ExtensionInfoFragment : BaseSettingsFragment() {
 
         fun getBundle(extension: Extension<*>) =
             getBundle(extension.name, extension.id, extension.type, extension.metadata.icon)
+
+        private fun connectedSummary(context: Context): CharSequence {
+            val text = context.getString(R.string.neptune_core_connected)
+            val end = text.indexOf(" · ").takeIf { it >= 0 } ?: text.length
+            val green = if (context.isNightMode()) Color.rgb(133, 223, 157) else Color.rgb(22, 111, 58)
+            return SpannableString(text).apply {
+                setSpan(ForegroundColorSpan(green), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        }
 
         fun Activity.openLink(url: String) {
             val intent = Intent(Intent.ACTION_VIEW).apply { data = url.toUri() }
@@ -115,6 +136,40 @@ class ExtensionInfoFragment : BaseSettingsFragment() {
                 binding.toolBar.menu.clear()
                 binding.toolBar.inflateMenu(R.menu.extensions_menu)
                 if (metadata.repoUrl == null) binding.toolBar.menu.removeItem(R.id.menu_repo)
+            }
+        }
+    }
+
+    private class CoreAccountPreference(
+        context: Context,
+        private val connected: Boolean,
+        private val photo: ImageHolder?
+    ) : Preference(context) {
+        override fun onBindViewHolder(holder: PreferenceViewHolder) {
+            super.onBindViewHolder(holder)
+            holder.itemView.id = key.hashCode()
+            holder.itemView.transitionName = key
+            (holder.findViewById(android.R.id.summary) as? TextView)?.alpha = 1f
+            val avatar = holder.findViewById(R.id.neptune_core_avatar) as? ImageView ?: return
+            val bindToken = Any()
+            avatar.tag = bindToken
+            avatar.visibility = if (connected) View.VISIBLE else View.GONE
+            avatar.setImageDrawable(null)
+            if (!connected) return
+            avatar.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(MaterialColors.getColor(avatar, com.google.android.material.R.attr.colorSecondaryContainer))
+            }
+            avatar.clipToOutline = true
+            avatar.imageTintList = ColorStateList.valueOf(
+                MaterialColors.getColor(avatar, com.google.android.material.R.attr.colorOnSecondaryContainer)
+            )
+            avatar.setImageResource(R.drawable.ic_account_circle)
+            if (photo != null) photo.loadAsCircle(avatar) { image ->
+                if (avatar.tag === bindToken && image != null) {
+                    avatar.imageTintList = null
+                    avatar.setImageDrawable(image)
+                }
             }
         }
     }
@@ -167,10 +222,10 @@ class ExtensionInfoFragment : BaseSettingsFragment() {
                     screen.addPreference(accounts)
                     status.providers.forEach { (id, name) ->
                         val connected = id in status.connected
-                        TransitionPreference(context).apply {
+                        CoreAccountPreference(context, connected, status.avatars[id]).apply {
                             title = name
-                            summary = getString(if (connected) R.string.neptune_core_connected else R.string.login)
-                            layoutResource = R.layout.preference
+                            summary = if (connected) connectedSummary(context) else getString(R.string.login)
+                            layoutResource = R.layout.preference_core_account
                             isIconSpaceReserved = false
                             key = "core_host_" + id
                             isPersistent = false
