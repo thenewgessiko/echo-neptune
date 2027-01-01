@@ -26,7 +26,7 @@ jobs:
       - name: Verify the universal APK
         id: package
         run: |
-          version="$(python3 -c 'import json,re; m=json.load(open("app/build/outputs/apk/debug/output-metadata.json")); v=m["elements"][0]["versionName"]; assert re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+-dev\.[0-9]+(?:-(?:color-quality-fix|account-section-fix))?",v); assert m["applicationId"] == "io.github.thenewgessiko.echoneptune"; print(v)')"
+          version="$(python3 -c 'import json,re; m=json.load(open("app/build/outputs/apk/debug/output-metadata.json")); v=m["elements"][0]["versionName"]; assert re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+-dev\.[0-9]+(?:-(?:color-quality-fix|account-section-fix|account-motion-fix))?",v); assert m["applicationId"] == "io.github.thenewgessiko.echoneptune"; print(v)')"
           name="Echo-Neptune-$version-unsigned"
           python3 .github/scripts/package-dev-apks.py app/build/outputs/apk/debug dist "$name"
           echo "name=$name" >> "$GITHUB_OUTPUT"
