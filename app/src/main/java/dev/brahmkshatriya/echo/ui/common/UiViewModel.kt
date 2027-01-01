@@ -107,6 +107,9 @@ class UiViewModel(
     }
     val selectedSettingsTab = MutableStateFlow(0)
     val navigationReselected = MutableSharedFlow<Int>()
+    internal data class NavigationGesture(val from: Int, val to: Int, val fraction: Float)
+    internal val navigationGesture = MutableStateFlow<NavigationGesture?>(null)
+    internal var floatingNavigationActive = false
     private var navActivation: Pair<Int, FloatArray>? = null
     internal fun consumeNavActivation(index: Int): FloatArray? =
         navActivation.also { navActivation = null }?.takeIf { it.first == index }?.second
@@ -378,6 +381,7 @@ class UiViewModel(
             navView: NavigationBarView
         ) {
             val isRail = navView is NavigationRailView
+            uiViewModel.floatingNavigationActive = !isRail && getSettings().getBoolean(FLOATING_NAV, true)
             if (!isRail && getSettings().getBoolean(FLOATING_NAV, true)) {
                 setupFloatingNavigation(uiViewModel, root, navView)
                 return
@@ -490,7 +494,10 @@ class UiViewModel(
             floating.setSheetOffset(if (ui.playerSheetState.value == STATE_EXPANDED) 1f else ui.playerSheetOffset.value)
             updatePage(false)
             supportFragmentManager.addOnBackStackChangedListener { updatePage(true) }
-            observe(ui.navigation) { floating.select(it) }
+            observe(ui.navigation.combine(ui.navigationGesture) { index, gesture -> index to gesture }) { (index, gesture) ->
+                if (gesture == null) floating.finishPreview(index)
+                else floating.preview(gesture.from, gesture.to, gesture.fraction)
+            }
             observe(ui.playerSheetOffset) { floating.setSheetOffset(it) }
             ViewCompat.requestApplyInsets(root)
         }
