@@ -15,7 +15,7 @@
     </style>
 
     <style name="EchoDialogStyle" parent="MaterialAlertDialog.Material3">
-        <item name="backgroundTint">@color/neptune_popup_surface</item>
+        <item name="backgroundTint">?attr/neptunePopupSurface</item>
     </style>
 
     <style name="EchoBottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
@@ -24,7 +24,7 @@
     </style>
 
     <style name="EchoBottomSheetStyle" parent="Widget.Material3.BottomSheet">
-        <item name="backgroundTint">@color/neptune_popup_surface</item>
+        <item name="backgroundTint">?attr/neptunePopupSurface</item>
         <item name="behavior_peekHeight">512dp</item>
     </style>
 
@@ -67,7 +67,7 @@
 
     <style name="EchoSnackBar" parent="Widget.Material3.Snackbar">
         <item name="shapeAppearance">@style/ShapeAppearance.Material3.Corner.Small</item>
-        <item name="backgroundTint">@color/neptune_popup_surface</item>
+        <item name="backgroundTint">?attr/neptunePopupSurface</item>
     </style>
 
     <style name="BottomNavbarActiveIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
@@ -392,6 +392,7 @@
     </style>
     <style name="NeptuneSettingsButton" parent="SideBarButton">
         <item name="backgroundTint">?attr/colorSurfaceContainerHigh</item>
+        <item name="android:backgroundTint">?attr/colorSurfaceContainerHigh</item>
         <item name="android:textColor">?attr/colorOnSurface</item>
         <item name="iconTint">?attr/colorPrimary</item>
         <item name="android:textSize">17sp</item>

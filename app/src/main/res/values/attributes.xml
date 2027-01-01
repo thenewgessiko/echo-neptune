@@ -6,4 +6,9 @@
     <attr name="navBarBackground" format="color" />
     <attr name="itemCoverSize" format="dimension" />
     <attr name="itemCorner" format="dimension" />
+    <!-- The fallback keeps Neptune's original colors; the Monet overlay
+         binds these same roles to the wallpaper palette. -->
+    <attr name="neptunePopupSurface" format="reference|color" />
+    <attr name="neptunePopupButton" format="reference|color" />
+    <attr name="neptunePopupText" format="reference|color" />
 </resources>
