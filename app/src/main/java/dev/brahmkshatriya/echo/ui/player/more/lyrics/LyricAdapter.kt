@@ -9,7 +9,6 @@ import dev.brahmkshatriya.echo.databinding.ItemLyricBinding
 import dev.brahmkshatriya.echo.ui.common.UiViewModel
 import dev.brahmkshatriya.echo.ui.feed.FeedLoadingAdapter
 import dev.brahmkshatriya.echo.ui.player.PlayerColors.Companion.defaultPlayerColors
-import dev.brahmkshatriya.echo.utils.ui.AnimationUtils.applyTranslationYAnimation
 import dev.brahmkshatriya.echo.utils.ui.scrolling.ScrollAnimListAdapter
 import dev.brahmkshatriya.echo.utils.ui.scrolling.ScrollAnimViewHolder
 
@@ -65,7 +64,6 @@ class LyricAdapter(
         holder.binding.root.text = lyric.text.trim().trim('\n').ifEmpty { "♪" }
         holder.updateColors()
         holder.updateCurrent()
-        holder.itemView.applyTranslationYAnimation(scrollY)
     }
 
     override fun onViewAttachedToWindow(holder: ViewHolder) {
