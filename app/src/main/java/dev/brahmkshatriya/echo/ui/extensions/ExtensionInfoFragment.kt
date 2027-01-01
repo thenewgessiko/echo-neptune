@@ -4,6 +4,9 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import dev.brahmkshatriya.echo.ui.common.FragmentUtils.openFragment
+import dev.brahmkshatriya.echo.ui.extensions.login.LoginFragment
 import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.net.toUri
@@ -152,9 +155,47 @@ class ExtensionInfoFragment : BaseSettingsFragment() {
                     return@observe
                 }
                 val infoPreference = ExtensionInfoPreference(
-                    this@ExtensionPreference, extension, state.isLoginClient
+                    this@ExtensionPreference, extension, state.isLoginClient && state.core == null
                 )
                 screen.addPreference(infoPreference)
+                state.core?.let { status ->
+                    val accounts = PreferenceCategory(context).apply {
+                        title = getString(R.string.neptune_core_accounts)
+                        layoutResource = R.layout.preference_category
+                        isIconSpaceReserved = false
+                    }
+                    screen.addPreference(accounts)
+                    status.providers.forEach { (id, name) ->
+                        val connected = id in status.connected
+                        TransitionPreference(context).apply {
+                            title = name
+                            summary = getString(if (connected) R.string.neptune_core_connected else R.string.login)
+                            layoutResource = R.layout.preference
+                            isIconSpaceReserved = false
+                            key = "core_host_" + id
+                            isPersistent = false
+                            accounts.addPreference(this)
+                            setOnPreferenceClickListener {
+                                if (connected) MaterialAlertDialogBuilder(requireContext())
+                                    .setTitle(name)
+                                    .setMessage(R.string.neptune_core_disconnect_local)
+                                    .setNegativeButton(android.R.string.cancel, null)
+                                    .setPositiveButton(R.string.neptune_core_disconnect) { _, _ -> viewModel.disconnectCore(id) }
+                                    .show()
+                                else requireActivity().openFragment<LoginFragment>(bundle = LoginFragment.getBundle(extension.id, extension.name, extension.type, id))
+                                true
+                            }
+                        }
+                    }
+                    Preference(context).apply {
+                        title = "Neptune"
+                        summary = getString(R.string.neptune_core_no_account)
+                        layoutResource = R.layout.preference
+                        isIconSpaceReserved = false
+                        isSelectable = false
+                        accounts.addPreference(this)
+                    }
+                }
                 if (extension.type == ExtensionType.MUSIC) MaterialListPreference(context).apply {
                     key = STREAM_QUALITY
                     title = getString(R.string.stream_quality)
